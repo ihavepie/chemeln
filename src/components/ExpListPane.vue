@@ -437,7 +437,31 @@ function isGroupActive(row) {
  */
 /** 卡片堆上右键：整组的动作 + 「单独处理」里每条子实验一个子菜单 */
 function onStackMenu(ev, row) {
-  groupMenu(ev, row, router);
+  groupMenu(ev, row, router, { onRenameGroup: () => renameGroup(row) });
+}
+
+/** 给这一摞起名 / 改名（存 `exp_groups.title`；空 = 清掉，回到显示子实验标题） */
+async function renameGroup(row) {
+  const gid = String(row.face?.group_id || row.members?.map((m) => m.group_id).find(Boolean) || '');
+  if (!gid) {
+    toast('这一组还没收成平行组', 'warn');
+    return;
+  }
+  const next = await prompt({
+    title: '这一组的名字（留空 = 恢复显示子实验标题）',
+    value: row.face?.group_title || '',
+    placeholder: '例如：配体筛选（P(Cy)₃ → RuPhos）',
+    allowEmpty: true,
+  });
+  if (next == null) return;
+  try {
+    await api.setGroupTitle(gid, next);
+    toast(next ? '名字已保存' : '已恢复显示子实验标题');
+    await loadList();
+    await loadBoot();
+  } catch (e) {
+    toast(e.message || '存不上', 'err');
+  }
 }
 
 function onStackFace(row) {
@@ -575,6 +599,10 @@ function onStackFace(row) {
                   {{ isGroupOpen(row.gid) ? '收起 ▴' : '展开 ▾' }}
                 </button>
               </div>
+              <div v-if="row.face.group_title" class="exp-title is-group">
+                <span class="exp-name is-group-name">{{ row.face.group_title }}</span>
+              </div>
+              <template v-else>
               <div class="exp-title">
                 <span class="exp-name">{{ row.face.title || row.face.objective || '（未命名实验）' }}</span>
                 <template v-if="row.face.objective && row.face.objective !== row.face.title">
@@ -589,6 +617,7 @@ function onStackFace(row) {
                 <template v-if="row.face.rxn_type"><span class="sep">·</span><span class="stack-kind">{{ row.face.rxn_type }}</span></template>
                 <template v-if="row.mean != null"><span class="sep">·</span><span style="color: var(--ok)">均值 {{ row.mean }}%</span></template>
               </div>
+              </template>
               <div class="stack-codes">
                 <button
                   v-for="m in row.members"
@@ -598,7 +627,7 @@ function onStackFace(row) {
                   :class="{ 'is-on': m.id === activeId() }"
                   :title="`${m.code} · ${m.status}${m.yield_pct != null ? ` · ${m.yield_pct}%` : ''}`"
                   @click.stop="router.push(`/e/${m.id}`)"
-                  @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length })"
+                  @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length, onRenameGroup: () => renameGroup(row) })"
                 >
                   <i class="stack-dot" :class="`tone-${STATUS_TONE[m.status] || 'plain'}`" /><span class="chip-code">{{ m.code }}</span><span class="chip-status">{{ STATUS_SHORT[m.status] || m.status }}</span><span v-if="m.yield_pct != null" class="chip-yield">{{ m.yield_pct }}%</span>
                 </button>
@@ -612,7 +641,7 @@ function onStackFace(row) {
                 class="exp-card is-member"
                 :aria-current="m.id === activeId() ? 'true' : 'false'"
                 @click="router.push(`/e/${m.id}`)"
-                @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length })"
+                @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length, onRenameGroup: () => renameGroup(row) })"
               >
                 <div class="top">
                   <span class="exp-code">{{ m.code }}</span>

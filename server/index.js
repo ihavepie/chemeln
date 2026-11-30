@@ -3410,6 +3410,27 @@ route('GET', '/api/groups', async (req, res, params, url) => {
   ok(res, { items, auto, total: items.length });
 });
 
+/* 平行组的「总题目」：`exp_groups.title`（一摞卡片顶上的那个名字）。空串 = 清掉。
+   自动匹配的组（`auto:`）还没 group_id，得先「收成平行组」。 */
+route('PUT', '/api/groups/:id', async (req, res, params) => {
+  const id = str(params.id);
+  if (!id || id.startsWith('auto:')) return fail(res, 400, '自动匹配的那几摞要先「收成平行组」才能起名字');
+  const body = await readJson(req);
+  const title = str(body.title).trim().slice(0, 80);
+  const exists = db.prepare('SELECT 1 AS x FROM experiments WHERE group_id = ? LIMIT 1').get(id);
+  if (!exists) return fail(res, 404, '这个平行组里已经没有记录了');
+  const ts = nowISO();
+  if (!title) {
+    db.prepare('DELETE FROM exp_groups WHERE id = ?').run(id);
+    return ok(res, { id, title: '' });
+  }
+  db.prepare(
+    `INSERT INTO exp_groups(id, kind, title, created_at, updated_at) VALUES (?, 'repeat', ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET title = excluded.title, updated_at = excluded.updated_at`
+  ).run(id, title, ts, ts);
+  ok(res, { id, title });
+});
+
 /* 把自动匹配出来的一堆「收成」正式的平行组：从此它们有 group_id，走手动组那一套 */
 route('POST', '/api/groups/adopt', async (req, res) => {
   const body = await readJson(req);

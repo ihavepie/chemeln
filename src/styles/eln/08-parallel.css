@@ -1127,3 +1127,13 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 @media (prefers-reduced-motion: reduce) {
   .stack-members { animation: none; }
 }
+
+/* 一摞起了名字之后：名字就是这张卡的标题（子实验的标题 / 备注 / 「分类 · 条件数」那行都省掉，
+   信息少一点、一眼先看到组的名字）。 */
+.exp-card .exp-title.is-group-name,
+.exp-card .exp-name.is-group-name {
+  font-family: var(--serif, "Iowan Old Style", Georgia, serif);
+  font-weight: 600;
+}
+.exp-card .exp-name.is-group-name { font-size: 15px; }
+.grid-card .exp-title.is-group-name { font-weight: 600; }

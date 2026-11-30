@@ -231,6 +231,30 @@ async function mergeCards(id, targetId) {
   }
 }
 
+/** 给这一摞起名 / 改名（跟中栏列表、条件筛选页共用 `exp_groups.title`） */
+async function renameGroup(card) {
+  const gid = String(card.it.group_id || card.members.map((m) => m.group_id).find(Boolean) || '');
+  if (!gid) {
+    toast('这一组还没收成平行组', 'warn');
+    return;
+  }
+  const next = await prompt({
+    title: '这一组的名字（留空 = 恢复显示子实验标题）',
+    value: card.it.group_title || '',
+    placeholder: '例如：配体筛选（P(Cy)₃ → RuPhos）',
+    allowEmpty: true,
+  });
+  if (next == null) return;
+  try {
+    await api.setGroupTitle(gid, next);
+    toast(next ? '名字已保存' : '已恢复显示子实验标题');
+    await loadList();
+    await loadBoot();
+  } catch (e) {
+    toast(e.message || '存不上', 'err');
+  }
+}
+
 async function dropCard(id, groupKey, at) {
   const src = cardOf(id);
   dragId.value = null;
@@ -384,7 +408,7 @@ function groupMenu(ev, g) {
                 :data-drag-index="ci"
                 @mousedown="onCardDown($event, card)"
                 @click="openCard(card)"
-                @contextmenu="experimentMenu($event, card.it, router, { groupSize: card.members.length, category: g.id == null ? null : { id: g.id, name: g.name } })"
+                @contextmenu="experimentMenu($event, card.it, router, { groupSize: card.members.length, category: g.id == null ? null : { id: g.id, name: g.name }, onRenameGroup: () => renameGroup(card) })"
               >
                 <div
                   class="grid-thumb"
@@ -405,8 +429,11 @@ function groupMenu(ev, g) {
                     <span class="tag" :class="STATUS_TONE[card.it.status]" style="font-size: 9px; padding: 1px 6px">{{ card.it.status }}</span>
                     <span class="exp-date">{{ card.it.date }}</span>
                   </div>
+                  <div v-if="card.it.group_title" class="exp-title is-group-name">{{ card.it.group_title }}</div>
+                  <template v-else>
                   <div class="exp-title">{{ card.it.title || card.it.objective || '（未命名实验）' }}</div>
                   <div v-if="card.it.objective && card.it.objective !== card.it.title" class="exp-desc">{{ card.it.objective }}</div>
+                  </template>
                   <div class="exp-meta">
                     <span v-if="card.it.category_name" class="cat-tag">{{ card.it.category_name }}</span>
                     <span v-if="card.it.project">{{ card.it.project }}</span>

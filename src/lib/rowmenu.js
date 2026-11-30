@@ -120,6 +120,10 @@ export function experimentMenu(ev, it, router, opts = {}) {
     CTX_SEP,
     { key: 'delete', label: size > 1 ? '只删这条' : '移入回收站', icon: 'trash', danger: true }
   );
+  // 一摞里：给这一组起个名字（存 exp_groups.title）；起了名字的卡片只显示名字、不再显示子实验标题
+  if (size > 1 && typeof opts.onRenameGroup === 'function') {
+    items.push({ key: 'groupname', label: '给这一组起名 / 改名', icon: 'edit', hint: it.group_title || '' });
+  }
   if (cat && cat.id != null) {
     items.push(
       CTX_SEP,
@@ -138,6 +142,7 @@ export function experimentMenu(ev, it, router, opts = {}) {
     if (key === 'duplicate') return void duplicateExperiment(it, router);
     if (key === 'lock') return void toggleLock(it);
     if (key === 'copycode') return void copyText(it.code, '编号');
+    if (key === 'groupname') return void opts.onRenameGroup(it);
     if (key === 'delete') return void removeExperiment(it, router);
   });
 }
@@ -235,10 +240,11 @@ async function removeGroup(row, router) {
  * 子实验的单独操作走它自己：右键组员小签 / 展开后的组员行（都走 experimentMenu）。
  * 破坏性动作排最后（用户点名要的）。
  */
-export function groupMenu(ev, row, router) {
+export function groupMenu(ev, row, router, opts = {}) {
   const n = row.members.length;
   const allLocked = row.members.every((m) => m.locked);
   const items = [
+    { key: 'groupname', label: '给这一组起名 / 改名', icon: 'edit', hint: row.face?.group_title || '' },
     { key: 'parallel', label: '新建平行实验', icon: 'plus', hint: '加进这一组' },
     { key: 'lockgroup', label: allLocked ? '解锁整组' : '锁定整组', icon: allLocked ? 'unlock' : 'lock', hint: `${n} 条` },
     { key: 'copycodes', label: '复制整组编号', icon: 'hash' },
@@ -246,6 +252,7 @@ export function groupMenu(ev, row, router) {
     { key: 'delgroup', label: '移入回收站（整组）', icon: 'trash', danger: true, hint: `${n} 条` },
   ];
   openCtxMenu(ev, items, (key) => {
+    if (key === 'groupname') return void opts.onRenameGroup?.();
     if (key === 'parallel') return void newParallel(row.face, router);
     if (key === 'lockgroup') return void toggleGroupLock(row, router);
     if (key === 'copycodes') return void copyText(row.members.map((m) => m.code).join(' '), '整组编号');

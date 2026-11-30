@@ -234,6 +234,7 @@ export const api = {
   // 全部核对：一次喂一批（服务端挑「没核过、MW 空着」的，或者给 names），返回还剩几个没核
   reagentsVerifyAll: (payload = {}) => request('/api/reagents/verify-all', { method: 'POST', body: payload }),
   /** 自定义检索站点（试剂库「查无」时列出来的外部库） */
+  setGroupTitle: (id, title) => request(`/api/groups/${encodeURIComponent(id)}`, { method: 'PUT', body: { title } }),
   lookupSites: () => request('/api/lookup-sites').then((d) => d.items || []),
   saveLookupSites: (items) => request('/api/lookup-sites', { method: 'PUT', body: { items } }),
   /** 手填试剂库的 MW / 密度（填过就标 manual，以后核对不再覆盖） */
