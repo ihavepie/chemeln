@@ -583,15 +583,9 @@ function onStackFace(row) {
             >
               <!-- 起过名字的组：这张卡只留「平行 ×N + 展开」，状态 / 日期 / 编号这些**逐条的信息都挪到组员行上** -->
               <div class="top">
-                <span v-if="!row.face.group_title" class="exp-code">{{ row.face.code }}</span>
+                <!-- 平行组的面子卡一律瘦身：逐条的信息都在组员行上（用户明确要的） -->
                 <span v-if="row.face.locked" class="exp-lock" title="已锁定，只能查看"><Icon name="lock" :size="11" /></span>
                 <span class="stack-badge">平行 ×{{ row.members.length }}</span>
-                <template v-if="!row.face.group_title">
-                  <span v-if="chainTag(row.face)" class="tag is-step">{{ chainTag(row.face) }}</span>
-                  <span class="tag" :class="STATUS_TONE[row.face.status]" style="font-size: 9px; padding: 1px 6px">{{ row.face.status }}</span>
-                  <span v-if="rxnType(row.face)" class="tag is-rxn">{{ rxnType(row.face) }}</span>
-                  <span class="exp-date">{{ row.face.date }}</span>
-                </template>
                 <button
                   type="button"
                   class="stack-more"
@@ -605,22 +599,6 @@ function onStackFace(row) {
               <div v-if="row.face.group_title" class="exp-title is-group">
                 <span class="exp-name is-group-name">{{ row.face.group_title }}</span>
               </div>
-              <template v-else>
-              <div class="exp-title">
-                <span class="exp-name">{{ row.face.title || row.face.objective || '（未命名实验）' }}</span>
-                <template v-if="row.face.objective && row.face.objective !== row.face.title">
-                  <span class="exp-rule" aria-hidden="true" />
-                  <span class="exp-desc-inline">{{ row.face.objective }}</span>
-                </template>
-              </div>
-              <div class="exp-meta">
-                <span v-if="!grouping && catName(row.face)" class="cat-tag">{{ catName(row.face) }}</span>
-                <span v-if="row.face.project">{{ row.face.project }}</span>
-                <span class="sep">·</span><span class="stack-kind">{{ row.kindLabel }}</span>
-                <template v-if="row.face.rxn_type"><span class="sep">·</span><span class="stack-kind">{{ row.face.rxn_type }}</span></template>
-                <template v-if="row.mean != null"><span class="sep">·</span><span style="color: var(--ok)">均值 {{ row.mean }}%</span></template>
-              </div>
-              </template>
               <div class="stack-codes">
                 <button
                   v-for="m in row.members"
