@@ -1,3 +1,11 @@
+## 2026-11-30 组员行 hover 底色跟选中同族
+
+- 用户：「hover颜色也变成之前类似的颜色」（截图里当前那条是极浅冷绿 `#f4f8f4`，hover 却还是中性灰 `#f2f0ec`）。
+- 做法：`theme.js` 每套配色补一个 `hovBg`（= 该套的 `selBgHover`，同族但比选中底深一档），`applyTheme()` 写到 `:root` 的 `--hov-bg`；`08-parallel.css` 的 `.exp-card.is-member:hover` 从写死的 `#f2f0ec` 换成 `var(--hov-bg, #eef5ef)`。
+- 效果：赭红主题下 hover = `#eef5ef`（选中 `#f4f8f4`），六套配色各自跟着自己的色系走，不再有中性灰。
+- 只动这一条 `background`，没碰 padding / margin / 分割线（用户明确不许为一条线改盒子）。
+- 验证：build 后 4780 上读 `getComputedStyle(:root)` → `--hov-bg: #eef5ef`、`--sel-bg: #f4f8f4`、`data-theme: ochre`；构好的 CSS 里那条规则是 `background: var(--hov-bg, #eef5ef)`；候选色先渲了三张对照图（`.cache/acs-test/hovcol.png` / `hov2.png`），选了「同族略深」那档。
+
 ## 2026-11-24 结构式观感做成「文档设置」文件（`data/style.json`）
 
 - 用户：「这个参数设定能以类似格式文件的形式保存吗」，选了先把配置化做完（设置页 UI 下一轮）。口径是他挑的那版：**ACS 1996 的尺寸 + 原子按元素上色**（键长 14.4 pt / 线粗 0.6 pt / 字号 10 pt / Arial；原子颜色是我们的偏好，ACS 原样是全黑）。

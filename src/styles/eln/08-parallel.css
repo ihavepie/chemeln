@@ -410,7 +410,8 @@
 /* 点过的行会留下浏览器默认焦点环（一圈黑框），这里按掉；键盘走 tab 时用底部细线提示 */
 .exp-card.is-member:focus { outline: none; }
 .exp-card.is-member:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--line-2); }
-.exp-card.is-member:hover { background: #f2f0ec; }
+/* hover 底色跟选中同一族（颜色来自 --hov-bg，跟着「设置 › 配色」走），不再用中性灰 */
+.exp-card.is-member:hover { background: var(--hov-bg, #eef5ef); }
 /* 当前那条不该被 hover 底色盖掉 */
 .exp-card.is-member[aria-current="true"]:hover { background: var(--sel-bg-hover, #eef5ef); }
 /* 选中的组员行跟别的卡片一样「稍微变色」（用户要的），只是不带自己的投影 */

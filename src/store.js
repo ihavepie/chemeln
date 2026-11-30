@@ -107,10 +107,11 @@ export async function loadBoot() {
   store.boot = boot;
   // 结构式怎么画（data/style.json）：结构图 / 反应式 / 画板三处都从这一份读数
   setStyle(boot.style);
-  // 配色（uiprefs 的 theme）：只覆盖几个 CSS 变量，样式表不用动
-  applyTheme(uiGet('theme', 'ochre'));
   // 页面设置：开机先跟数据库对一次（两边按 key 的时间戳合并，谁新用谁的）
   uiMerge(boot.uiPrefs);
+  // 配色：**必须放在 uiMerge 之后**——`uiGet` 读的是合并后的本地缓存，
+  // 放在前面会拿到旧值（踩过：从别的设备/数据库改了主题，本机开机不生效）
+  applyTheme(uiGet('theme', 'ochre'));
   // 课题被删了/改了名：清单里已经没有它，就退回「全部课题」，别卡在一个空空间里
   if (store.project && !(store.boot.projects || []).some((p) => p.name === store.project)) {
     store.project = '';
