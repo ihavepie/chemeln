@@ -10,6 +10,18 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 回退「改组名」，并把动画里的 contain 撤掉
+
+- 用户：「还是卡，算了，那个改组名还是回退吧」，并问卡顿是不是这次改动引起的。
+- 回退范围（组名的写入/显示，现在只剩 `exp_groups.title` 这一列和条件筛选页原有的只读显示）：
+  `rowmenu.js` 里 `experimentMenu` / `groupMenu` 的两项「改这一组的题目」、`ExpGrid` / `ExpListPane` 的 `renameGroup()` 与调用参数、
+  一摞卡上的 `.grid-stack-title` / `.list-stack-title` 显示、`api.setGroupTitle`、`PUT /api/groups/:id`、条件筛选页组头可点改名（连同两处 CSS）。
+  **没动**的：`exp_groups` 表与 `title` 列、`/api/groups/adopt` 建组时写 title、条件筛选页读 `g.title` 显示（这些都在这次之前就有）。
+- 动画：撤掉这次新加的 `contain: layout paint`（怀疑它会让浏览器反复建/销毁图层，反而更贵），**保留**「只过渡 height（不再同时过渡 margin-top）+ 170ms」这两条。
+- 卡顿的归因（老实说）：组名功能只是多一行文字 + 多一个右键菜单项，几乎不可能是卡的原来源。真正贵的可能是「高度动画期间右侧纸面同时在重排」——
+  `EditorView.updateEditorFit()` 会在改动后立刻量、下一帧再量、还补 250ms / 900ms 两拍，而且 `ResizeObserver` 同时盯 `.editor-inner` 和 `.sheet`；
+  再加上列表里每次展开/收起都要给每张成员卡重新排版。下一步要真修的话是这两条（或干脆去掉展开/收起的高度动画），不是组名。
+- 验证：`check` 58 绿 / `check:types` 0 错 / build 通过 / 首页 200；`#/e/129` 仍是首帧展开（`收起 ▴` + 1 段 `.stack-members`）；`#/screenings` 正常。
 ## 2026-11-30 平行组展开/收起的卡顿与刷新闪烁
 
 - 用户：「侧边栏的堆叠卡片收起和展开的时候会有点卡，然后刷新的时候还会闪烁」。

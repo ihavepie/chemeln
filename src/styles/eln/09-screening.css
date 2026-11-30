@@ -662,13 +662,4 @@ body.is-pointer-dragging .list-cat-blank { display: flex; min-height: 40px; alig
 .list-cat.is-drop-target .list-cat-blank { border-color: var(--accent); color: var(--accent-ink); background: #fbf4ee; }
 
 
-/* 组头那个「总题目」：点一下就能改（没手填时是自动拼的「底物 → 产物」，偏淡） */
-.cx-head .cx-title {
-  cursor: pointer;
-  border-radius: 4px;
-  padding: 1px 3px;
-  margin-left: -3px;
-  transition: background 120ms, color 120ms;
-}
-.cx-head .cx-title:hover { background: #f4f2ee; color: var(--accent); }
-.cx-head .cx-title.is-auto { color: var(--ink-2, var(--ink)); }
+

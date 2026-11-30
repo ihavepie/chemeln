@@ -353,31 +353,6 @@ function rowCategory(row) {
   return (row.one ? row.one.category_id : row.face.category_id) ?? null;
 }
 
-/** 改这一摞的总题目（跟卡片墙、条件筛选页共用 `exp_groups.title`） */
-async function renameGroup(row) {
-  const gid = String(row.face?.group_id || row.members?.map((m) => m.group_id).find(Boolean) || row.one?.group_id || '');
-  if (!gid) {
-    toast('这一组还没收成平行组', 'warn');
-    return;
-  }
-  const base = row.face || row.one || row.members?.[0] || {};
-  const next = await prompt({
-    title: '这一组的总题目（留空 = 回到自动拼的「底物 → 产物」）',
-    value: base.group_title || '',
-    placeholder: '例如：配体筛选（P(Cy)₃ → RuPhos）',
-    allowEmpty: true,
-  });
-  if (next == null) return;
-  try {
-    await api.setGroupTitle(gid, next);
-    toast(next ? '题目已保存' : '已恢复自动题目');
-    await loadList();
-    await loadBoot();
-  } catch (e) {
-    toast(e.message || '存不上', 'err');
-  }
-}
-
 /** 拖到另一行/另一摞上：并成一组（目标本来就是一组就并进去） */
 async function mergeRows(anchor, targetAnchor) {
   const row = rows.value.find((r) => r.anchor === anchor);
@@ -453,7 +428,6 @@ function membersEnter(el, done) {
   const ms = membersMs();
   // **只动 height**：margin-top 交给 CSS 常值（以前两个一起过渡，每帧两次布局，快一点就觉得卡）
   el.style.overflow = 'hidden';
-  el.style.contain = 'layout paint';            // 告诉浏览器这块内部不影响外面，动画更稳
   el.style.height = '0px';
   void el.offsetHeight;                         // 先让「0 高」落进布局，才有得过渡
   const h = el.scrollHeight;
@@ -467,7 +441,6 @@ function membersLeave(el, done) {
   // 连点两下（展开还没完就收起）时从「当前高度」接着收，别先弹回满高
   const cur = el.getBoundingClientRect().height || el.scrollHeight;
   el.style.overflow = 'hidden';
-  el.style.contain = 'layout paint';
   el.style.height = `${cur}px`;
   void el.offsetHeight;
   el.style.transition = `height ${ms}ms var(--ease)`;
@@ -494,7 +467,7 @@ function isGroupActive(row) {
  */
 /** 卡片堆上右键：整组的动作 + 「单独处理」里每条子实验一个子菜单 */
 function onStackMenu(ev, row) {
-  groupMenu(ev, row, router, { onRenameGroup: () => renameGroup(row) });
+  groupMenu(ev, row, router);
 }
 
 function onStackFace(row) {
@@ -632,8 +605,7 @@ function onStackFace(row) {
                   {{ isGroupOpen(row.gid) ? '收起 ▴' : '展开 ▾' }}
                 </button>
               </div>
-              <div v-if="row.face.group_title" class="list-stack-title">{{ row.face.group_title }}</div>
-              <div v-if="!row.face.group_title" class="exp-title">
+              <div class="exp-title">
                 <span class="exp-name">{{ row.face.title || row.face.objective || '（未命名实验）' }}</span>
                 <template v-if="row.face.objective && row.face.objective !== row.face.title">
                   <span class="exp-rule" aria-hidden="true" />
@@ -656,7 +628,7 @@ function onStackFace(row) {
                   :class="{ 'is-on': m.id === activeId() }"
                   :title="`${m.code} · ${m.status}${m.yield_pct != null ? ` · ${m.yield_pct}%` : ''}`"
                   @click.stop="router.push(`/e/${m.id}`)"
-                  @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length, onRenameGroup: () => renameGroup(row) })"
+                  @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length })"
                 >
                   <i class="stack-dot" :class="`tone-${STATUS_TONE[m.status] || 'plain'}`" /><span class="chip-code">{{ m.code }}</span><span class="chip-status">{{ STATUS_SHORT[m.status] || m.status }}</span><span v-if="m.yield_pct != null" class="chip-yield">{{ m.yield_pct }}%</span>
                 </button>
@@ -671,7 +643,7 @@ function onStackFace(row) {
                 class="exp-card is-member"
                 :aria-current="m.id === activeId() ? 'true' : 'false'"
                 @click="router.push(`/e/${m.id}`)"
-                @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length, onRenameGroup: () => renameGroup(row) })"
+                @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length })"
               >
                 <div class="top">
                   <span class="exp-code">{{ m.code }}</span>
