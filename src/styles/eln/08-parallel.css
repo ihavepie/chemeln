@@ -1157,10 +1157,11 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
    第一条上面不加（它紧贴面子卡的小签行），最后一条下面不加。 */
 .stack-members > .exp-card.is-member + .exp-card.is-member {
   position: relative;
-  /* 线在行顶：上面=上一行的 padding-bottom(9) + margin-top(4)=13，下面=padding-top(12)，
-     两边差不多高 —— 既不贴着上一行的字，也不贴着这一行的字 */
-  margin-top: 4px;
-  padding-top: 12px;
+  /* 线画在**行的上边界之上 6px**（`top: -6px`），这样鼠标悬停时那层底色从线的下面 6px 才开始，
+     不会跟线贴在一起（用户报过「分割线和下面的 hover 还是贴着」）。
+     间距：上 = 上一行 padding-bottom(9) + margin(12) − 6 = 15px；下 = 6 + padding-top(6) = 12px。 */
+  margin-top: 12px;
+  padding-top: 6px;
   border-top: none;
 }
 .stack-members > .exp-card.is-member + .exp-card.is-member::before {
@@ -1168,7 +1169,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   position: absolute;
   left: 0;
   right: 0;
-  top: 0;
+  top: -6px;      /* 画在行外面（margin 区里），悬停底色才不会跟线贴住 */
   height: 1px;
   background-image: repeating-linear-gradient(
     90deg,

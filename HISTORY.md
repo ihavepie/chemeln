@@ -10,6 +10,14 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 点划线挪到行外 6px（不再跟 hover 底色贴住）
+
+- 用户：「那个分割线和下面的 hover 还是贴着」。真因：线是行自己的 `::before` + `top: 0`，正好压在行的上边界，
+  而 hover 底色铺满整行 → 线就是底色块的顶边，看着连在一起。
+- 改法：线画到**行外** `top: -6px`（落在 margin 的空白里），行本身 `margin-top: 12px` / `padding-top: 6px`。
+  于是 hover 底色从线的下方 6px 才开始；间距仍基本对称：上 = 上一行 padding-bottom(9) + 12 − 6 = 15px，下 = 6 + 6 = 12px。
+- 验证：先用 `/api/snapshot/png` 按新参数渲了一版带 hover 底色的样例看过（线在底色块上方、留 6px 白），
+  再抓 computed style：第 2、3 行 `margin-top: 12 / padding-top: 6 / ::before top: -6px`，行高 87。
 ## 2026-11-30 点划线的上下间距取平衡（上 13px / 下 12px）
 
 - 用户：「分割线不要紧贴下面卡片，也不要离上面卡片那么远」。
