@@ -3436,16 +3436,23 @@ route('PUT', '/api/groups/:id', async (req, res, params) => {
 route('POST', '/api/groups/adopt', async (req, res) => {
   const body = await readJson(req);
   const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter((n) => Number.isFinite(n));
-  if (ids.length < 2) return fail(res, 400, '至少要两条才能成一组');
-  const groupId = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  if (ids.length < 1) return fail(res, 400, '至少要一条记录');
+  const into = str(body.into).trim();
+  // `into` = 并进已有的那个平行组（把一张卡片拖到某一摞上时用）；不给就新建一组
+  const joined = into ? db.prepare('SELECT 1 AS x FROM experiments WHERE group_id = ? LIMIT 1').get(into) : null;
+  if (into && !joined) return fail(res, 404, '要并进去的那个平行组已经没有了');
+  if (!into && ids.length < 2) return fail(res, 400, '至少要两条才能成一组');
+  const groupId = joined ? into : `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const ts = nowISO();
   db.exec('BEGIN');
   try {
     const upd = db.prepare('UPDATE experiments SET group_id = ?, updated_at = ? WHERE id = ?');
     for (const id of ids) upd.run(groupId, ts, id);
-    db.prepare(
-      `INSERT INTO exp_groups(id, kind, title, created_at, updated_at) VALUES (?, 'screen', ?, ?, ?)`
-    ).run(groupId, str(body.title), ts, ts);
+    if (!joined) {
+      db.prepare(
+        `INSERT INTO exp_groups(id, kind, title, created_at, updated_at) VALUES (?, 'screen', ?, ?, ?)`
+      ).run(groupId, str(body.title), ts, ts);
+    }
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');

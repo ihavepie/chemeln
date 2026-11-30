@@ -35,13 +35,14 @@ export function clickAfterDrag() {
 /**
  * 回调的真实签名（照引用处的调用写，别猜）：
  *   onStart(id)                       开始拖
- *   onTarget(id, groupKey, gapAt)     落点变了（每帧可能触发，调用方自己判重）
- *   onDrop(id, groupKey, gapAt)       松手
+ *   onTarget(id, groupKey, gapAt, ontoId)   落点变了（每帧可能触发，调用方自己判重）；
+ *                                           `ontoId` 有值 = 落在**另一张卡片的正中间**（想并成一组）
+ *   onDrop(id, groupKey, gapAt, ontoId)     松手
  *   onCancel()                        取消
  * @param {{ name?: string,
  *           onStart?: (id: any) => void,
- *           onTarget?: (id: any, groupKey: string, gapAt: number) => void,
- *           onDrop?: (id: any, groupKey: string, gapAt: number) => void,
+ *           onTarget?: (id: any, groupKey: string, gapAt: number, ontoId?: number) => void,
+ *           onDrop?: (id: any, groupKey: string, gapAt: number, ontoId?: number) => void,
  *           onCancel?: () => void }} [opts]
  */
 export function createPointerSort(opts = {}) {
@@ -131,7 +132,7 @@ export function createPointerSort(opts = {}) {
       pendingHit = null;
       if (!sameHit(hit, st.last)) {
         st.last = hit;
-        onTarget?.(st.id, hit.groupKey, hit.gapAt);
+        onTarget?.(st.id, hit.groupKey, hit.gapAt, hit.ontoId);
       }
       return;
     }
@@ -143,7 +144,7 @@ export function createPointerSort(opts = {}) {
       pendingHit = null;
       if (!h || !st || sameHit(h, st.last)) return;
       st.last = h;
-      onTarget?.(st.id, h.groupKey, h.gapAt);
+      onTarget?.(st.id, h.groupKey, h.gapAt, h.ontoId);
     }, HOLD_MS);
   }
 
@@ -278,7 +279,11 @@ export function createPointerSort(opts = {}) {
       const dx = r.width > 0 ? (x - (r.left + r.width / 2)) / (r.width / 2) : 0;
       const dy = r.height > 0 ? (y - (r.top + r.height / 2)) / (r.height / 2) : 0;
       const after = Math.abs(dx) >= Math.abs(dy) ? dx > 0 : dy > 0;
-      return { groupKey, gapAt: idx + (after ? 1 : 0) };
+      // 落在卡片**正中间那一小片**＝想并成一组（拖到别的卡片上变卡片堆）；
+      // 落在边上还是「插到它前面/后面」。`ontoId` 交给调用方去判断合不合法。
+      const onto = Number(card.dataset.dragCard);
+      const inner = Math.abs(dy) < 0.45 && Math.abs(dx) < 0.45;
+      return { groupKey, gapAt: idx + (after ? 1 : 0), ...(inner ? { ontoId: onto } : {}) };
     }
     const group = /** @type {HTMLElement} */ (el.closest('[data-drag-group][data-drag-count]'));
     if (group) {
@@ -345,7 +350,7 @@ export function createPointerSort(opts = {}) {
     logDrag({ surface: name, phase: 'up', moved, moves, hits, drop: moved ? target || null : null });
     if (moved) {
       lastDropAt = Date.now();
-      if (target && target.groupKey !== undefined) onDrop?.(Number(id), target.groupKey, target.gapAt);
+      if (target && target.groupKey !== undefined) onDrop?.(Number(id), target.groupKey, target.gapAt, target.ontoId);
     }
   }
 

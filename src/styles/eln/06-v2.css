@@ -1394,3 +1394,27 @@ select,
   color: var(--ink-4);
 }
 
+
+/* 把一张卡拖到另一张卡上＝并成一组：目标卡点亮（虚线 + 强调色底，跟「当前条」那套区分开） */
+.grid-card.is-group-target {
+  position: relative;                 /* 那颗「松手并成一组」小签要靠它定位 */
+  outline: 2px dashed var(--accent);
+  outline-offset: 3px;
+  background: var(--accent-soft);
+}
+.grid-card.is-group-target::after {
+  content: '松手并成一组';
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  background: #fff;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  padding: 1px 7px;
+  pointer-events: none;
+}

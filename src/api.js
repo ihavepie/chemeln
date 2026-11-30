@@ -219,8 +219,8 @@ export const api = {
   purgeTrash: (id) => request(`/api/trash/${id}`, { method: 'DELETE' }),
   clearTrash: () => request('/api/trash', { method: 'DELETE' }),
 
-  adoptGroup: (ids, title = '') =>
-    request('/api/groups/adopt', { method: 'POST', body: { ids, title } }),
+  adoptGroup: (ids, title = '', into = '') =>
+    request('/api/groups/adopt', { method: 'POST', body: { ids, title, into } }),
   groups: (project = '') =>
     request(`/api/groups${project ? `?project=${encodeURIComponent(project)}` : ''}`).then((d) => d),
   /** 核对一个试剂：服务端拿名字重查 PubChem / OPSIN / Wikidata，把 MW / 密度写回试剂库 */

@@ -10,6 +10,17 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 卡片墙：把一张卡拖到另一张卡上 → 并成一组
+
+- 用户问「能做到卡片堆叠到另一个卡片然后变成卡片组吗」。原来拖拽只有两种落点：插到某张卡前面/后面（排序）、拖到某个分类段（换分类）；没有任何「并组」的手势。
+- 做法（`pointdrag.js` 先给出信号，再各面自己处理）：
+  - `hitTest()` 里，指针落在**卡片正中间一小片**（`|dx|<0.45 && |dy|<0.45`）时，命中结果多带一个 `ontoId`；落在边上还是原来的 `gapAt` 排序。`onTarget` / `onDrop` 回调末尾多传这个参数（向后兼容，老调用方不接也没事）。
+  - 卡片墙 `ExpGrid.vue`：`onTarget` 拿到 `ontoId` 就**不插占位格**，只把目标卡点亮（`groupHover`），并给目标卡挂 `.is-group-target`（虚线强调色描边 + 底 + 一颗「松手并成一组」小签）；`onDrop` 走 `mergeCards()`。
+  - `mergeCards()`：目标本来就是一堆（有 `group_id`）就并进它那一组，否则把两张并成一个新组；都走 `POST /api/groups/adopt`，成功 toast「已并成一组 / 已并进那一组」，然后 `loadList()` + `loadBoot()`。
+- 服务端：`/api/groups/adopt` 支持 `{ ids, into }`——`into` 是已存在的 `group_id` 就往里并（不再新建 `exp_groups` 行），原有「不给 into 就新建一组」的行为不变；`ids` 允许只传 1 条（并进已有组时）。
+- `api.js`：`adoptGroup(ids, title, into)`。
+- 验证：造了 3 条临时实验（312/313/314）→ 312+313 建成 `gmx31idawet7d`、再 `{ids:[314],into:'gmx31idawet7d'}` 并进去，三条都在同一组、`exp_groups` 里仍是一行；**验完把三条彻底删掉、连那条临时组行一起清掉**（复查：临时实验 0、临时回收站 0、临时组 0）。`check` 58 绿 / `check:types` 0 错 / build 通过。
+- 还没做：中栏列表（`ExpListPane`）那边的同款手势；「拖一摞到另一张卡上」现在是整摞并进去（会合并不成环，但两摞合并后的排序按 adopt 的写入顺序）。
 ## 2026-11-24 平行组支持「总题目」（点组头改名）
 
 - 用户问「一组实验里面是不是需要一个总题目」。其实数据模型早就有：`exp_groups(id, kind, title)`，

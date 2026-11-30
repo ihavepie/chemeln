@@ -159,10 +159,22 @@ function cardOf(id) {
   return null;
 }
 
+/* 把一张卡拖到**另一张卡的正中间**＝并成一组（pointdrag 会回 `ontoId`）。
+   落在卡片边上还是插到它前面/后面。 */
+const groupHover = ref(null);
+
 const sorter = createPointerSort({
   name: 'exp-grid',
   onStart: (id) => { dragId.value = id; },
-  onTarget: (id, groupKey, gap) => {
+  onTarget: (id, groupKey, gap, ontoId) => {
+    const onto = ontoId && ontoId !== id ? ontoId : null;
+    if (onto) {
+      // 想并成一组：不要插位占位格，只把目标卡点亮
+      if (groupHover.value === onto) return;
+      groupHover.value = onto;
+      return;
+    }
+    if (groupHover.value) groupHover.value = null;
     if (groupKey === dropKey.value && gap === gapAt.value) return;   // 同一个落点就不折腾
     // 占位格一插进去整面墙就重排：用 FLIP 让它「滑」过去，而不是瞬移一格
     withFlip([...document.querySelectorAll('.grid-card, .grid-stack')], () => {
@@ -170,11 +182,16 @@ const sorter = createPointerSort({
       gapAt.value = gap;
     });
   },
-  onDrop: (id, groupKey, gap) => dropCard(id, groupKey, gap),
+  onDrop: (id, groupKey, gap, ontoId) => {
+    const onto = ontoId && ontoId !== id ? ontoId : null;
+    if (onto) mergeCards(id, onto);
+    else dropCard(id, groupKey, gap);
+  },
   onCancel: () => {
     dragId.value = null;
     dropKey.value = '';
     gapAt.value = -1;
+    groupHover.value = null;
   },
 });
 
@@ -187,6 +204,28 @@ function onCardDown(ev, card) {
 function openCard(card) {
   if (sorter.clickIsDrag()) return;
   router.push(`/e/${card.it.id}`);
+}
+
+/** 拖到另一张卡上：并成一组（目标本来就是一堆的话，并进它那一组） */
+async function mergeCards(id, targetId) {
+  const src = cardOf(id);
+  const dst = cardOf(targetId);
+  dragId.value = null;
+  dropKey.value = '';
+  gapAt.value = -1;
+  groupHover.value = null;
+  if (!src || !dst) return;
+  const ids = src.card.members.map((m) => m.id);
+  if (dst.card.members.some((m) => ids.includes(m.id))) return;   // 本来就在同一组
+  const into = String(dst.card.it.group_id || dst.card.members.map((m) => m.group_id).find(Boolean) || '');
+  try {
+    await api.adoptGroup(ids, '', into);
+    toast(into ? '已并进那一组' : `已把 ${ids.length + 1} 条并成一组`);
+    await loadList();
+    await loadBoot();
+  } catch (e) {
+    toast(e.message || '并不到一起', 'err');
+  }
 }
 
 async function dropCard(id, groupKey, at) {
@@ -335,6 +374,7 @@ function groupMenu(ev, g) {
             >
               <button
                 class="grid-card"
+                :class="{ 'is-group-target': groupHover === card.it.id }"
                 :aria-current="card.members.some((m) => m.id === activeId()) ? 'true' : 'false'"
                 :data-drag-card="card.it.id"
                 :data-drag-group="g.key"
@@ -380,7 +420,7 @@ function groupMenu(ev, g) {
             <button
               v-else
               class="grid-card"
-              :class="{ 'is-dragging': dragId === card.it.id }"
+              :class="{ 'is-dragging': dragId === card.it.id, 'is-group-target': groupHover === card.it.id }"
               :aria-current="card.it.id === activeId() ? 'true' : 'false'"
               :data-drag-card="card.it.id"
               :data-drag-group="g.key"
