@@ -1,3 +1,18 @@
+## 2026-11-30 选中 / hover 统一成主题的三档浅色（暖色）
+
+- 用户先前说反了，纠正为：「是选中，然后选中和hover都适配一下优化一下」——**选中底**才该是偏橙的暖色，而且要跟主题一起走。
+- 定案：同一支浅色往下兑白，分三档，全走 `theme.js` 的变量（`applyTheme()` 写到 `:root`）：
+  - `--sel-card-bg`（最淡，赭红 `#fdfaf8`）：卡片墙 / 面子卡 / 中栏卡片的「当前条」（外面还有一圈强调色虚线在标）
+  - `--hov-bg`（中间，`#f9f1ec`）：组员行 hover
+  - `--sel-bg`（最浓，`#f7ece5` = `accentSoft`）：组员行的「当前那条」（没有虚线，全靠底色说话）
+- 原来选中用的那档极浅冷绿 `#f4f8f4` 退场（`selBgHover` 一并删掉，全站不再有绿色 hover）。
+- `08-parallel.css`：`.exp-card.is-member:hover` / `[aria-current="true"]` / `[aria-current="true"]:hover` 三条都用变量；`01-base.css` 与 `08-parallel.css` 里四处写死的 `#fcf7f4` 换成 `var(--sel-card-bg, #fcf7f4)`。
+- 设置 › 界面 › 配色卡的三个色点改成 强调色 / hover / 选中（以前第三个跟第二个撞色）。
+- 验证：build 后 4780 上 `--sel-bg #f7ece5`、`--hov-bg #f9f1ec`、`--sel-card-bg #fdfaf8`，
+  在真页面上给一条组员行挂 `aria-current` 量到底色 `rgb(247,236,229)`（截图 `.cache/acs-test/tier-both-crop.png`，两档同框）；
+  `check` 58 绿 / `check:types` 0 错。
+- **坑**：① 同一次 `evaluateJavaScript` 里 `setAttribute('aria-current')` 之后立刻读 `getComputedStyle` 会拿到旧值（一直读到 `rgba(0,0,0,0)`），要下一拍再读；② 自己 `post(.mouseMoved)` 造的 NSEvent **驱动不了 WKWebView 的 `:hover`**（`document.querySelectorAll(':hover')` 恒空），hover 的观感只能用「把 `--hov-bg` 抹到那行上」的办法看；③ `swiftc` 在沙箱里要 `TMPDIR` + `-module-cache-path` 指到工作区，否则 clang module cache 写不进 `/var/folders`。
+
 ## 2026-11-30 组员行 hover 改成偏暖的浅强调色（不要绿）
 
 - 上一轮把 hover 调成了选中那族的冷绿，用户否掉：「hover不要绿色了，就还是偏橙色的那种暖色就行了」。

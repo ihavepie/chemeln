@@ -1041,7 +1041,7 @@ function setScrollSwitch(v) {
 
       <section v-if="mod === 'ui'" id="set-theme" class="card">
         <div class="card-head"><h2 class="card-title">配色</h2></div>
-        <p class="card-note">强调色、选中底的色系，点一下全站就换。</p>
+        <p class="card-note">强调色，以及选中 / 悬停那两档浅色。</p>
         <div class="theme-picks">
           <button
             v-for="t in THEMES"
@@ -1053,7 +1053,7 @@ function setScrollSwitch(v) {
             @click="pickTheme(t.key)"
           >
             <i :style="{ background: t.accent }" />
-            <i :style="{ background: t.accentSoft }" />
+            <i :style="{ background: t.hovBg }" />
             <i :style="{ background: t.selBg }" />
             <span>{{ t.name }}</span>
           </button>
