@@ -10,6 +10,14 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 组员行分隔线改成「-·-·-」点划线，颜色深一档
+
+- 用户：「稍微深一点可以类似 -·- 这样 -·-·-·- 类似这样好看一点的虚线」。
+- `border: dashed` 只能等长短划，做不出「划-点-划」。改用 `::before` + `repeating-linear-gradient` 画 1px 高的一条：
+  **7px 划 + 4px 空 + 1px 点 + 4px 空**（一格 16px），颜色 `#c9c2b2`（比原来 `#f0eee8`、`#dcd8cc` 都深一档）。
+- 只在行与行之间（`+ .exp-card.is-member`），首行上方、末行下方都不加；`pointer-events: none` 不吃点击。
+- 对比确认：先用 `/api/snapshot/png` 把两档（原 `#dcd8cc` 6-3-1-3 与深一档 `#c9c2b2` 7-4-1-4）并排渲出来看过，
+  选了深的那档；应用后抓 computed style：第 1 行没有 `::before`，第 2、3 行是 `repeating-linear-gradient(90deg, rgb(201,194,178) 0 7px, …)`。
 ## 2026-11-30 组员行之间加一条很浅的虚线做隔离
 
 - 用户：「子卡片之间能用虚线什么的隔离吗，就简单隔离一下就行了，虚线可以稍微浅一点」。
