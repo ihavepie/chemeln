@@ -443,7 +443,7 @@ function isGroupActive(row) {
  */
 /** 卡片堆上右键：整组的动作 + 「单独处理」里每条子实验一个子菜单 */
 function onStackMenu(ev, row) {
-  groupMenu(ev, row, router);
+  groupMenu(ev, row, router, { onRenameGroup: () => renameGroup(row) });
 }
 
 function onStackFace(row) {
@@ -581,6 +581,7 @@ function onStackFace(row) {
                   {{ isGroupOpen(row.gid) ? '收起 ▴' : '展开 ▾' }}
                 </button>
               </div>
+              <div v-if="row.face.group_title" class="list-stack-title">{{ row.face.group_title }}</div>
               <div class="exp-title">
                 <span class="exp-name">{{ row.face.title || row.face.objective || '（未命名实验）' }}</span>
                 <template v-if="row.face.objective && row.face.objective !== row.face.title">

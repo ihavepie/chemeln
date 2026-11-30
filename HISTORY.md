@@ -10,6 +10,17 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 并组手势原来根本没生效（快照路径漏判）+ 组名显示/入口补齐
+
+- 用户报「叠上去但是也没出现成组，然后组名也没办法改」。两个都查到了真因：
+  1. **并组手势一直是死的**：拖动全程走的是 `hitTestBySnapshot()`（拖起来那一刻的几何快照，避免占位格插进去后目标来回跳），
+     而 `ontoId`（落在卡片正中间）只在 `hitTest()` 的 `elementFromPoint` 分支里判过——那条分支拖起来之后**根本不会执行**。
+     所以 `ontoId` 永远是 undefined、`mergeCards()` 一次都没被调用。修法：快照里给每张卡记 `id`，`hitTestBySnapshot()` 里同样判 `|dx|<0.45 && |dy|<0.45` 并回 `ontoId`；顺手在命中时 `logDrag({phase:'onto'…})`，下次查拖动问题能看到。
+  2. **组名只有「条件筛选页组头」一个入口**，卡片墙/中栏列表的右键菜单里没有；而且**组名在卡片上根本不显示**，改了也看不出来。
+- 补的入口：`groupMenu()`（中栏列表里那一摞的右键，`onStackMenu` 传 `onRenameGroup`）也加了「改这一组的题目」；`experimentMenu()` 之前只给了卡片墙的堆，现在列表的组员行同样带上。三处都写 `exp_groups.title`。
+- 补的显示：一摞卡片上、标题上方多一行组名（`-.grid-stack-title` / `.list-stack-title`，mono 小字灰色，只在起过名字时出现）。
+- **踩到的类名撞车**：第一版用了 `.grid-group-name` —— 那是**分类组头**的类名，结果分类名也被套上组名的样式（探针里读到「方法学 / 原料合成」）。改成 `.grid-stack-title` / `.list-stack-title` 后复查：探针只读到那一条组名，分类组头仍是 `.grid-group-name`。
+- 验证：临时给现有那组起名「（临时）配体筛选」→ `#/list` 上 `.grid-stack-title` 与 `.list-stack-title` 各读到一条、分类组头三条不变；验完把题目清空。`check` 58 绿 / `check:types` 0 错 / build 通过。
 ## 2026-11-30 卡片墙：把一张卡拖到另一张卡上 → 并成一组
 
 - 用户问「能做到卡片堆叠到另一个卡片然后变成卡片组吗」。原来拖拽只有两种落点：插到某张卡前面/后面（排序）、拖到某个分类段（换分类）；没有任何「并组」的手势。

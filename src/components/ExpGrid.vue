@@ -407,6 +407,7 @@ function groupMenu(ev, g) {
                 @click="openCard(card)"
                 @contextmenu="experimentMenu($event, card.it, router, { groupSize: card.members.length, category: g.id == null ? null : { id: g.id, name: g.name }, onRenameGroup: () => renameGroup(card) })"
               >
+                <div v-if="card.it.group_title" class="grid-stack-title">{{ card.it.group_title }}</div>
                 <div
                   class="grid-thumb"
                   :class="{ 'is-scheme': card.it.scheme_thumb }"

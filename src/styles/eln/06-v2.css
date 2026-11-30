@@ -1418,3 +1418,17 @@ select,
   padding: 1px 7px;
   pointer-events: none;
 }
+
+/* 平行组的「总题目」：显示在一摞卡片的标题上方（只在起过名字时出现）。
+   注意类名别叫 `.grid-group-name`——那是**分类组头**在用的，撞上会把分类名也改掉（踩过）。 */
+.grid-stack-title,
+.list-stack-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+  padding: 6px 10px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -132,6 +132,7 @@ export function createPointerSort(opts = {}) {
       pendingHit = null;
       if (!sameHit(hit, st.last)) {
         st.last = hit;
+        if (hit.ontoId) logDrag({ phase: 'onto', id: st.id, onto: hit.ontoId });
         onTarget?.(st.id, hit.groupKey, hit.gapAt, hit.ontoId);
       }
       return;
@@ -196,6 +197,7 @@ export function createPointerSort(opts = {}) {
       const r = el.getBoundingClientRect();
       const card = /** @type {HTMLElement} */ (el);
       cards.push({
+        id: Number(card.dataset.dragCard),
         groupKey: card.dataset.dragGroup,
         idx: Number(card.dataset.dragIndex),
         l: r.left,
@@ -251,7 +253,12 @@ export function createPointerSort(opts = {}) {
     const yy = y + adj;
     for (const c of snap.cards) {
       if (x >= c.l && x <= c.l + c.w && yy >= c.t && yy <= c.t + c.h) {
-        return { groupKey: c.groupKey, gapAt: gapOf(c, x, yy) };
+        // **必须有这一条**：拖动过程中走的是快照路径（不是 elementFromPoint），
+        // 只在这里判 gap 的话 `ontoId` 永远出不来、并组手势等于不存在（踩过）。
+        const dx = c.w > 0 ? (x - (c.l + c.w / 2)) / (c.w / 2) : 0;
+        const dy = c.h > 0 ? (yy - (c.t + c.h / 2)) / (c.h / 2) : 0;
+        const inner = Math.abs(dx) < 0.45 && Math.abs(dy) < 0.45;
+        return { groupKey: c.groupKey, gapAt: gapOf(c, x, yy), ...(inner && Number.isFinite(c.id) ? { ontoId: c.id } : {}) };
       }
     }
     for (const g of snap.groups) {
