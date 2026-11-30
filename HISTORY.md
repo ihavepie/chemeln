@@ -10,6 +10,21 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 平行组展开/收起的卡顿与刷新闪烁
+
+- 用户：「侧边栏的堆叠卡片收起和展开的时候会有点卡，然后刷新的时候还会闪烁」。
+- **闪烁的真因**：自动展开是「数据回来之后」才补的——`EditorView.load()` 里 `store.openStacks[gid] = true`。
+  于是列表先按「收起」画一帧、接口回来再展开，刷新时就是明显的跳一下/闪一下。
+  改成 `isGroupOpen()` 里**从路由直接推**：`route.params.id` 属于哪一摞，那一摞首帧就算展开
+  （`autoOpenGid`），`store.openStacks` 退化成「用户手动开合过哪些」；再加一个 `manuallyClosed`，
+  手动收起优先于自动展开。刷新后按「当前记录在哪一摞」重新判断，不用再补那一下。
+- **卡顿**：`membersEnter/Leave` 原来同时过渡 `height` + `margin-top`（每帧两次布局），
+  现在只动 `height`（上距交给 CSS 常值 8px），动画期间加 `contain: layout paint`
+  （告诉浏览器这块内部不影响外面），时长 220ms → 170ms。
+- 验证：`#/e/129` 等 2 秒抓 DOM：`.stack-members` 已经 1 段、对应的面子卡是「收起 ▴」，说明首帧就是展开；
+  `check` 58 绿 / `check:types` 0 错 / build 通过。
+- 踩坑：改这段时我先把 `manuallyClosed` 插在了使用点之后、又留了一份重复声明 → build 报
+  `Identifier 'manuallyClosed' has already been declared`，把重复那份删掉、声明提到 `isGroupOpen` 之前才对。
 ## 2026-11-30 平行组：组员行不再显示题目/备注；面子卡有组名时也不重复
 
 - 用户圈着展开出来的组员行说「这边就不要显示子实验的题目和备注了」。

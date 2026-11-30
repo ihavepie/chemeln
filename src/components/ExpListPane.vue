@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from './Icon.vue';
 import CatPick from './CatPick.vue';
@@ -91,13 +91,30 @@ function toggleGroup(gid) {
   if (stackBusy.has(gid)) return;
   stackBusy.add(gid);
   window.setTimeout(() => stackBusy.delete(gid), membersMs() + 40);
-  if (store.openStacks[gid]) delete store.openStacks[gid];
-  else store.openStacks[gid] = true;
+  if (isGroupOpen(gid)) {
+    delete store.openStacks[gid];
+    manuallyClosed.add(gid);
+  } else {
+    store.openStacks[gid] = true;
+    manuallyClosed.delete(gid);
+  }
 }
+/** 用户手动收起过的组（本轮记住就行；刷新后按「当前记录在哪一摞」重新判断） */
+const manuallyClosed = reactive(new Set());
+/* **当前这条记录所在的那一摞，首帧就算展开**：以前是 `EditorView.load()` 里补一句
+   `store.openStacks[gid] = true`，那一句要等接口回来才跑 —— 列表先按「收起」画一帧、
+   数据到了再展开，刷新时看到的就是「闪一下 / 跳一下」。这里直接从路由参数推出来，
+   首帧就是展开状态，`store.openStacks` 只用来记「用户手动开合过哪些」。 */
+const autoOpenGid = computed(() => {
+  const id = Number(route.params.id);
+  if (!id) return '';
+  const row = rows.value.find((r) => r.members?.some((m) => m.id === id));
+  return row ? row.gid : '';
+});
 function isGroupOpen(gid) {
+  if (gid && gid === autoOpenGid.value && !manuallyClosed.has(gid)) return true;
   return !!store.openStacks[gid];
 }
-
 /* 滚动位置也一样跟着走：点开一条记录再回来，别跳回顶部 */
 const bodyEl = ref(null);
 let scrollRestored = false;
@@ -428,36 +445,33 @@ const rxnType = (m) => String(m.rxn_type || '').trim();
 /* 组员段展开 / 收起：高度 + 上边距一起过渡，下面那些卡片跟着被推下去，
    不是「啪」地多出一块。每堆内容高度不一样，所以现场量 scrollHeight；
    动画收尾把内联样式清掉、高度交回内容自己算（内容变了也不会卡在某个定值）。 */
-const MEMBERS_MS = 220;
+const MEMBERS_MS = 170;
 const membersMs = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : MEMBERS_MS;
 
 function membersEnter(el, done) {
   const ms = membersMs();
-  const gap = getComputedStyle(el).marginTop;   // 常态上距（CSS 里的那个值），过渡到它而不是写死
+  // **只动 height**：margin-top 交给 CSS 常值（以前两个一起过渡，每帧两次布局，快一点就觉得卡）
   el.style.overflow = 'hidden';
+  el.style.contain = 'layout paint';            // 告诉浏览器这块内部不影响外面，动画更稳
   el.style.height = '0px';
-  el.style.marginTop = '0px';
   void el.offsetHeight;                         // 先让「0 高」落进布局，才有得过渡
   const h = el.scrollHeight;
-  el.style.transition = `height ${ms}ms var(--ease), margin-top ${ms}ms var(--ease)`;
+  el.style.transition = `height ${ms}ms var(--ease)`;
   el.style.height = `${h}px`;
-  el.style.marginTop = gap;
   window.setTimeout(() => { membersSettled(el); done(); }, ms + 20);
 }
 
 function membersLeave(el, done) {
   const ms = membersMs();
-  const gap = getComputedStyle(el).marginTop;
   // 连点两下（展开还没完就收起）时从「当前高度」接着收，别先弹回满高
   const cur = el.getBoundingClientRect().height || el.scrollHeight;
   el.style.overflow = 'hidden';
+  el.style.contain = 'layout paint';
   el.style.height = `${cur}px`;
-  el.style.marginTop = gap;
   void el.offsetHeight;
-  el.style.transition = `height ${ms}ms var(--ease), margin-top ${ms}ms var(--ease)`;
+  el.style.transition = `height ${ms}ms var(--ease)`;
   el.style.height = '0px';
-  el.style.marginTop = '0px';
   window.setTimeout(() => { membersSettled(el); done(); }, ms + 20);
 }
 
