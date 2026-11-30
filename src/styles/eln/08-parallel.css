@@ -1157,8 +1157,9 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
    第一条上面不加（它紧贴面子卡的小签行），最后一条下面不加。 */
 .stack-members > .exp-card.is-member + .exp-card.is-member {
   position: relative;
-  padding-top: 10px;
-  margin-top: 1px;
+  /* 线在行顶：**上下的间距要对称**（以前 margin-top 只有 1px，线贴着上一行的字） */
+  margin-top: 10px;
+  padding-top: 12px;
   border-top: none;
 }
 .stack-members > .exp-card.is-member + .exp-card.is-member::before {
