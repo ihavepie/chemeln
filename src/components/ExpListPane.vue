@@ -581,14 +581,17 @@ function onStackFace(row) {
               @keydown.enter="onStackFace(row)"
               @contextmenu="onStackMenu($event, row)"
             >
+              <!-- 起过名字的组：这张卡只留「平行 ×N + 展开」，状态 / 日期 / 编号这些**逐条的信息都挪到组员行上** -->
               <div class="top">
-                <span class="exp-code">{{ row.face.code }}</span>
+                <span v-if="!row.face.group_title" class="exp-code">{{ row.face.code }}</span>
                 <span v-if="row.face.locked" class="exp-lock" title="已锁定，只能查看"><Icon name="lock" :size="11" /></span>
                 <span class="stack-badge">平行 ×{{ row.members.length }}</span>
-                <span v-if="chainTag(row.face)" class="tag is-step">{{ chainTag(row.face) }}</span>
-                <span class="tag" :class="STATUS_TONE[row.face.status]" style="font-size: 9px; padding: 1px 6px">{{ row.face.status }}</span>
-                <span v-if="rxnType(row.face)" class="tag is-rxn">{{ rxnType(row.face) }}</span>
-                <span class="exp-date">{{ row.face.date }}</span>
+                <template v-if="!row.face.group_title">
+                  <span v-if="chainTag(row.face)" class="tag is-step">{{ chainTag(row.face) }}</span>
+                  <span class="tag" :class="STATUS_TONE[row.face.status]" style="font-size: 9px; padding: 1px 6px">{{ row.face.status }}</span>
+                  <span v-if="rxnType(row.face)" class="tag is-rxn">{{ rxnType(row.face) }}</span>
+                  <span class="exp-date">{{ row.face.date }}</span>
+                </template>
                 <button
                   type="button"
                   class="stack-more"
