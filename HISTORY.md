@@ -10,6 +10,14 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 平行组展开「侧边栏变宽」：查了四个宽度，左栏宽度没变；顺手把能撑宽的地方堵掉
+
+- 用户附截图说「点开平行组，然后侧边栏变宽了」。在真浏览器里量了 1400 / 1200 / 1100 / 1000 四个宽度（用 `#/e/311` 打开，EditorView 会自动展开它所在的摞）：
+  `.listpane` 始终是 **336px（>1200）/ 292px（≤1200，`--panes-w` 的窄屏覆盖）**，展开前后一样；
+  `document.scrollWidth === innerWidth`，整页没有横向溢出。所以「左栏变宽」在 DOM 上不成立。
+- 能把它撑宽的唯一来源是**组员行的内容**：`.exp-card.is-member .top` 里全是 `flex: 0 0 auto` 的小签（编号 / 状态 / 反应类型 / 变体 / 日期 / 产率），排不下也不会换行，`.member-diff-item` 还是 `white-space: nowrap` —— 于是内容溢到栏外、`listpane-body` 冒出横向滚动条，看着就像「栏变宽 / 整块被推走」。已经堵掉：组员行顶栏 `flex-wrap: wrap`、`.exp-card.is-member` 与 `.stack-members` 加 `min-width:0 / max-width:100% / overflow:hidden`、超长小签省略号。
+- 顺带记一个**既有**的窄屏现状（跟他这次的问题无关）：≤1200 时 `--panes-w: 292px`，纸只剩 570 左右，右边会被裁一点；1100 宽下 `.listpane-body` 的 scrollWidth 比 clientWidth 多 8px（摞的垫纸刻意往右错 10px 那个效果）。
+- 若之后还看到变宽，控制台跑这一行把数贴回来：`(()=>{const e=document.querySelector('.listpane');return [innerWidth,document.documentElement.scrollWidth,e.clientWidth,e.scrollWidth]})()`。
 ## 2026-11-30 并组手势第三次修：这次真跑通了（三个 bug 叠在一起）
 
 - 用户第二次说「还是拖进去不行」。这次没有靠猜，把 `logDrag` 改成**同步 XHR**（只在 `localStorage.elnDragDebug==='1'` 时走），再用 jsrun 在真浏览器里合成一次完整拖拽（mousedown → 6 次 mousemove → mouseup），日志落在 `data/drag-debug.log`。逐个排掉：

@@ -1101,3 +1101,12 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 /* 最后一列的把手指向内侧，别顶出表格右边缘（会多一条横向滚动条） */
 .scope-table th:last-child .col-grip { right: 0; }
 
+
+/* 组员行展开时**不许把左栏撑出横向滚动**（用户报过「点开平行组侧边栏变宽了」）：
+   `.top` 里全是 `flex: 0 0 auto` 的小签，一行能超过栏宽 → 溢出、被当成「变宽」。
+   这里让它换行，并把溢出裁掉；改了什么那几颗小签太长就省略。 */
+.stack-members { min-width: 0; max-width: 100%; }
+.exp-card.is-member { min-width: 0; max-width: 100%; overflow: hidden; }
+.exp-card.is-member .top { flex-wrap: wrap; row-gap: 3px; min-width: 0; }
+.exp-card.is-member .member-diff { min-width: 0; }
+.member-diff-item { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
