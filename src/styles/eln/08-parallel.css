@@ -410,27 +410,18 @@
 /* 点过的行会留下浏览器默认焦点环（一圈黑框），这里按掉；键盘走 tab 时用底部细线提示 */
 .exp-card.is-member:focus { outline: none; }
 .exp-card.is-member:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--line-2); }
-/* hover / 当前态：**顶部 6px 不铺**，让线那一条保持干净；用渐变代替纯色背景 */
-.exp-card.is-member:hover {
-  background: linear-gradient(to bottom, transparent 0 8px, #f2f0ec 8px);
-}
+.exp-card.is-member:hover { background: #f2f0ec; }
 /* 当前那条不该被 hover 底色盖掉 */
-.exp-card.is-member[aria-current="true"]:hover {
-  background: linear-gradient(to bottom, transparent 0 8px, #fcf7f4 8px);
-}
+.exp-card.is-member[aria-current="true"]:hover { background: #fcf7f4; }
 /* 选中的组员行跟别的卡片一样「稍微变色」（用户要的），只是不带自己的投影 */
-.exp-card.is-member[aria-current="true"] {
-  background: linear-gradient(to bottom, transparent 0 8px, #fcf7f4 8px);
-  box-shadow: none;
-}
+.exp-card.is-member[aria-current="true"] { background: #fcf7f4; box-shadow: none; }
 .exp-card.is-member[aria-current="true"] .exp-code { color: var(--accent-ink); }
 /* 一摞展开着的时候，当前态挪到具体那条组员行上（面子卡不再套虚线，不然一摞里两圈）：
    从书签切过来时，选中框要落在「到底是哪条子实验」上 */
 .exp-card.is-member[aria-current="true"]::after {
   content: '';
   position: absolute;
-  /* 顶部让开 8px：选中框别压在上面那条点划线上（用户：分割线还是贴着选中块） */
-  inset: 8px 0 2px;
+  inset: 0;      /* 线已经在行框之外 9px，框回到行框本身 */
   border: 1px dashed rgba(168, 71, 31, 0.45);
   border-radius: inherit;
   pointer-events: none;
@@ -1115,7 +1106,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
    `.top` 里全是 `flex: 0 0 auto` 的小签，一行能超过栏宽 → 溢出、被当成「变宽」。
    这里让它换行，并把溢出裁掉；改了什么那几颗小签太长就省略。 */
 .stack-members { min-width: 0; max-width: 100%; }
-.exp-card.is-member { min-width: 0; max-width: 100%; overflow: hidden; }
+.exp-card.is-member { min-width: 0; max-width: 100%; }
 .exp-card.is-member .top { flex-wrap: wrap; row-gap: 3px; min-width: 0; }
 .exp-card.is-member .member-diff { min-width: 0; }
 .member-diff-item { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -1166,11 +1157,11 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
    第一条上面不加（它紧贴面子卡的小签行），最后一条下面不加。 */
 .stack-members > .exp-card.is-member + .exp-card.is-member {
   position: relative;
-  /* 线画在**行内** top:0（组员行有 overflow:hidden，画到行外会被剪掉——踩过）；
-     想让它跟 hover 底色分开，靠下面的 hover 渐变（顶部 6px 透明），不靠负偏移。
-     间距：上 = 上一行 padding-bottom(9) + margin(6) = 15px；下 = padding-top(12)。 */
-  margin-top: 6px;
-  padding-top: 12px;
+  /* 两个「行框」之间留 18px，点划线画在正中间（top: -9px）→ 上下各 9px，视觉居中。
+     **组员行不能再 overflow: hidden**，否则画在行外的线会被剪掉（踩过）；
+     横向溢出让 min-width:0 / 省略号去管。行本身的 padding 保持 9px，内容不挤。 */
+  margin-top: 18px;
+  padding-top: 0;
   border-top: none;
 }
 .stack-members > .exp-card.is-member + .exp-card.is-member::before {
@@ -1178,7 +1169,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   position: absolute;
   left: 0;
   right: 0;
-  top: 0;         /* 行内：组员行 overflow:hidden，负偏移会被剪掉 */
+  top: -9px;      /* 行框之间 18px 的正中（组员行已去掉 overflow:hidden） */
   height: 1px;
   background-image: repeating-linear-gradient(
     90deg,

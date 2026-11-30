@@ -10,6 +10,19 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 点划线挪到两行正中间（18px 间隙的 -9px），组员行内边距还原
+
+- 用户：「…让这个分割线处于两个 hover 的中间区域吗，为什么要一边大一边小，视觉中心」，并指出「去掉内边框让内容看着挤」。
+- 之前的两版都是「线在行顶、靠内边距/渐变把底色挤开」——所以线天然偏向下面那一行（上 15 / 下 0 到行框）。
+- 这次换成真正居中：**行框之间留 18px**（`+ .exp-card { margin-top: 18px }`），
+  线画在 **`top: -9px`**（行外正中间）→ 上 9px / 下 9px，两个 hover 底色块到线的距离相等。
+  行本身的 `padding: 9px` 原样保留（不再用 `padding-top` 去当间距，内容不挤）；`hover / 选中` 回到纯色背景；
+  选中虚线框 `inset: 0`（线已在框外 9px）。
+- 前提：**组员行必须去掉 `overflow: hidden`**（上一版线消失就是被它剪掉的）。横向溢出靠 `min-width: 0` + 小签省略号守，
+  复查两个宽度：1400 / 1100 下 `.listpane-body` 的 `scrollWidth == clientWidth`（325 / 281），整页 `docScroll == innerWidth`，
+  没有冒出横向滚动条。
+- 验证：抓 computed style：第 2、3 行 `margin-top 18 / padding-top 0 / ::before top: -9px`、行 `overflow: visible`；
+  另用独立小页渲了「普通行 + hover 行 + 选中行」三段，确认线居中、上下各 9px，底色块与框都不贴线。
 ## 2026-11-30 选中框让开点划线（顶部 8px）
 
 - 用户：「你分割线不是还是贴着吗，这个选中…」。真凶是**选中态那圈虚线框**：`.exp-card.is-member[aria-current="true"]::after { inset: 0 }`，
