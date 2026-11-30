@@ -10,6 +10,13 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 选中底色改成极浅的冷绿 `#f4f8f4`
+
+- 用户：先要「换种颜色」，说「bfa 或者 baf」，追问后答「就是类似那样的浅色，再浅一点」。
+- 渲了三轮给用户看（原色 #bbffaa/#bbaaff → 叠白 #ddffd5/#ddd6ff → 极浅四档 `#f4f8f4 / #f4f6f9 / #f5f4fa / #faf7f2`），
+  取极浅冷绿：选中 `#f4f8f4`、选中态 hover `#eef5ef`（普通 hover 仍是中性 `#f2f0ec`）。
+- 验证：`#/e/182` 抓到当前条 computed `background-color: rgb(244, 248, 244)`；`check` 58 绿 / build 通过。
+- 备选色号（改一行就能换）：极浅蓝 `#f4f6f9`、极浅紫 `#f5f4fa`、极浅暖 `#faf7f2`。
 ## 2026-11-30 组员行选中：去掉虚线框，改成一层浅暖底
 
 - 用户：「可以去掉虚线框，然后用浅色来表示选中吗」。
