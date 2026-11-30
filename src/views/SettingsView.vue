@@ -25,6 +25,7 @@ import {
 } from '../lib/sheetprefs.js';
 import { amountDecimals, setAmountDecimals, setVolumeDecimals, volumeDecimals } from '../lib/reagent.js';
 import { onUiMerged, uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
+import { THEMES, applyTheme } from '../lib/theme.js';
 import { CARD_STYLES, CARD_RADII, cardPref, setCardStyle, resetCardStyle } from '../lib/cardstyle.js';
 import { STAMP_FIELDS, STAMP_DEFAULTS, stampPref } from '../lib/imgstamp.js';
 import { resetTours } from '../lib/tours.js';
@@ -409,6 +410,13 @@ const buildAt = computed(() => {
 });
 
 const mod = ref(uiGet('setMod', 'book'));
+/** 配色（只换强调色三件套 + 两档选中底，见 lib/theme.js） */
+const theme = ref(String(uiGet('theme', 'ochre') || 'ochre'));
+function pickTheme(key) {
+  theme.value = key;
+  applyTheme(key);
+  uiSetIfChanged('theme', key);
+}
 /** 哪些模块是展开的（存 `uiprefs` 的 `setOpen`，跟 `setMod` 一样换浏览器/重开都还在）。
     没存过 = 只展开当前那块。 */
 function readOpen() {
@@ -1028,6 +1036,27 @@ function setScrollSwitch(v) {
           <span><kbd>↑</kbd> <kbd>↓</kbd> 上 / 下一条记录（含平行实验）</span>
           <span><kbd>Esc</kbd> 关闭对话框</span>
           <span><kbd>右键</kbd> 列表卡片上出快捷菜单（复制 / 锁定 / 删除）</span>
+        </div>
+      </section>
+
+      <section v-if="mod === 'ui'" id="set-theme" class="card">
+        <div class="card-head"><h2 class="card-title">配色</h2></div>
+        <p class="card-note">强调色、选中底的色系，点一下全站就换。</p>
+        <div class="theme-picks">
+          <button
+            v-for="t in THEMES"
+            :key="t.key"
+            type="button"
+            class="theme-pick"
+            :class="{ 'is-on': theme === t.key }"
+            :title="t.name"
+            @click="pickTheme(t.key)"
+          >
+            <i :style="{ background: t.accent }" />
+            <i :style="{ background: t.accentSoft }" />
+            <i :style="{ background: t.selBg }" />
+            <span>{{ t.name }}</span>
+          </button>
         </div>
       </section>
 

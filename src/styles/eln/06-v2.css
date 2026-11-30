@@ -1442,3 +1442,34 @@ select,
   padding: 1px 6px;
   pointer-events: none;
 }
+
+/* 设置 › 界面 › 配色：每个选项三个色点（强调色 / 淡强调 / 选中底）+ 名字 */
+.theme-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.theme-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: border-color 130ms, color 130ms, background 130ms;
+}
+.theme-pick:hover { border-color: var(--line-2); color: var(--ink); }
+.theme-pick.is-on { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+.theme-pick i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: block;
+  box-shadow: inset 0 0 0 1px rgba(28, 27, 25, 0.08);
+}

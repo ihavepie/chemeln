@@ -10,6 +10,21 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 设置 › 界面 › 配色（可切换主题）
+
+- 用户：「在设置里面加一个可以切换颜色什么的，就是外观设置」。
+- 新文件 `src/lib/theme.js`：`THEMES` 六套（赭红默认 / 苔绿 / 黛蓝 / 藕紫 / 墨灰 / 砂金），每套只定义五个 CSS 变量
+  （`--accent` / `--accent-ink` / `--accent-soft` / `--sel-bg` / `--sel-bg-hover`）+ `data-theme` 属性。
+  `applyTheme(key)` 直接写到 `:root` 上 —— **样式表一行都不用改**，全站的强调色、当前条底色、虚线框、编号颜色一起变。
+  默认那套的选中底保持用户刚认可的极浅冷绿 `#f4f8f4`。
+- 选中底改成读变量：`08-parallel.css` 里 `.exp-card.is-member[aria-current="true"]` 用 `var(--sel-bg, #f4f8f4)`。
+- 开机套用：`store.loadBoot()` 里 `applyTheme(uiGet('theme', 'ochre'))`（跟 style 一起）。
+- 存法：uiprefs 的 `theme`（服务端 `UI_PREF_KEY_RE` 加了 `theme`，跟着 data/ 备份、多设备同步）。
+- UI：设置 › 04 界面 里新增第一张卡「配色」，六个胶囊（三个色点 = 强调色 / 淡强调 / 选中底 + 名字），当前那个套强调色边；
+  样式 `.theme-picks` / `.theme-pick` 进 `06-v2.css`。
+- 验证：`#/settings` 上抓到六个 `.theme-pick`、默认那套 `is-on`；**点击「苔绿」后 `--accent` 从 `#a8471f` 立刻变 `#3f6b4a`、
+  `--sel-bg` 变 `#eef5ef`**，点回默认复原（`applyTheme` 在点击处理里同步跑，CSS 变量立即生效）；
+  截图确认卡片版式。`check` 58 绿 / `check:types` 0 错 / build 通过。
 ## 2026-11-30 选中底色改成极浅的冷绿 `#f4f8f4`
 
 - 用户：先要「换种颜色」，说「bfa 或者 baf」，追问后答「就是类似那样的浅色，再浅一点」。
