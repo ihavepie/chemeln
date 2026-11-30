@@ -410,10 +410,10 @@
 /* 点过的行会留下浏览器默认焦点环（一圈黑框），这里按掉；键盘走 tab 时用底部细线提示 */
 .exp-card.is-member:focus { outline: none; }
 .exp-card.is-member:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--line-2); }
-/* hover 底色跟选中同一族（颜色来自 --hov-bg，跟着「设置 › 配色」走），不再用中性灰 */
-.exp-card.is-member:hover { background: var(--hov-bg, #eef5ef); }
-/* 当前那条不该被 hover 底色盖掉 */
-.exp-card.is-member[aria-current="true"]:hover { background: var(--sel-bg-hover, #eef5ef); }
+/* hover 用偏暖的浅强调色（--hov-bg，跟着「设置 › 配色」走）：不要中性灰、也不要绿 */
+.exp-card.is-member:hover { background: var(--hov-bg, #f7ece5); }
+/* 当前那条不该被 hover 底色盖掉：它自己那层浅色一直留着，不跟着变暖、也不变深 */
+.exp-card.is-member[aria-current="true"]:hover { background: var(--sel-bg, #f4f8f4); }
 /* 选中的组员行跟别的卡片一样「稍微变色」（用户要的），只是不带自己的投影 */
 .exp-card.is-member[aria-current="true"] {
   /* 选中用一层极浅的底：颜色从「设置 › 界面 › 配色」来（CSS 变量 --sel-bg） */

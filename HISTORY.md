@@ -1,3 +1,10 @@
+## 2026-11-30 组员行 hover 改成偏暖的浅强调色（不要绿）
+
+- 上一轮把 hover 调成了选中那族的冷绿，用户否掉：「hover不要绿色了，就还是偏橙色的那种暖色就行了」。
+- 改法：`theme.js` 里六套配色的 `hovBg` 改成各自的 `accentSoft`（赭红 = `#f7ece5`），`--hov-bg` 照旧写到 `:root`；`08-parallel.css` 的 hover 回退值也换成 `#f7ece5`。
+- 顺手：`[aria-current="true"]:hover` 从 `--sel-bg-hover`（绿、变深）改成直接留在 `--sel-bg` —— 这样全站不会再有绿色的 hover。
+- 验证：build 后 4780 上 `--hov-bg: #f7ece5`、`--sel-bg: #f4f8f4`，规则文本 `.exp-card.is-member:hover { background: var(--hov-bg, #f7ece5) }`、选中行 hover 是 `var(--sel-bg, #f4f8f4)`；三档暖色候选先渲了 `.cache/acs-test/hov3.png` 对比。
+
 ## 2026-11-30 组员行 hover 底色跟选中同族
 
 - 用户：「hover颜色也变成之前类似的颜色」（截图里当前那条是极浅冷绿 `#f4f8f4`，hover 却还是中性灰 `#f2f0ec`）。

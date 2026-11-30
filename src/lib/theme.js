@@ -17,7 +17,7 @@ export const THEMES = [
     // 默认选中底保持用户已经认可的那档「极浅冷绿」
     selBg: '#f4f8f4',
     selBgHover: '#eef5ef',
-    hovBg: '#eef5ef',
+    hovBg: '#f7ece5',
   },
   {
     key: 'moss',
@@ -27,7 +27,7 @@ export const THEMES = [
     accentSoft: '#eaf1ec',
     selBg: '#eef5ef',
     selBgHover: '#e6f0e8',
-    hovBg: '#e6f0e8',
+    hovBg: '#eaf1ec',
   },
   {
     key: 'indigo',
@@ -37,7 +37,7 @@ export const THEMES = [
     accentSoft: '#e9eff4',
     selBg: '#eef2f7',
     selBgHover: '#e5ebf3',
-    hovBg: '#e5ebf3',
+    hovBg: '#e9eff4',
   },
   {
     key: 'plum',
@@ -47,7 +47,7 @@ export const THEMES = [
     accentSoft: '#f2eaf0',
     selBg: '#f4eff4',
     selBgHover: '#ede5ee',
-    hovBg: '#ede5ee',
+    hovBg: '#f2eaf0',
   },
   {
     key: 'slate',
@@ -57,7 +57,7 @@ export const THEMES = [
     accentSoft: '#eeedea',
     selBg: '#f1f0ed',
     selBgHover: '#eae9e5',
-    hovBg: '#eae9e5',
+    hovBg: '#eeedea',
   },
   {
     key: 'clay',
@@ -67,7 +67,7 @@ export const THEMES = [
     accentSoft: '#f5efe0',
     selBg: '#f7f2e6',
     selBgHover: '#f1ebdb',
-    hovBg: '#f1ebdb',
+    hovBg: '#f5efe0',
   },
 ];
 
@@ -86,7 +86,7 @@ export function applyTheme(key) {
   root.style.setProperty('--accent-soft', t.accentSoft);
   root.style.setProperty('--sel-bg', t.selBg);
   root.style.setProperty('--sel-bg-hover', t.selBgHover);
-  // 组员行 hover：跟选中色同一族，比选中底深一档（用户：hover 也变成这个色系，不要中性灰）
-  root.style.setProperty('--hov-bg', t.hovBg || t.selBgHover);
+  // 组员行 hover：用该套的浅强调色（偏暖的那档，用户：hover 只想要偏橙的暖色，不要绿、也不要灰）
+  root.style.setProperty('--hov-bg', t.hovBg || t.accentSoft);
   return t;
 }
