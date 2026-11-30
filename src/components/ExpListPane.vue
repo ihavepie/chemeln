@@ -420,41 +420,11 @@ const rxnType = (m) => String(m.rxn_type || '').trim();
 /* 组员段展开 / 收起：高度 + 上边距一起过渡，下面那些卡片跟着被推下去，
    不是「啪」地多出一块。每堆内容高度不一样，所以现场量 scrollHeight；
    动画收尾把内联样式清掉、高度交回内容自己算（内容变了也不会卡在某个定值）。 */
-const MEMBERS_MS = 170;
+/* 展开/收起**不再做 height 动画**：高度过渡每帧都要让整列重新排版，是这一下卡顿的来源。
+   改成纯 CSS 的淡入 + 4px 上移（只动 opacity / transform，走合成层），开合是瞬时的、很跟手。 */
+const MEMBERS_MS = 120;
 const membersMs = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : MEMBERS_MS;
-
-function membersEnter(el, done) {
-  const ms = membersMs();
-  // **只动 height**：margin-top 交给 CSS 常值（以前两个一起过渡，每帧两次布局，快一点就觉得卡）
-  el.style.overflow = 'hidden';
-  el.style.height = '0px';
-  void el.offsetHeight;                         // 先让「0 高」落进布局，才有得过渡
-  const h = el.scrollHeight;
-  el.style.transition = `height ${ms}ms var(--ease)`;
-  el.style.height = `${h}px`;
-  window.setTimeout(() => { membersSettled(el); done(); }, ms + 20);
-}
-
-function membersLeave(el, done) {
-  const ms = membersMs();
-  // 连点两下（展开还没完就收起）时从「当前高度」接着收，别先弹回满高
-  const cur = el.getBoundingClientRect().height || el.scrollHeight;
-  el.style.overflow = 'hidden';
-  el.style.height = `${cur}px`;
-  void el.offsetHeight;
-  el.style.transition = `height ${ms}ms var(--ease)`;
-  el.style.height = '0px';
-  window.setTimeout(() => { membersSettled(el); done(); }, ms + 20);
-}
-
-/** 动画结束：清掉内联样式，高度交回内容 */
-function membersSettled(el) {
-  el.style.height = '';
-  el.style.marginTop = '';
-  el.style.overflow = '';
-  el.style.transition = '';
-}
 
 /** 组里任意一条正在看，就把卡片堆标成选中 */
 function isGroupActive(row) {
@@ -635,8 +605,7 @@ function onStackFace(row) {
               </div>
             </div>
           </div>
-          <Transition @enter="membersEnter" @leave="membersLeave" @after-enter="membersSettled" @after-leave="membersSettled">
-            <div v-if="isGroupOpen(row.gid)" class="stack-members">
+          <div v-if="isGroupOpen(row.gid)" class="stack-members">
               <button
                 v-for="m in row.members"
                 :key="m.id"
@@ -669,7 +638,6 @@ function onStackFace(row) {
                 </div>
               </button>
             </div>
-          </Transition>
         </div>
       </template>
 

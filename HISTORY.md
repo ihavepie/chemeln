@@ -10,6 +10,21 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 卡顿排查：不是 DOM 贵，是 height 过渡动画；改成「无高度动画 + 纯 CSS 淡入」
+
+- 用户：「还是有卡顿，但之前好像是没有卡顿的」。
+- **先量再改**：在真浏览器里量 `.listpane` 强制布局的代价（连续 60 次量 offsetHeight，含样式重算）——
+  展开状态 **0.15ms/次**、收起状态 0.13ms/次，元素数 199 / 161。也就是说 DOM 和 CSS 本身一点都不贵，
+  卡顿不可能来自「卡片太多」或「选择器太复杂」。
+- 结论：贵的是**高度过渡**——`height` 每变一帧，整个滚动列（10 张卡 + 3 行组员 + 两个卡片堆的垫纸）都要重新排版一次，
+  而且展开那一刻 `Transition` 的 JS 钩子还要先 `scrollHeight` 强制同步布局一次。
+- 改法：**不再做高度动画**。`Transition` + `membersEnter/Leave/Settled` 整套删掉，
+  改成 `v-if` 直接挂载 + **120ms CSS 淡入和 4px 上移**（只动 `opacity` / `transform`，走合成层，不触发布局动画）；
+  `prefers-reduced-motion` 时连淡入都关掉。`stackBusy` 的防抖也从 210ms 降到 160ms，点起来更跟手。
+- 踩坑：把 `<Transition>…</Transition>` 换成 `<div>` 时多留了一个 `</div>`，build 直接报
+  `Element is missing end tag`（ExpListPane 497:9）；删掉多余那层后复查 DOM：`.exp-stack > .stack-members` 是直接子节点、
+  3 行组员、行内没有 `.exp-title`。
+- 验证：`check` 58 绿 / `check:types` 0 错 / build 通过 / `#/e/129` 首帧展开正常。
 ## 2026-11-30 回退「改组名」，并把动画里的 contain 撤掉
 
 - 用户：「还是卡，算了，那个改组名还是回退吧」，并问卡顿是不是这次改动引起的。

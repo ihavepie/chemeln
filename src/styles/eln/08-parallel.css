@@ -1114,3 +1114,16 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 /* 组员行**不显示题目和备注**（用户：展开一摞时那两行字是重复信息，只留编号 / 状态 / 改了什么）。
    标题块整块藏掉，行就只剩「编号 · 状态 · 小签 · 改了什么」，一眼扫得完。 */
 .exp-card.is-member .exp-title { display: none; }
+
+/* 组员行展开：只做淡入 + 4px 上移（opacity / transform 走合成层，不触发布局动画）。
+   以前是 JS 量 scrollHeight 再过渡 height，每帧整列重排，看着就卡。 */
+.stack-members {
+  animation: stack-members-in 120ms var(--ease, ease-out);
+}
+@keyframes stack-members-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stack-members { animation: none; }
+}
