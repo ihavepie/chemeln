@@ -627,6 +627,8 @@ function onStackFace(row) {
                 <div class="top">
                   <span class="exp-code">{{ m.code }}</span>
                   <span v-if="m.locked" class="exp-lock" title="已锁定，只能查看"><Icon name="lock" :size="11" /></span>
+                  <!-- 面子卡瘦身以后，分类这种「每条也能看」的信息就落在组员行上 -->
+                  <span v-if="!grouping && catName(m)" class="cat-tag">{{ catName(m) }}</span>
                   <span class="tag" :class="STATUS_TONE[m.status]" style="font-size: 9px; padding: 1px 6px">{{ m.status }}</span>
                   <span v-if="rxnDesc(m)" class="stack-rxn">{{ rxnDesc(m) }}</span>
                   <span v-if="rxnType(m)" class="tag is-rxn">{{ rxnType(m) }}</span>
@@ -634,6 +636,7 @@ function onStackFace(row) {
                   <span v-if="m.scaleNote" class="stack-scale" :title="`规模 ${m.scaleNote}（不算改条件）`">{{ m.scaleNote }}</span>
                   <span class="exp-date">{{ m.date }}</span>
                   <span v-if="m.yield_pct != null" class="member-yield">{{ m.yield_pct }}%</span>
+                  <span v-if="m.attach_count" class="member-attach">{{ m.attach_count }} 附件</span>
                 </div>
                 <div class="exp-title">
                   <span class="exp-name">{{ m.title || m.objective || '（未命名实验）' }}</span>

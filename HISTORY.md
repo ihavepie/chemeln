@@ -10,6 +10,16 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 平行组：信息全落到组员行（补分类 / 附件数）
+
+- 用户：「信息都放在子卡片上」。面子卡瘦身之后，原先只在面子卡上的信息要有地方去，于是给组员行补两项：
+  - **附件数**（`memberSql` 里加 `(SELECT COUNT(*) FROM attachments ...) AS attach_count`，行上 `.member-attach` 小字）
+  - **分类**（`memberSql` 加 `(SELECT name FROM categories g WHERE g.id = e.category_id) AS category_name`；只在「平铺」时显示，
+    按分类分段时那一段的组头已经写着分类了，不重复）
+- 组员行现在一行的信息：`编号 · [分类] · 状态 · 反应类型 · 变体/小签 · 日期 · 产率 · 附件数 · 改了什么`
+  （题目和备注仍然不显示——那是上一轮的要求）。
+- 验证：`#/e/182` 抓组员行 innerText：`SJ-2-2 已完成 试反应 基准 2026-11-06 9 附件`、`SJ-2-6 … 3 附件 · CsOPiv 10 mol% → 1.0 eq`；
+  `check` 58 绿 / build 通过。
 ## 2026-11-30 平行组面子卡：**所有**组都瘦身（上一条只对「有名字」的组生效，用户没看出来）
 
 - 用户：「我这边还没生效，刷新了」。原因不是没构建，是**上一条的瘦身只对「起过名字」的组生效**

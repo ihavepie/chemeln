@@ -1137,3 +1137,10 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 }
 .exp-card .exp-name.is-group-name { font-size: 15px; }
 .grid-card .exp-title.is-group-name { font-weight: 600; }
+
+/* 组员行上「附件数」这种小字（逐条信息都落在组员行上） */
+.exp-card.is-member .member-attach {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--ink-4);
+}

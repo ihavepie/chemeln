@@ -3315,6 +3315,8 @@ function listGroupTables(project) {
                             e.light, e.atmosphere, e.apparatus, e.addition,
                             e.product_name, e.product_mass,
                             e.base_mmol, e.group_id,
+                            (SELECT name FROM categories g WHERE g.id = e.category_id) AS category_name,
+                            (SELECT COUNT(*) FROM attachments a WHERE a.exp_id = e.id) AS attach_count,
                             (SELECT group_concat(r.name, ' + ') FROM reagents r
                               WHERE r.exp_id = e.id AND r.role = '底物' AND trim(r.name) <> '') AS substrates
                        FROM experiments e
