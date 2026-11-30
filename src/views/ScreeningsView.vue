@@ -9,7 +9,7 @@ import { api } from '../api.js';
 import { sheetSchemeFmt } from '../lib/sheetprefs.js';
 import { store } from '../store.js';
 import { round } from '../lib/reagent.js';
-import { toast } from '../lib/feedback.js';
+import { toast, prompt } from '../lib/feedback.js';
 import { DEFAULT_FIELDS } from '../lib/sctfields.js';
 import { schemeParts } from '../lib/expScheme.js';
 import DocGrip from '../components/DocGrip.vue';
@@ -179,6 +179,28 @@ const isEmpty = (v) => v === null || v === undefined || v === '';
 const yieldText = (m) => (m.no_yield ? '不计产率' : isEmpty(m.yield_pct) ? '' : `${round(m.yield_pct, 1)}%`);
 const selText = (m) => String(m.dr_ee || '').trim() || (isEmpty(m.ee_pct) ? '' : `${m.ee_pct}% ee`);
 
+/** 改这一组的总题目（存 exp_groups.title）；自动匹配的那几摞还没 group_id，先收成平行组 */
+async function renameGroup(g) {
+  if (g.source === 'auto') {
+    toast('先把这几条「收成平行组」，再起名字', 'warn');
+    return;
+  }
+  const next = await prompt({
+    title: '这一组的总题目（留空 = 回到自动拼的「底物 → 产物」）',
+    value: g.title || '',
+    placeholder: '例如：配体筛选（P(Cy)₃ → RuPhos）',
+    allowEmpty: true,
+  });
+  if (next == null) return;
+  try {
+    await api.setGroupTitle(g.id, String(next).trim());
+    toast(String(next).trim() ? '题目已保存' : '已恢复自动题目');
+    await load();
+  } catch (e) {
+    toast(e.message || '存不上', 'err');
+  }
+}
+
 /** 组名：优先手动组的名字，其次「底物 → 产物」，最后退到底物名 */
 const headOf = (g) => {
   if (g.title) return g.title;
@@ -254,7 +276,12 @@ async function adopt(g) {
 
       <section v-for="g in rows" :key="g.id" class="page-card cx-group">
         <div class="cx-head" @contextmenu.prevent.stop="groupMenu($event, g)">
-          <b>{{ headOf(g) }}</b>
+          <b
+            class="cx-title"
+            :class="{ 'is-auto': !g.title }"
+            :title="g.source === 'auto' ? '先「收成平行组」才能起名字' : '点一下改这一组的总题目'"
+            @click.stop="renameGroup(g)"
+          >{{ headOf(g) }}</b>
           <span class="cx-meta">{{ g.count }} 条 · 基准 {{ g.members[0].code }}</span>
           <span v-if="singleVar(g)" class="mx-var">单变量 · {{ singleVar(g) }}</span>
           <span v-if="g.source === 'auto'" class="cx-src">自动匹配</span>

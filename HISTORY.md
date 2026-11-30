@@ -10,6 +10,18 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-24 平行组支持「总题目」（点组头改名）
+
+- 用户问「一组实验里面是不是需要一个总题目」。其实数据模型早就有：`exp_groups(id, kind, title)`，
+  条件筛选页的组头也一直是 `headOf(g)`（有 title 用 title，否则拼「底物 → 产物」），
+  **但没有写入入口，也没有 PUT 接口**——所以那列永远是空。
+- 补上：`PUT /api/groups/:id { title }`（空串 = 删掉那行，回到自动题目）；只认有 `group_id` 的手动组，
+  `auto:` 前缀的（自动匹配那几摞）返回 400「先收成平行组才能起名字」。`src/api.js` 加 `setGroupTitle`。
+- UI：条件筛选页组头那个标题变成可点的 `.cx-title`（hover 变强调色），点了走 `prompt()`（`allowEmpty: true`，
+  留空 = 恢复自动），存完 `load()` 重拉。自动匹配的组点了会 toast 提示先「收成平行组」。
+- 「基准」那条（用户原话「不用默认基准实验，自己填上去就行」）他后来选了**先不动**，保持默认第一条为基准。
+- 验证：`PUT` 设题目 → `/api/groups` 回读到；清空 → 回到 `title: ''`；`auto:` 组被拒（400）；
+  `#/screenings` 上 `.cx-title` 渲染出保存的题目、`cursor: pointer`。`check` 58 绿 / `check:types` 0 错 / build 通过。
 ## 2026-11-24 外部试剂（没挂库的）双击也能看结构：按名字查 SMILES → 本地画
 
 - 用户指着投料表里 LDA / BnBr / THF 那几行：「从外部抓取的试剂能显示结构式」。这些行没有 `compound_id`（不在化合物库），原来双击什么都不出。
