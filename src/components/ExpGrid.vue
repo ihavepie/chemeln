@@ -228,6 +228,30 @@ async function mergeCards(id, targetId) {
   }
 }
 
+/** 改这一摞（平行组）的总题目：存 `exp_groups.title`，条件筛选页那颗组头读的是同一个字段 */
+async function renameGroup(card) {
+  const gid = String(card.it.group_id || card.members.map((m) => m.group_id).find(Boolean) || '');
+  if (!gid) {
+    toast('这一组还没收成平行组', 'warn');
+    return;
+  }
+  const next = await prompt({
+    title: '这一组的总题目（留空 = 回到自动拼的「底物 → 产物」）',
+    value: card.it.group_title || '',
+    placeholder: '例如：配体筛选（P(Cy)₃ → RuPhos）',
+    allowEmpty: true,
+  });
+  if (next == null) return;
+  try {
+    await api.setGroupTitle(gid, next);
+    toast(next ? '题目已保存' : '已恢复自动题目');
+    await loadList();
+    await loadBoot();
+  } catch (e) {
+    toast(e.message || '存不上', 'err');
+  }
+}
+
 async function dropCard(id, groupKey, at) {
   const src = cardOf(id);
   dragId.value = null;
@@ -381,7 +405,7 @@ function groupMenu(ev, g) {
                 :data-drag-index="ci"
                 @mousedown="onCardDown($event, card)"
                 @click="openCard(card)"
-                @contextmenu="experimentMenu($event, card.it, router, { groupSize: card.members.length, category: g.id == null ? null : { id: g.id, name: g.name } })"
+                @contextmenu="experimentMenu($event, card.it, router, { groupSize: card.members.length, category: g.id == null ? null : { id: g.id, name: g.name }, onRenameGroup: () => renameGroup(card) })"
               >
                 <div
                   class="grid-thumb"

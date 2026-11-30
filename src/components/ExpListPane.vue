@@ -322,6 +322,31 @@ function rowCategory(row) {
   return (row.one ? row.one.category_id : row.face.category_id) ?? null;
 }
 
+/** 改这一摞的总题目（跟卡片墙、条件筛选页共用 `exp_groups.title`） */
+async function renameGroup(row) {
+  const gid = String(row.face?.group_id || row.members?.map((m) => m.group_id).find(Boolean) || row.one?.group_id || '');
+  if (!gid) {
+    toast('这一组还没收成平行组', 'warn');
+    return;
+  }
+  const base = row.face || row.one || row.members?.[0] || {};
+  const next = await prompt({
+    title: '这一组的总题目（留空 = 回到自动拼的「底物 → 产物」）',
+    value: base.group_title || '',
+    placeholder: '例如：配体筛选（P(Cy)₃ → RuPhos）',
+    allowEmpty: true,
+  });
+  if (next == null) return;
+  try {
+    await api.setGroupTitle(gid, next);
+    toast(next ? '题目已保存' : '已恢复自动题目');
+    await loadList();
+    await loadBoot();
+  } catch (e) {
+    toast(e.message || '存不上', 'err');
+  }
+}
+
 async function dropRow(anchor, groupKey, gap) {
   dragId.value = null;
   drop.value = null;
@@ -579,7 +604,7 @@ function onStackFace(row) {
                   :class="{ 'is-on': m.id === activeId() }"
                   :title="`${m.code} · ${m.status}${m.yield_pct != null ? ` · ${m.yield_pct}%` : ''}`"
                   @click.stop="router.push(`/e/${m.id}`)"
-                  @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length })"
+                  @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length, onRenameGroup: () => renameGroup(row) })"
                 >
                   <i class="stack-dot" :class="`tone-${STATUS_TONE[m.status] || 'plain'}`" /><span class="chip-code">{{ m.code }}</span><span class="chip-status">{{ STATUS_SHORT[m.status] || m.status }}</span><span v-if="m.yield_pct != null" class="chip-yield">{{ m.yield_pct }}%</span>
                 </button>
@@ -594,7 +619,7 @@ function onStackFace(row) {
                 class="exp-card is-member"
                 :aria-current="m.id === activeId() ? 'true' : 'false'"
                 @click="router.push(`/e/${m.id}`)"
-                @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length })"
+                @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length, onRenameGroup: () => renameGroup(row) })"
               >
                 <div class="top">
                   <span class="exp-code">{{ m.code }}</span>

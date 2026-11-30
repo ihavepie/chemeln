@@ -120,6 +120,9 @@ export function experimentMenu(ev, it, router, opts = {}) {
     CTX_SEP,
     { key: 'delete', label: size > 1 ? '只删这条' : '移入回收站', icon: 'trash', danger: true }
   );
+  // 一摞（平行组）里：给这一组起个总题目（存 exp_groups.title，见条件筛选页的组头）
+  const canName = size > 1 && typeof opts.onRenameGroup === 'function';
+  if (canName) items.push({ key: 'groupname', label: '改这一组的题目', icon: 'edit', hint: it.group_title || '' });
   if (cat && cat.id != null) {
     items.push(
       CTX_SEP,
@@ -138,6 +141,7 @@ export function experimentMenu(ev, it, router, opts = {}) {
     if (key === 'duplicate') return void duplicateExperiment(it, router);
     if (key === 'lock') return void toggleLock(it);
     if (key === 'copycode') return void copyText(it.code, '编号');
+    if (key === 'groupname') return void opts.onRenameGroup(it);
     if (key === 'delete') return void removeExperiment(it, router);
   });
 }
