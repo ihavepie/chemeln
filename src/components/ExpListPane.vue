@@ -284,6 +284,9 @@ function showSlot(sec, at) {
   return !(s >= 0 && (at === s || at === s + 1));
 }
 
+/* 把一条拖到另一条的正中间＝并成一组（pointdrag 的 `ontoId`）；落在边上还是排序 */
+const groupHover = ref(null);
+
 const sorter = createPointerSort({
   name: 'exp-list',
   onStart: (id) => {
@@ -292,7 +295,14 @@ const sorter = createPointerSort({
     if (el) dragH.value = Math.round(el.getBoundingClientRect().height);
   },
   // 每一段（一个分类）自己是一个落区：gap = 插到这一段的第几行前面
-  onTarget: (id, groupKey, gap) => {
+  onTarget: (id, groupKey, gap, ontoId) => {
+    const onto = ontoId && ontoId !== id ? ontoId : null;
+    if (onto) {
+      if (groupHover.value === onto) return;
+      groupHover.value = onto;
+      return;
+    }
+    if (groupHover.value) groupHover.value = null;
     const sec = sections.value.find((s) => s.key === groupKey);
     if (!sec) return;
     const at = Math.min(gap, sec.rows.length);
@@ -302,8 +312,12 @@ const sorter = createPointerSort({
       drop.value = { key: sec.key, at };
     });
   },
-  onDrop: (id, groupKey, gap) => dropRow(id, groupKey, gap),
-  onCancel: () => { dragId.value = null; drop.value = null; },
+  onDrop: (id, groupKey, gap, ontoId) => {
+    const onto = ontoId && ontoId !== id ? ontoId : null;
+    if (onto) mergeRows(id, onto);
+    else dropRow(id, groupKey, gap);
+  },
+  onCancel: () => { dragId.value = null; drop.value = null; groupHover.value = null; },
 });
 
 function onRowDown(ev, row) {
@@ -344,6 +358,29 @@ async function renameGroup(row) {
     await loadBoot();
   } catch (e) {
     toast(e.message || '存不上', 'err');
+  }
+}
+
+/** 拖到另一行/另一摞上：并成一组（目标本来就是一组就并进去） */
+async function mergeRows(anchor, targetAnchor) {
+  const row = rows.value.find((r) => r.anchor === anchor);
+  const dst = rows.value.find((r) => r.anchor === targetAnchor);
+  dragId.value = null;
+  drop.value = null;
+  groupHover.value = null;
+  if (!row || !dst) return;
+  const ids = row.one ? [row.one.id] : row.members.map((m) => m.id);
+  const dstIds = dst.one ? [dst.one.id] : dst.members.map((m) => m.id);
+  if (dstIds.some((id) => ids.includes(id))) return;   // 本来就在同一组
+  const into = String(dst.face?.group_id || dst.members?.map((m) => m.group_id).find(Boolean) || dst.one?.group_id || '');
+  // 新建一组时两张卡都要报上去（只报拖的那张会被服务端拒）
+  try {
+    await api.adoptGroup(into ? ids : [...ids, ...dstIds], '', into);
+    toast(into ? '已并进那一组' : `已把 ${ids.length + dstIds.length} 条并成一组`);
+    await loadList();
+    await loadBoot();
+  } catch (e) {
+    toast(e.message || '并不到一起', 'err');
   }
 }
 
@@ -506,7 +543,7 @@ function onStackFace(row) {
         <button
           v-if="row.one"
           class="exp-card can-drag"
-          :class="{ 'is-dragging': dragId === row.anchor }"
+          :class="{ 'is-dragging': dragId === row.anchor, 'is-group-target': groupHover === row.anchor }"
           :aria-current="row.one.id === activeId() ? 'true' : 'false'"
           :data-drag-card="row.anchor"
           :data-drag-group="sec.key"
@@ -551,7 +588,7 @@ function onStackFace(row) {
           <div class="stack-top">
             <div
               class="exp-card is-stack can-drag"
-              :class="{ 'is-dragging': dragId === row.anchor }"
+              :class="{ 'is-dragging': dragId === row.anchor, 'is-group-target': groupHover === row.anchor }"
               :aria-current="isGroupActive(row) && !isGroupOpen(row.gid) ? 'true' : 'false'"
               role="button"
               tabindex="0"

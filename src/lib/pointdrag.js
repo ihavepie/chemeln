@@ -116,7 +116,7 @@ export function createPointerSort(opts = {}) {
   /** 落点是否一样（同一个组、同一个格子） */
   function sameHit(a, b) {
     if (!a || !b) return a === b;
-    return a.groupKey === b.groupKey && a.gapAt === b.gapAt;
+    return a.groupKey === b.groupKey && a.gapAt === b.gapAt && (a.ontoId || 0) === (b.ontoId || 0);
   }
 
   /**
@@ -350,7 +350,13 @@ export function createPointerSort(opts = {}) {
     if (!st) return;
     const { id, moved, last, moves, hits } = st;
     // 松手时优先用「刚滑到、还没等它落定」的那个落点：手快的人拖过去就松，不该掉回上一格
-    const target = pendingHit || last;
+    let target = pendingHit || last;
+    // 落点里没有 ontoId 时，按松手那一刻的坐标再判一次（手掠过卡片边角再滑到正中很常见，
+    // 那一下 gapAt 没变、`considerHit` 会早退，ontoId 就丢了）
+    if (moved && st.lastX !== undefined && !(target && target.ontoId)) {
+      const fresh = hitTest(st.lastX, st.lastY);
+      if (fresh && fresh.ontoId) target = { ...(target || {}), ...fresh };
+    }
     if (st.lastX !== undefined && ghost) ghost.style.transform += ' rotate(0deg) scale(1)';
     cleanup();
     onCancel?.();

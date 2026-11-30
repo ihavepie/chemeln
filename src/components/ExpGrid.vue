@@ -216,10 +216,13 @@ async function mergeCards(id, targetId) {
   groupHover.value = null;
   if (!src || !dst) return;
   const ids = src.card.members.map((m) => m.id);
-  if (dst.card.members.some((m) => ids.includes(m.id))) return;   // 本来就在同一组
+  const dstIds = dst.card.members.map((m) => m.id);
+  if (dstIds.some((id) => ids.includes(id))) return;   // 本来就在同一组
   const into = String(dst.card.it.group_id || dst.card.members.map((m) => m.group_id).find(Boolean) || '');
+  // 新建一组时**两张卡都要报上去**（只报拖的那张会被服务端拒：「至少要两条才能成一组」）；
+  // 并进已有组只报拖的那张就够了。
   try {
-    await api.adoptGroup(ids, '', into);
+    await api.adoptGroup(into ? ids : [...ids, ...dstIds], '', into);
     toast(into ? '已并进那一组' : `已把 ${ids.length + 1} 条并成一组`);
     await loadList();
     await loadBoot();

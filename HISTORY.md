@@ -10,6 +10,15 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 并组手势第三次修：这次真跑通了（三个 bug 叠在一起）
+
+- 用户第二次说「还是拖进去不行」。这次没有靠猜，把 `logDrag` 改成**同步 XHR**（只在 `localStorage.elnDragDebug==='1'` 时走），再用 jsrun 在真浏览器里合成一次完整拖拽（mousedown → 6 次 mousemove → mouseup），日志落在 `data/drag-debug.log`。逐个排掉：
+  1. **`ontoId` 只在 `elementFromPoint` 分支里判**，而拖动全程走的是 `hitTestBySnapshot()`（快照）→ 那条分支拖起来后根本不执行，`ontoId` 永远 undefined。上一轮已修（快照里记 `id` 并判中间区）。
+  2. **`sameHit()` 只比 `groupKey + gapAt`**，不看 `ontoId`：手先掠过卡片边缘（先落定一个 gap）再滑到正中时，gapAt 没变 → `considerHit()` 早退，新的 `ontoId` 送不出去。现在把 `ontoId` 也纳入比较；另外 `onUp` 里补一次「按松手坐标重新判」的兜底。
+  3. **`mergeCards()` / `mergeRows()` 新建组时只报了被拖的那一张**，服务端 `adopt` 要求 ≥2 条 → 400「至少要两条才能成一组」，被 catch 吞成一句 toast —— 所以看着就是「拖了没反应」。现在新建组时把**目标那张也一起报**（`into` 有值时只报拖的那张，是「并进已有组」）。
+- 顺带：**中栏列表**（`ExpListPane`）也接了同款手势（`groupHover` + `mergeRows` + `.exp-card.is-group-target` 的虚线与小签），原来只有卡片墙有。
+- 实测（真浏览器 + 合成拖拽）：列表里把 315 拖到 316 正中 → 生成 `gmx31vr81mw5n`，两条同组；墙面把 317 拖到那一摞的面子上 → 并进同一组。**验完三条临时记录彻底删掉、连组行与调试日志一起清掉**（复查：临时实验 0、trash 5 条是本来就在的）。
+- `logDrag` 的同步 XHR 保留（只在调试开关下走），以后查拖动问题可以直接用这套合成拖拽脚本。
 ## 2026-11-30 并组手势原来根本没生效（快照路径漏判）+ 组名显示/入口补齐
 
 - 用户报「叠上去但是也没出现成组，然后组名也没办法改」。两个都查到了真因：

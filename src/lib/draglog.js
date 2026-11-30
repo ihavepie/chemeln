@@ -9,12 +9,12 @@
 export function logDrag(payload) {
   try {
     if (typeof localStorage === 'undefined' || localStorage.elnDragDebug !== '1') return;
-    fetch('/api/debug/drag', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-      keepalive: true,
-    }).catch(() => {});
+    // **同步 XHR**：自动化的拖动检查（jsrun）里求值一返回进程就没了，普通 fetch 会被掐掉；
+    // 这条只在 `localStorage.elnDragDebug === '1'` 时才走到，正常使用没有成本。
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/debug/drag', false);
+    xhr.setRequestHeader('content-type', 'application/json');
+    xhr.send(JSON.stringify(payload));
   } catch {
     /* 记不上就算了，绝不能影响拖动本身 */
   }
