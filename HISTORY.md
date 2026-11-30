@@ -10,6 +10,12 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 组员行选中：去掉虚线框，改成一层浅暖底
+
+- 用户：「可以去掉虚线框，然后用浅色来表示选中吗」。
+- `.exp-card.is-member[aria-current="true"]::after { content: none }`（不再画框），
+  底色 `#faf2ea`（浅暖），hover 时 `#f8efe6`；普通 hover 仍是中性的 `#f2f0ec` —— 两者一眼能分开。
+- 验证：独立小页按新值渲「普通 / hover / 选中」三段确认（选中是浅暖块、没有框）。
 ## 2026-11-30 弱化组员行的「当前条」效果
 
 - 用户：「可以弱化一下选中效果吗，目前的先提交」（上一版只动分割线的做法他认了）。

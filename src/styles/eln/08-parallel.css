@@ -412,24 +412,18 @@
 .exp-card.is-member:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--line-2); }
 .exp-card.is-member:hover { background: #f2f0ec; }
 /* 当前那条不该被 hover 底色盖掉 */
-.exp-card.is-member[aria-current="true"]:hover { background: #faf7f3; }
+.exp-card.is-member[aria-current="true"]:hover { background: #f8efe6; }
 /* 选中的组员行跟别的卡片一样「稍微变色」（用户要的），只是不带自己的投影 */
 .exp-card.is-member[aria-current="true"] {
-  /* 弱化：底色只留一点点暖（几乎看不出），主要靠那圈很淡的虚线框指认 */
-  background: #fdfbf9;
+  /* 选中就用一层很浅的暖底表示（用户：去掉虚线框，用浅色） */
+  background: #faf2ea;
   box-shadow: none;
 }
 .exp-card.is-member[aria-current="true"] .exp-code { color: var(--ink-2, var(--ink)); }
 /* 一摞展开着的时候，当前态挪到具体那条组员行上（面子卡不再套虚线，不然一摞里两圈）：
    从书签切过来时，选中框要落在「到底是哪条子实验」上 */
-.exp-card.is-member[aria-current="true"]::after {
-  content: '';
-  position: absolute;
-  inset: 0;      /* 线已经在行框之外 9px，框回到行框本身 */
-  border: 1px dashed rgba(168, 71, 31, 0.26);
-  border-radius: inherit;
-  pointer-events: none;
-}
+/* 选中不再画虚线框（用户：去掉虚线框，用浅色底表示），这条只留作记录，别再启用 */
+.exp-card.is-member[aria-current="true"]::after { content: none; }
 .exp-card.is-member .top { gap: 6px; margin-bottom: 5px; }
 .exp-card.is-member .exp-title {
   font-size: 12px;
