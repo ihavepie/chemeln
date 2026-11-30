@@ -10,6 +10,16 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 点划线「不见了」的原因：`overflow: hidden` 把负偏移剪掉了
+
+- 上一版为了拉开 hover，把线画到行外 `top: -6px`——但组员行有 `overflow: hidden`（更早为了防止「栏被内容撑宽」加的），
+  **行外的东西一律被剪掉**，于是线整条消失。
+- 现在：线回到行内 `top: 0`（不会再被剪），把「hover 不贴线」交给**底色本身**——
+  hover / 当前态的底色从纯色改成 `linear-gradient(to bottom, transparent 0 6px, #f2f0ec 6px)`，
+  顶部 6px 保持透明，线那一条就永远是干净的。
+- 间距：`margin-top: 6px` + `padding-top: 12px`（上 = 上一行 padding-bottom 9 + 6 = 15px，下 = 12px）。
+- 一并在独立小页里按新参数（含 `overflow: hidden`）渲了带 hover 的样例确认：线可见、底色块上方留 6px 白。
+- 验证：抓 computed style：第 2、3 行 `::before top: 0 h1px`、`margin-top 6 / padding-top 12`、行 `overflow: hidden`，线可见。
 ## 2026-11-30 点划线挪到行外 6px（不再跟 hover 底色贴住）
 
 - 用户：「那个分割线和下面的 hover 还是贴着」。真因：线是行自己的 `::before` + `top: 0`，正好压在行的上边界，

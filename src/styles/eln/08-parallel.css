@@ -410,11 +410,19 @@
 /* 点过的行会留下浏览器默认焦点环（一圈黑框），这里按掉；键盘走 tab 时用底部细线提示 */
 .exp-card.is-member:focus { outline: none; }
 .exp-card.is-member:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--line-2); }
-.exp-card.is-member:hover { background: #f2f0ec; }
+/* hover / 当前态：**顶部 6px 不铺**，让线那一条保持干净；用渐变代替纯色背景 */
+.exp-card.is-member:hover {
+  background: linear-gradient(to bottom, transparent 0 6px, #f2f0ec 6px);
+}
 /* 当前那条不该被 hover 底色盖掉 */
-.exp-card.is-member[aria-current="true"]:hover { background: #fcf7f4; }
+.exp-card.is-member[aria-current="true"]:hover {
+  background: linear-gradient(to bottom, transparent 0 6px, #fcf7f4 6px);
+}
 /* 选中的组员行跟别的卡片一样「稍微变色」（用户要的），只是不带自己的投影 */
-.exp-card.is-member[aria-current="true"] { background: #fcf7f4; box-shadow: none; }
+.exp-card.is-member[aria-current="true"] {
+  background: linear-gradient(to bottom, transparent 0 6px, #fcf7f4 6px);
+  box-shadow: none;
+}
 .exp-card.is-member[aria-current="true"] .exp-code { color: var(--accent-ink); }
 /* 一摞展开着的时候，当前态挪到具体那条组员行上（面子卡不再套虚线，不然一摞里两圈）：
    从书签切过来时，选中框要落在「到底是哪条子实验」上 */
@@ -1157,11 +1165,11 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
    第一条上面不加（它紧贴面子卡的小签行），最后一条下面不加。 */
 .stack-members > .exp-card.is-member + .exp-card.is-member {
   position: relative;
-  /* 线画在**行的上边界之上 6px**（`top: -6px`），这样鼠标悬停时那层底色从线的下面 6px 才开始，
-     不会跟线贴在一起（用户报过「分割线和下面的 hover 还是贴着」）。
-     间距：上 = 上一行 padding-bottom(9) + margin(12) − 6 = 15px；下 = 6 + padding-top(6) = 12px。 */
-  margin-top: 12px;
-  padding-top: 6px;
+  /* 线画在**行内** top:0（组员行有 overflow:hidden，画到行外会被剪掉——踩过）；
+     想让它跟 hover 底色分开，靠下面的 hover 渐变（顶部 6px 透明），不靠负偏移。
+     间距：上 = 上一行 padding-bottom(9) + margin(6) = 15px；下 = padding-top(12)。 */
+  margin-top: 6px;
+  padding-top: 12px;
   border-top: none;
 }
 .stack-members > .exp-card.is-member + .exp-card.is-member::before {
@@ -1169,7 +1177,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   position: absolute;
   left: 0;
   right: 0;
-  top: -6px;      /* 画在行外面（margin 区里），悬停底色才不会跟线贴住 */
+  top: 0;         /* 行内：组员行 overflow:hidden，负偏移会被剪掉 */
   height: 1px;
   background-image: repeating-linear-gradient(
     90deg,
