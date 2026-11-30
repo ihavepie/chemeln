@@ -1157,11 +1157,8 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
    第一条上面不加（它紧贴面子卡的小签行），最后一条下面不加。 */
 .stack-members > .exp-card.is-member + .exp-card.is-member {
   position: relative;
-  /* 两个「行框」之间留 18px，点划线画在正中间（top: -9px）→ 上下各 9px，视觉居中。
-     **组员行不能再 overflow: hidden**，否则画在行外的线会被剪掉（踩过）；
-     横向溢出让 min-width:0 / 省略号去管。行本身的 padding 保持 9px，内容不挤。 */
-  margin-top: 18px;
-  padding-top: 0;
+  /* **行自己的 padding / margin 一点不动**（用户：别为了线条去改内边距）。
+     行与行之间只有容器的 `gap: 6px`，点划线画在这 6px 的正中 = `top: -3px`。 */
   border-top: none;
 }
 .stack-members > .exp-card.is-member + .exp-card.is-member::before {
@@ -1169,7 +1166,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   position: absolute;
   left: 0;
   right: 0;
-  top: -9px;      /* 行框之间 18px 的正中（组员行已去掉 overflow:hidden） */
+  top: -3px;      /* 容器 gap 6px 的正中（行本身没动） */
   height: 1px;
   background-image: repeating-linear-gradient(
     90deg,
