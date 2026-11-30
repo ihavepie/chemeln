@@ -1,3 +1,17 @@
+## 2026-11-30 附件自动命名：跟着记录的命名规律走
+
+- 用户：「所以以后核磁什么的也直接这样命名好了」——他给记录定的写法（`SJ-2-6` + `PhC3C-Pd-[+eqB]`）要一路延到谱图文件名上。
+- 新增 `server/lib/naming.js`（纯函数）：`autoAttachName({code,title,category,filename,isDir})` 拼 **`<编号>_<标题>_<类型>`**、`dedupeName(name, used)` 撞名排 `-2/-3`。
+  `CAT_SUFFIX`：`h1→1H`、`c13→13C`、`nmr_raw→FID`、`nmr_pdf/nmr_other→NMR`、`hrms→HRMS`、`ir→IR`、`tlc→TLC`、`scheme→Scheme`、`photo→Photo`、`literature→Lit`、`other→File`；**`structure` 不改名**（还叫「结构式.svg」）。
+- 落点：`server/index.js` 的 `attachUpload` / `attachFromPath`（实验附件，另加 `attachNamePool()`）和 `compoundUpload` / `compoundFromPath`（化合物文件，`compoundNamePool()`，中间那段用化合物名）。
+  **只改 `original_name`（显示 / 下载名）**，磁盘上仍是 `<id>__<名字>`，所以老文件一个都没动、也不用迁移。
+- 例：`SJ-2-6_PhC3C-Pd-[+eqB]_1H.dx`、`SJ-2-6_…_1H-2.dx`（撞名）、`SJ-2-14_苯基丙炔醇_13C.dx`、原始数据文件夹 `…_FID`（无扩展名）。
+  标题空着就省略中段（`SJ-2-16_1H.dx`）；标题里的空格 → `-`（`A to C` → `A-to-C`），`/\:*?"<>|` → `-`，**方括号 / 加号 / & 原样留着**（要跟列表里看到的一模一样）。
+- 新增 `test/naming.test.js`（8 条）：`check` 58 → **66 全绿**。
+- 验证：起了新码的 4780，用**临时记录**（`ZZ-9-1` / `PhC3C-Pd-[+eqB]`，验完删掉并彻底删除、`data/attachments/320` 已清）走真实接口：
+  两次传 `fid.dx`(h1) → `ZZ-9-1_PhC3C-Pd-[+eqB]_1H.dx` / `…_1H-2.dx`；路径导入 → `…_FID.dat`；目录导入 → `…_FID`（`is_dir=1`）；`structure` → 仍是 `结构式.svg`。
+- 坑：截断长度时先砍了扩展名（`a.dx` 变 `a.d`）→ 改成只截中间那段、`head`/`suffix`/扩展名都保住。
+
 ## 2026-11-30 选中 / hover 统一成主题的三档浅色（暖色）
 
 - 用户先前说反了，纠正为：「是选中，然后选中和hover都适配一下优化一下」——**选中底**才该是偏橙的暖色，而且要跟主题一起走。

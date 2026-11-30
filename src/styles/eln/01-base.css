@@ -302,11 +302,18 @@ html[data-card='none'] {
 
 .listpane-body {
   overflow-y: auto;
+  /* 滚动条**隐藏但保留滚动能力**（滚轮 / 触控板 / 键盘 / 中键拖动都照旧）。
+     全局是 10px 实心滚动条，一出现就把内容挤窄 10px、整列横跳；
+     与其预留槽位，不如整条收掉 —— 中栏列表一直是"越往下越有"，条本身没提供多少信息。
+     Firefox 走 scrollbar-width，Chrome/Safari 走下面那条 ::-webkit-scrollbar。 */
+  scrollbar-width: none;
   flex: 1;
   /* 左右一致：卡片堆的两张纸只在顶上露一截（见 .stack-top::before/after），
      往右错出去 10px 也还在内边距里，不会拱出横向滚动条 */
   padding: 12px 14px 14px 12px;
 }
+/* 上面那条 scrollbar-width 只管 Firefox；Chrome / Safari 把滚动条收成 0 宽 */
+.listpane-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 /* 中栏列表的卡片：跟卡片墙一样走「亚克力」——不描边，纸白 + 柔和投影分层
    （列表底色是 --bone，卡片是纸白，靠投影浮起来；卡片之间留 6px 缝才看得出影子） */

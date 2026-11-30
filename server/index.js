@@ -31,6 +31,9 @@ const {
   parseFieldVars,
 } = require('./lib/normalize');
 
+// 附件自动命名（`<编号>_<标题>_<类型>`）：纯函数，单测在 test/naming.test.js
+const { autoAttachName, dedupeName } = require('./lib/naming');
+
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 // 第三方静态资源（Ketcher 结构画板等）：不放进 public/，因为每次 build 都会清空它
 const VENDOR_DIR = path.join(__dirname, '..', 'vendor');
@@ -1118,8 +1121,47 @@ function bootstrap(query = {}) {
 
 /* ----------------------------------------------------------- attachments */
 
+/**
+ * 附件的显示名（`original_name`）统一按「编号_标题_类型」自动起，见 `server/lib/naming.js`。
+ * 结构式（category=structure）不参与，仍叫「结构式.svg」。
+ */
+function pickAttachName(used, entity, category, filename, isDir) {
+  const auto = autoAttachName({
+    code: entity && entity.code,
+    title: entity && (entity.title || entity.name),
+    category,
+    filename,
+    isDir,
+  });
+  const name = dedupeName(auto || safeName(filename), used);
+  used.add(name);
+  return name;
+}
+
+/** 这条记录（或化合物）已经用掉的名字，用来撞名排号 */
+function attachNamePool(expId) {
+  return new Set(
+    db
+      .prepare('SELECT original_name FROM attachments WHERE exp_id = ?')
+      .all(expId)
+      .map((r) => str(r.original_name))
+      .filter(Boolean)
+  );
+}
+
+function compoundNamePool(compoundId) {
+  return new Set(
+    db
+      .prepare('SELECT original_name FROM compound_files WHERE compound_id = ?')
+      .all(compoundId)
+      .map((r) => str(r.original_name))
+      .filter(Boolean)
+  );
+}
+
+
 async function attachUpload(req, res, expId) {
-  const exp = db.prepare('SELECT id, locked FROM experiments WHERE id = ?').get(expId);
+  const exp = db.prepare('SELECT id, locked, code, title FROM experiments WHERE id = ?').get(expId);
   if (!exp) return fail(res, 404, '实验不存在');
   if (exp.locked) return fail(res, 423, '实验已锁定，先在页面里解锁');
 
@@ -1147,10 +1189,11 @@ async function attachUpload(req, res, expId) {
 
   const expDir = path.join(ATTACH_DIR, String(expId));
   await fsp.mkdir(expDir, { recursive: true });
+  const used = attachNamePool(expId);
 
   const created = [];
   for (const file of files) {
-    const original = safeName(file.name || 'file');
+    const original = pickAttachName(used, exp, category, file.name || 'file', false);
     const idRow = db
       .prepare(
         `INSERT INTO attachments(exp_id, category, filename, original_name, size, mime, is_dir, note, created_at)
@@ -1171,7 +1214,7 @@ async function attachUpload(req, res, expId) {
 }
 
 async function attachFromPath(res, expId, body) {
-  const exp = db.prepare('SELECT id, locked FROM experiments WHERE id = ?').get(expId);
+  const exp = db.prepare('SELECT id, locked, code, title FROM experiments WHERE id = ?').get(expId);
   if (!exp) return fail(res, 404, '实验不存在');
   if (exp.locked) return fail(res, 423, '实验已锁定');
 
@@ -1190,8 +1233,8 @@ async function attachFromPath(res, expId, body) {
   const expDir = path.join(ATTACH_DIR, String(expId));
   await fsp.mkdir(expDir, { recursive: true });
 
-  const original = safeName(path.basename(abs));
   const isDir = st.isDirectory() ? 1 : 0;
+  const original = pickAttachName(attachNamePool(expId), exp, category, path.basename(abs), Boolean(isDir));
   const idRow = db
     .prepare(
       `INSERT INTO attachments(exp_id, category, filename, original_name, size, mime, is_dir, note, created_at)
@@ -1488,9 +1531,11 @@ async function compoundUpload(req, res, compoundId) {
 
   const dir = path.join(COMPOUND_DIR, String(compoundId));
   await fsp.mkdir(dir, { recursive: true });
+  const used = compoundNamePool(compoundId);
+  const cmp = db.prepare('SELECT code, name FROM compounds WHERE id = ?').get(compoundId);
   const created = [];
   for (const file of files) {
-    const original = safeName(file.name || 'file');
+    const original = pickAttachName(used, cmp, category, file.name || 'file', false);
     const row = db
       .prepare(
         `INSERT INTO compound_files(compound_id, category, filename, original_name, size, mime, is_dir, note, created_at)
@@ -1526,8 +1571,14 @@ async function compoundFromPath(res, compoundId, body) {
   const category = str(body.category) || 'nmr_raw';
   const dir = path.join(COMPOUND_DIR, String(compoundId));
   await fsp.mkdir(dir, { recursive: true });
-  const original = safeName(path.basename(abs));
   const isDir = st.isDirectory() ? 1 : 0;
+  const original = pickAttachName(
+    compoundNamePool(compoundId),
+    db.prepare('SELECT code, name FROM compounds WHERE id = ?').get(compoundId),
+    category,
+    path.basename(abs),
+    Boolean(isDir)
+  );
   const row = db
     .prepare(
       `INSERT INTO compound_files(compound_id, category, filename, original_name, size, mime, is_dir, note, created_at)
