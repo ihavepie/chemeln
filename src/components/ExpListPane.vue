@@ -619,7 +619,7 @@ function onStackFace(row) {
                 </button>
               </div>
               <div v-if="row.face.group_title" class="list-stack-title">{{ row.face.group_title }}</div>
-              <div class="exp-title">
+              <div v-if="!row.face.group_title" class="exp-title">
                 <span class="exp-name">{{ row.face.title || row.face.objective || '（未命名实验）' }}</span>
                 <template v-if="row.face.objective && row.face.objective !== row.face.title">
                   <span class="exp-rule" aria-hidden="true" />
