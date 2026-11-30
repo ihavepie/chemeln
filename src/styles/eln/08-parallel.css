@@ -412,15 +412,15 @@
 .exp-card.is-member:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--line-2); }
 /* hover / 当前态：**顶部 6px 不铺**，让线那一条保持干净；用渐变代替纯色背景 */
 .exp-card.is-member:hover {
-  background: linear-gradient(to bottom, transparent 0 6px, #f2f0ec 6px);
+  background: linear-gradient(to bottom, transparent 0 8px, #f2f0ec 8px);
 }
 /* 当前那条不该被 hover 底色盖掉 */
 .exp-card.is-member[aria-current="true"]:hover {
-  background: linear-gradient(to bottom, transparent 0 6px, #fcf7f4 6px);
+  background: linear-gradient(to bottom, transparent 0 8px, #fcf7f4 8px);
 }
 /* 选中的组员行跟别的卡片一样「稍微变色」（用户要的），只是不带自己的投影 */
 .exp-card.is-member[aria-current="true"] {
-  background: linear-gradient(to bottom, transparent 0 6px, #fcf7f4 6px);
+  background: linear-gradient(to bottom, transparent 0 8px, #fcf7f4 8px);
   box-shadow: none;
 }
 .exp-card.is-member[aria-current="true"] .exp-code { color: var(--accent-ink); }
@@ -429,7 +429,8 @@
 .exp-card.is-member[aria-current="true"]::after {
   content: '';
   position: absolute;
-  inset: 0;
+  /* 顶部让开 8px：选中框别压在上面那条点划线上（用户：分割线还是贴着选中块） */
+  inset: 8px 0 2px;
   border: 1px dashed rgba(168, 71, 31, 0.45);
   border-radius: inherit;
   pointer-events: none;

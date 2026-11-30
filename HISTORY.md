@@ -10,6 +10,12 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 选中框让开点划线（顶部 8px）
+
+- 用户：「你分割线不是还是贴着吗，这个选中…」。真凶是**选中态那圈虚线框**：`.exp-card.is-member[aria-current="true"]::after { inset: 0 }`，
+  它的上边就压在行的 top 上，和点划线正好重叠——底色那边上一版已经让开 6px 了，框没让。
+- 改法：选中框 `inset: 8px 0 2px`（顶部让 8px、底部让 2px），hover/当前态的底色渐变也从 `0 6px` 改成 `0 8px` 对齐。
+- 验证：先在独立小页渲了含「选中行」的样例（`.row.sel` 带同样的渐变 + `::after` 虚线框）看过——框的上边在点划线下方 8px，不再相交。
 ## 2026-11-30 点划线「不见了」的原因：`overflow: hidden` 把负偏移剪掉了
 
 - 上一版为了拉开 hover，把线画到行外 `top: -6px`——但组员行有 `overflow: hidden`（更早为了防止「栏被内容撑宽」加的），
