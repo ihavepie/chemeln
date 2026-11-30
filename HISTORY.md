@@ -10,6 +10,13 @@
 - 验证：`check` 58 绿 / `check:types` 0 错 / `build` 通过；`GET/PUT /api/style` 正常（同样的值不回清缓存、改字号清缓存、野字段只提示）；拿真代码路径（`style.js` + `chemdraw.js` + 本地 Indigo）重渲 3 个化合物，跟演示图逐项对过（stroke 0.0417、text 数一致、字号 70.2 vs 69.8），肉眼比对 `.cache/acs-test/verify.png` 一模一样；记录页在 WKWebView 里 `check:pages` 无回归（#206 第 1 页 1078→1079；第 2 页 +125px 是 11-14 那份基线本来就旧，已用「暂存改动 → 旧代码重测」确认与本次无关）；`vendor/ketcher` 重建后 49 MB、`applyStyle` 在包里。
 
 
+## 2026-11-30 组员行之间加一条很浅的虚线做隔离
+
+- 用户：「子卡片之间能用虚线什么的隔离吗，就简单隔离一下就行了，虚线可以稍微浅一点」。
+- 只加一条规则：`.stack-members > .exp-card.is-member + .exp-card.is-member { border-top: 1px dashed #f0eee8; padding-top: 10px; margin-top: 1px }`
+  ——**第一条上面不加**（它紧贴面子卡的小签行）、**最后一条下面不加**，颜色取比 `--line` 更浅的 `#f0eee8`。
+- 验证：`#/e/182` 抓三行的 computed style：第 1 行 `border-top: none`，第 2、3 行 `dashed 1px rgb(240,238,232)`、`padding-top: 10px`；
+  行高 54 / 92 / 92。`check` 58 绿 / build 通过。
 ## 2026-11-30 题目/备注回到组员行（面子卡瘦身后的最终形态）
 
 - 用户看了瘦身后的截图说「还是没回来」。他要的是：面子卡瘦，但**子卡片上要能看到那条实验的题目和备注**

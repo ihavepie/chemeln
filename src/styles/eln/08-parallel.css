@@ -1150,3 +1150,11 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   font-size: 9px;
   color: var(--ink-4);
 }
+
+/* 组员行之间来一条**很浅的虚线**做隔离（用户要的「简单隔离一下」）：
+   第一条上面不加（它紧贴面子卡的小签行），最后一条下面不加。 */
+.stack-members > .exp-card.is-member + .exp-card.is-member {
+  border-top: 1px dashed #f0eee8;
+  padding-top: 10px;
+  margin-top: 1px;
+}
