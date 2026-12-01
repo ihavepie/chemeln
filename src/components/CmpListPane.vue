@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from './Icon.vue';
 import CatPick from './CatPick.vue';
-import { loadBoot, loadCompounds, setProject, store, recordCategories, addCategory } from '../store.js';
+import { loadBoot, loadCompounds, setProject, store, recordCategories, addCategory, createCompound } from '../store.js';
 import { api } from '../api.js';
 import { createPointerSort } from '../lib/pointdrag.js';
 import { withFlip } from '../lib/flip.js';
@@ -32,21 +32,46 @@ const filterValue = computed(
   () => store.compoundFilters.category || (store.compoundFilters.kind ? `kind:${store.compoundFilters.kind}` : '')
 );
 
+/* ---- 按分类分段：不筛分类时每一段一个组头（跟实验记录的中栏、化合物卡片墙一致）---- */
+const grouping = computed(() => !store.compoundFilters.category && !store.compoundFilters.kind);
+const sections = computed(() => {
+  const all = store.compounds;
+  if (!grouping.value) return [{ key: 'list', name: '', catId: undefined, list: all }];
+  const byCat = new Map();
+  for (const c of all) {
+    const k = c.category_id == null || c.category_id === '' ? 'none' : String(c.category_id);
+    if (!byCat.has(k)) byCat.set(k, []);
+    byCat.get(k).push(c);
+  }
+  const out = [];
+  for (const cat of recordCategories('compound')) {
+    const k = String(cat.id);
+    out.push({ key: `cat:${k}`, name: cat.name, catId: Number(cat.id), list: byCat.get(k) || [] });
+    byCat.delete(k);
+  }
+  // 分类表里没有、卡片上却挂着名字的（挂在已删分类上）也得有落处，别让它们消失
+  for (const [k, list] of [...byCat]) {
+    if (k === 'none' || !list.length) continue;
+    out.push({ key: `cat:${k}`, name: list[0].category_name || '其他分类', catId: Number(k), list });
+    byCat.delete(k);
+  }
+  out.push({ key: 'cat:none', name: '未分类', catId: null, list: byCat.get('none') || [] });
+  return out;
+});
+
 /* ---- 中栏列表拖动排序 ----
    用自己实现的 pointer 拖拽（`lib/pointdrag.js`）：卡片是 button，Safari 里原生拖放起不来。 */
 const dragId = ref(null);
-const dropIdx = ref(-1);
+const drop = ref(null);       // { key: 段, at: 插到这一段第几张前面 }
 const dragH = ref(74);        // 占位格高度 = 被拖那张卡的真实高度
 
-/* 落到它自己原位（含它后面那一格）时不再画线——没有变化，不需要提示 */
-const dragIdx = computed(() => store.compounds.findIndex((c) => c.id === dragId.value));
-const slotIdx = computed(() => {
-  const at = dropIdx.value;
-  if (at < 0) return -1;
-  const src = dragIdx.value;
-  if (src >= 0 && (at === src || at === src + 1)) return -1;
-  return at;
-});      // 落点线插在第几张卡片前面（= 长度 = 放最后）
+/** 拖它自己那一格、或者紧后头那一格，都不用再画落点格（原地没动） */
+function showSlot(sec, at) {
+  const d = drop.value;
+  if (!d || d.key !== sec.key || d.at !== at) return false;
+  const i = sec.list.findIndex((c) => c.id === dragId.value);
+  return !(i >= 0 && (at === i || at === i + 1));
+}
 
 const sorter = createPointerSort({
   name: 'cmp-list',
@@ -55,17 +80,19 @@ const sorter = createPointerSort({
     const el = document.querySelector(`[data-drag-card="${id}"]`);
     if (el) dragH.value = Math.round(el.getBoundingClientRect().height);
   },
-  // 列表是一列：gap 指向「插到第几张前面」，那里画一条强调色的线
+  // 每一段（一个分类）自己是一个落区：gap = 插到这一段的第几张前面
   onTarget: (id, groupKey, gap) => {
-    const at = Math.min(gap, store.compounds.length);
-    if (at === dropIdx.value) return;
+    const sec = sections.value.find((s) => s.key === groupKey);
+    if (!sec) return;
+    const at = Math.min(gap, sec.list.length);
+    if (drop.value && drop.value.key === sec.key && drop.value.at === at) return;
     // 占位格一插进去，下面的卡片就要下移：用 FLIP 滑过去，别瞬移
     withFlip([...document.querySelectorAll('.listpane .exp-card')], () => {
-      dropIdx.value = at;
+      drop.value = { key: sec.key, at };
     });
   },
-  onDrop: (id, groupKey, gap) => dropList(id, gap),
-  onCancel: () => { dragId.value = null; dropIdx.value = -1; },
+  onDrop: (id, groupKey, gap) => dropList(id, groupKey, gap),
+  onCancel: () => { dragId.value = null; drop.value = null; },
 });
 
 function onCardDown(ev, c) {
@@ -78,29 +105,41 @@ function openCard(c) {
   router.push(`/c/${c.id}`);
 }
 
-async function dropList(id, at) {
+/** 丢进某一段：同一段里 = 排序；丢进另一个分类段 = 换分类（跟卡片视图一样） */
+async function dropList(id, groupKey, gap) {
   dragId.value = null;
-  dropIdx.value = -1;
-  const list = store.compounds;
-  const c = list.find((x) => x.id === id);
-  if (!c) return;
-  const rest = list.filter((x) => x.id !== id);
+  drop.value = null;
+  const sec = sections.value.find((s) => s.key === groupKey);
+  const c = store.compounds.find((x) => x.id === id);
+  if (!sec || !c) return;
+
+  const at = Math.min(gap, sec.list.length);
+  const rest = sec.list.filter((x) => x.id !== id);
   let pos = 0;
-  for (let i = 0; i < at && i < list.length; i += 1) if (list[i].id !== id) pos += 1;
+  for (let i = 0; i < at && i < sec.list.length; i += 1) if (sec.list[i].id !== id) pos += 1;
   const before = rest[pos] || null;
-  if (before && (c.category_id ?? null) !== (before.category_id ?? null)) {
-    toast('列表里只能在同一分类内排序；换分类请到卡片视图拖', 'warn');
-    return;
-  }
-  if (!before && at === 0) return;             // 放在原地
-  if (before && before.id === c.id) return;
+
+  const curCat = c.category_id ?? null;
+  // 平铺时（正在按分类 / 来源筛）sec.catId 是 undefined，按「不换分类」处理
+  const nextCat = sec.catId === undefined ? curCat : sec.catId;
+  const changing = (curCat ?? null) !== (nextCat ?? null);
+
+  const curIdx = sec.list.findIndex((x) => x.id === id);
+  if (!changing && (sec.list[curIdx + 1] || null) === before) return;   // 原地没动
+
   try {
-    await api.moveCompound(id, { category_id: c.category_id ?? null, before_id: before ? before.id : null });
+    await api.moveCompound(id, { category_id: nextCat, before_id: before ? before.id : null });
     await loadCompounds();
     await loadBoot();
   } catch (e) {
     toast(e.message || '移动不了', 'err');
   }
+}
+
+/** 在这一段里新建一个化合物（新建完直接打开） */
+async function createIn(sec) {
+  const cmp = await createCompound(sec.catId === undefined ? null : sec.catId);
+  if (cmp && cmp.id) router.push(`/c/${cmp.id}`);
 }
 
 async function setFilter(v) {
@@ -156,37 +195,61 @@ const activeId = () => (route.name === 'compound' ? Number(route.params.id) : nu
       </div>
     </div>
 
-    <div class="listpane-body" data-drag-group="list" :data-drag-count="store.compounds.length">
-      <template v-for="(c, i) in store.compounds" :key="c.id">
-      <div v-if="slotIdx === i" class="list-drop-slot" :style="{ height: `${dragH}px` }" />
-      <button
-        class="exp-card cmp-card"
-        :class="{ 'is-dragging': dragId === c.id }"
-        :aria-current="c.id === activeId() ? 'true' : 'false'"
-        :style="{ '--i': Math.min(i, 12) }"
-        :data-drag-card="c.id"
-        data-drag-group="list"
-        :data-drag-index="i"
-        @mousedown="onCardDown($event, c)"
-        @click="openCard(c)"
-        @contextmenu="compoundMenu($event, c, router)"
+    <div class="listpane-body">
+      <!-- 不筛分类时按分类分段：每段自己就是一个拖放落区（拖进去 = 换分类） -->
+      <section
+        v-for="sec in sections"
+        :key="sec.key"
+        class="list-cat"
+        :data-drag-group="sec.key"
+        :data-drag-count="sec.list.length"
       >
-        <div class="top">
-          <span class="exp-code">{{ c.code || '—' }}</span>
-          <span v-if="compoundSourceLabel(c)" class="tag plain" style="font-size: 9px; padding: 1px 6px">{{ compoundSourceLabel(c) }}</span>
-          <span class="exp-date">{{ c.file_count ? `${c.file_count} 文件` : '' }}</span>
+        <div v-if="grouping" class="list-cat-row">
+          <span class="list-cat-head">
+            <span class="list-cat-name">{{ sec.name }}</span>
+            <span class="list-cat-count">{{ sec.list.length }}</span>
+          </span>
+          <button
+            type="button"
+            class="list-cat-add"
+            :title="`在「${sec.name}」里新建化合物`"
+            @click.stop="createIn(sec)"
+          >
+            <Icon name="plus" :size="11" />
+          </button>
         </div>
-        <div class="exp-title">{{ c.name || '（未命名）' }}</div>
-        <div class="exp-meta">
-          <span v-if="catName(c)" class="cat-tag">{{ catName(c) }}</span>
-          <span v-if="c.formula" class="mono">{{ c.formula }}</span>
-          <template v-if="c.mw"><span class="sep">·</span><span>MW {{ round(c.mw, 2) }}</span></template>
-          <template v-if="c.tlc_rf"><span class="sep">·</span><span>Rf {{ c.tlc_rf }}</span></template>
-          <template v-if="c.used_count"><span class="sep">·</span><span>{{ c.used_count }} 处引用</span></template>
-        </div>
-      </button>
-      </template>
-      <div v-if="slotIdx === store.compounds.length" class="list-drop-slot" :style="{ height: `${dragH}px` }" />
+        <template v-for="(c, i) in sec.list" :key="c.id">
+          <div v-if="showSlot(sec, i)" class="list-drop-slot" :style="{ height: `${dragH}px` }" />
+          <button
+            class="exp-card cmp-card"
+            :class="{ 'is-dragging': dragId === c.id }"
+            :aria-current="c.id === activeId() ? 'true' : 'false'"
+            :style="{ '--i': Math.min(i, 12) }"
+            :data-drag-card="c.id"
+            :data-drag-group="sec.key"
+            :data-drag-index="i"
+            @mousedown="onCardDown($event, c)"
+            @click="openCard(c)"
+            @contextmenu="compoundMenu($event, c, router)"
+          >
+            <div class="top">
+              <span class="exp-code">{{ c.code || '—' }}</span>
+              <span v-if="compoundSourceLabel(c)" class="tag plain" style="font-size: 9px; padding: 1px 6px">{{ compoundSourceLabel(c) }}</span>
+              <span class="exp-date">{{ c.file_count ? `${c.file_count} 文件` : '' }}</span>
+            </div>
+            <div class="exp-title">{{ c.name || '（未命名）' }}</div>
+            <div class="exp-meta">
+              <!-- 已经按分类分段了就不再重复贴分类标签 -->
+              <span v-if="!grouping && catName(c)" class="cat-tag">{{ catName(c) }}</span>
+              <span v-if="c.formula" class="mono">{{ c.formula }}</span>
+              <template v-if="c.mw"><span class="sep">·</span><span>MW {{ round(c.mw, 2) }}</span></template>
+              <template v-if="c.tlc_rf"><span class="sep">·</span><span>Rf {{ c.tlc_rf }}</span></template>
+              <template v-if="c.used_count"><span class="sep">·</span><span>{{ c.used_count }} 处引用</span></template>
+            </div>
+          </button>
+        </template>
+        <div v-if="showSlot(sec, sec.list.length)" class="list-drop-slot" :style="{ height: `${dragH}px` }" />
+      </section>
 
       <div v-if="!store.compounds.length" class="empty-note">
         <template v-if="store.compoundFilters.q">无匹配化合物</template>
