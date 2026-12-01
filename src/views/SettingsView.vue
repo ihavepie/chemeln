@@ -411,6 +411,12 @@ const buildAt = computed(() => {
 
 const mod = ref(uiGet('setMod', 'book'));
 /** 配色（只换强调色三件套 + 两档选中底，见 lib/theme.js） */
+const photoRaw = ref(uiGet('photoRaw', true) !== false);
+function setPhotoRaw(v) {
+  photoRaw.value = !!v;
+  uiSetIfChanged('photoRaw', photoRaw.value);
+}
+
 const theme = ref(String(uiGet('theme', 'ochre') || 'ochre'));
 function pickTheme(key) {
   theme.value = key;
@@ -874,6 +880,18 @@ function setScrollSwitch(v) {
         <p class="hint mt12">
           <span class="mono">eln.db</span> + <span class="mono">attachments/</span> 就是全部；整个目录纳入备份即可。
         </p>
+        <!-- 上传原件还是压缩版：默认原样（本子当原件库用，压缩会丢画质） -->
+        <div id="set-photoraw" class="field mt16">
+          <label>手机上传的照片</label>
+          <label class="check-row">
+            <input type="checkbox" :checked="photoRaw" @change="setPhotoRaw($event.target.checked)" />
+            <span>原样上传，不压缩（推荐）</span>
+          </label>
+          <p class="hint mt8">
+            关掉的话，手机拍照会先缩到长边 1600、JPEG 0.85 再传（省流量，但画质有损）。
+            电脑上传一直是原样送的，不受这一项影响。
+          </p>
+        </div>
         <div id="set-backup" class="row mt16">
           <button class="btn" @click="openLink('/api/backup')"><Icon name="download" :size="13" /> 下载完整备份 .zip</button>
           <button class="btn" @click="openLink(exportLink)"><Icon name="download" :size="13" /> {{ store.project ? `导出「${store.project}」` : '全部导出为 Markdown' }}</button>

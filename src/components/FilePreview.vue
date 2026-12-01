@@ -255,7 +255,8 @@ async function saveAnnot() {
       ctx.stroke();
     }
     const type = asJpeg ? 'image/jpeg' : 'image/png';
-    const blob = await new Promise((res) => c.toBlob(res, type, 0.92));
+    // 质量给到 0.98：这只是「带批注的那份副本」，但也别让它明显掉画质（原图另存、没动）
+    const blob = await new Promise((res) => c.toBlob(res, type, 0.98));
     if (!blob) throw new Error('合成失败');
     const base = String(props.name || '附件').replace(/\.[^.]+$/, '');
     const fname = `${base}-批注.${asJpeg ? 'jpg' : 'png'}`;

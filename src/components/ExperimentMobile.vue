@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { api } from '../api.js';
+import { uiGet } from '../lib/uiprefs.js';
 import { toast } from '../lib/feedback.js';
 import { STATUS_TONE } from '../lib/ui.js';
 import { amountText, eqLabel, num, round } from '../lib/reagent.js';
@@ -34,7 +35,7 @@ const busy = ref('');
 const fileInput = ref(null);
 const pendingCategory = ref('photo');
 
-/** 手机拍的照片动辄 4–8 MB，先缩到长边 1600、JPEG 0.85 再传（快、也省盘） */
+/** 缩小只给「网慢 / 想省盘」时用（设置里手动打开）：长边 1600、JPEG 0.85。默认不压，原图照传 */
 async function shrink(file) {
   if (!String(file.type || '').startsWith('image/')) return file;
   try {
@@ -65,9 +66,11 @@ async function onShotPicked(ev) {
   const files = Array.from(ev.target.files || []);
   if (!files.length) return;
   busy.value = '上传中…';
+  // 「原样上传」是默认：用户把本子当原件库，压缩过的图就不要了（设置 › 数据与备份里能打开缩小）
+  const raw0 = uiGet('photoRaw', true) !== false;
   try {
     for (const raw of files) {
-      const f = await shrink(raw);
+      const f = raw0 ? raw : await shrink(raw);
       const fd = new FormData();
       fd.append('file', f, f.name || '照片.jpg');
       fd.append('category', pendingCategory.value);
