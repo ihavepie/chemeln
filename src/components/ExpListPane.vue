@@ -10,6 +10,7 @@ import { listDiff } from '../lib/expDiff.js';
 import { confirm, prompt, toast } from '../lib/feedback.js';
 import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
 import { createPointerSort } from '../lib/pointdrag.js';
+import { persistOpenStacks } from '../store.js';
 import { withFlip } from '../lib/flip.js';
 import { experimentMenu, groupMenu } from '../lib/rowmenu.js';
 
@@ -98,6 +99,7 @@ function toggleGroup(gid) {
     store.openStacks[gid] = true;
     manuallyClosed.delete(gid);
   }
+  persistOpenStacks();   // 记进 uiprefs：刷新别把它收回去
 }
 /** 用户手动收起过的组（本轮记住就行；刷新后按「当前记录在哪一摞」重新判断） */
 const manuallyClosed = reactive(new Set());

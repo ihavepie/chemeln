@@ -6,6 +6,21 @@ import { onUiMerged, uiGet, uiMerge, uiSetIfChanged } from './lib/uiprefs.js';
 import { QUICK } from './lib/ui.js';
 import { setAmountDecimals, setVolumeDecimals } from './lib/reagent.js';
 
+/**
+ * 「哪几摞平行组是展开的」——存在 uiprefs 的 `openStacks`（数组，只记开着的）。
+ * 只在内存里的话，刷新页面就只剩「当前记录所在那一摞」了（用户报过「展开两个、刷新关掉一个」）。
+ * 上限 40 条，别让它无限长（老组删了之后 id 也不会再出现）。
+ */
+export function hydrateOpenStacks() {
+  const ids = uiGet('openStacks', []);
+  if (!Array.isArray(ids)) return;
+  for (const id of ids) if (id) store.openStacks[id] = true;
+}
+export function persistOpenStacks() {
+  const ids = Object.keys(store.openStacks).filter((k) => store.openStacks[k]).slice(-40);
+  uiSetIfChanged('openStacks', ids);
+}
+
 /** 当前课题存在 localStorage：刷新页面还留在同一个「空间」里。
  *  这一项**故意不进「页面设置」的同步**——那是「这台机器上我正想看哪个课题」，
  *  别被另一台设备打开过的课题改掉。 */
@@ -112,6 +127,9 @@ export async function loadBoot() {
   // 配色：**必须放在 uiMerge 之后**——`uiGet` 读的是合并后的本地缓存，
   // 放在前面会拿到旧值（踩过：从别的设备/数据库改了主题，本机开机不生效）
   applyTheme(uiGet('theme', 'ochre'));
+  // 展开着哪几摞也记在「页面设置」里：刷新 / 换设备回来还是开着
+  // （以前只放在内存里，刷新后只剩「当前记录所在那一摞」，用户问过这个）
+  hydrateOpenStacks();
   // 课题被删了/改了名：清单里已经没有它，就退回「全部课题」，别卡在一个空空间里
   if (store.project && !(store.boot.projects || []).some((p) => p.name === store.project)) {
     store.project = '';

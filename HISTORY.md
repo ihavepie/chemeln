@@ -1,3 +1,16 @@
+## 2026-12-01 展开着哪几摞平行组，刷新后不再自己收起来
+
+- 用户：「这边展开两个的时候，为什么刷新一下页面就会关掉一个」。
+- 原因：展开状态只存在内存里（`store.openStacks`），组件重建能保住、**刷新页面就没了**；
+  刷新后只剩「当前记录所在那一摞」——那条是 `autoOpenGid` 按路由参数推出来的，所以只开一个。
+- 改法：把「开着的摞」记进 uiprefs 的 **`openStacks`**（数组，只存开着的，最多 40 条）：
+  - `store.js` 新增 `hydrateOpenStacks()`（`loadBoot()` 里、`uiMerge` 之后灌回来）和 `persistOpenStacks()`；
+  - `ExpListPane.toggleGroup()` / `MobileHome.toggleGroup()` 开合后调 `persistOpenStacks()`；
+  - `server/index.js` 的 `UI_PREF_KEY_RE` 加 `openStacks`（**改白名单要重启服务**）。
+- 行为说明：手动收起的摞下次还是收着（不再被「当前记录在哪一摞」强行拉开就冲突——`manuallyClosed` 依然只管当轮）。
+- 验证：真页面上一次展开 3 摞 → `location.reload()` → 三摞还是开着（改之前只剩 1 摞）；库里 `ui_prefs.openStacks`
+  确实写进了三个组 id；测完把这条设置删掉（不留我造成展开状态）。`check` 71 绿。
+
 ## 2026-12-01 组员行第一行改两列：右边那组不再被挤到第二行
 
 - 用户第二次提同一件事（截图圈了 SJ-2-15）：`日期 + 附件数` 还是单独掉到第二行。上一轮只把右边那组包成 flex 块，

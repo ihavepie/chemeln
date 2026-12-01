@@ -5,7 +5,7 @@ import { api } from '../api.js';
 import { STATUS_TONE } from '../lib/ui.js';
 import { round } from '../lib/reagent.js';
 import { listDiff } from '../lib/expDiff.js';
-import { store } from '../store.js';
+import { store, persistOpenStacks } from '../store.js';
 
 /**
  * 手机端的门：`#/m`。
@@ -116,6 +116,7 @@ const isOpen = (gid) => !!store.openStacks[gid];
 function toggleGroup(gid) {
   if (store.openStacks[gid]) delete store.openStacks[gid];
   else store.openStacks[gid] = true;
+  persistOpenStacks();   // 手机上开合也要记住（跟桌面同一份 uiprefs）
 }
 
 const colors = computed(() => cmpList.value.filter((c) => String(c.name || c.code || '').trim()));
