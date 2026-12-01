@@ -634,7 +634,11 @@ function fill(e) {
   // **必须在 rows / conds 都装好之后**再收编（早一步是上一条记录的数据，会白忙一场）
   collapseVarRows();
   markLoaded();
-  if (fixReagentRows(rows)) notify();   // 分子量 / 密度被补上，顺手存一次（导出 / 列表才跟页面对得上）
+  // 打开记录时先把派生字段校准一遍（老库里可能存着按当量折算时代的脏值）；
+  // 任何一处改了就顺手存一次，别等用户手动保存（导出 / 列表才跟页面对得上）
+  const rowsFixed = fixReagentRows(rows);   // 分子量 / 密度被补上
+  const derivedFixed = syncDerivedFields(); // 浓度 / 溶剂对齐投料表
+  if (rowsFixed || derivedFixed) notify();
   // 服务端存着上次画好的那张：数据没变（sig 一样）就直接贴上去，连重画都省了
   const cache = e.scheme_cache;
   // 只认「这张就是现在这份数据画的」缓存：新鲜的话照贴、一次都不用重画（切换记录 0ms 到位）。
@@ -2352,12 +2356,31 @@ watch(solventFromTable, (s, old) => {
     fields.solvent = '';
   }
 });
+// 浓度是**派生值**（溶剂行折算），不是手填的条件：算得出来就写回，算不出来就清掉。
+// 以前写的是「算不出来就保留原值」，结果早期把溶剂按当量折成 17 µL 算出的 `11.732 M`
+// 一直烂在库里，平行组对比里冒出假改动「浓度 11.732 M → —」（2026-11-30 用户问到）。
 watch(concFromTable, (c) => {
-  if (c && fields.concentration !== c) fields.concentration = c;
+  if ((fields.concentration || '') !== c) fields.concentration = c;
 });
 
 // 投料表里算得出来才锁成只读文字；算不出来（比如没标「溶剂」行）就保留手填
 /** 老记录把溶剂存在字段里：打开时补成投料表的一行（保存后就是表里的溶剂行了） */
+/** 把「浓度 / 溶剂」这两个派生字段对齐投料表；返回是否改过（改过让上层存一次） */
+function syncDerivedFields() {
+  let dirty = false;
+  const conc = concFromTable.value || '';
+  if ((fields.concentration || '') !== conc) {
+    fields.concentration = conc;
+    dirty = true;
+  }
+  const sol = solventFromTable.value || '';
+  if (sol && (fields.solvent || '') !== sol) {
+    fields.solvent = sol;
+    dirty = true;
+  }
+  return dirty;
+}
+
 function ensureSolventRow() {
   const s = String(fields.solvent || '').trim();
   if (!s) return;
