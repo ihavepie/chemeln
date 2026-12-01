@@ -66,21 +66,22 @@ export const SOURCE_LABEL = {
   条件筛选: '筛选产物',
   底物扩展: '扩展产物',
 };
-/** 「来源」可以手选（存 `compounds.source_label`）；空串 = 跟随来源记录自动算 */
-export const SOURCE_MANUAL = [
-  { v: '', label: '跟随来源记录' },
-  { v: '原料', label: '原料产物' },
-  { v: '试反应', label: '小反应产物' },
-  { v: '条件筛选', label: '筛选产物' },
-  { v: '底物扩展', label: '扩展产物' },
-  { v: '试剂', label: '试剂' },
-];
-export const sourceManualLabel = (v) => SOURCE_MANUAL.find((o) => o.v === String(v || ''))?.label || '';
+
+/**
+ * 「来源」那一格的候选（存 `compounds.source_label`；空串 = 跟随来源记录自动算）。
+ *
+ * 这里是**内置默认**：用户可以自己加 / 删 / 挪，跟「常用选项」同一套
+ * （`quickFull:source`，设置页 › 07 常用选项里也有同一行），所以这个数组只是初始的那几条。
+ * 顺序按用户的说法：先原料，再产物，底物 / 试剂往后排。
+ */
+export const SOURCE_PRESETS = ['原料', '产物', '底物', '试剂', '配体', '催化剂', '中间体', '标准品'];
+/** 老数据存的是「记录类型」（试反应 / 条件筛选 / 底物扩展），显示时补成「…产物」 */
+const LEGACY_SOURCE = { 试反应: '小反应产物', 条件筛选: '筛选产物', 底物扩展: '扩展产物' };
 export const compoundSourceLabel = (c) => {
   if (!c) return '';
-  // 手选优先：选了就按选的显示
+  // 手选优先：选了就按选的显示（新值是自由文字，老值是记录类型，映射一下）
   const own = String(c.source_label || '').trim();
-  if (own) return SOURCE_LABEL[own] || own;
+  if (own) return LEGACY_SOURCE[own] || own;
   const k = String(c.source_kind || (c.standardExp && c.standardExp.kind) || '').trim();
   if (k) return SOURCE_LABEL[k] || `${k}产物`;
   if (String(c.kind || '').trim() === '试剂') return '试剂';
@@ -157,6 +158,7 @@ export const QUICK = {
   'f-rxn_type': RXN_TYPES,
   // TLC 那格「展开剂 / 显色方式」的候选：只放常见的展开剂本身，显色方式自己往后敲
   // （存 `quick:tlc_note` / `quickFull:tlc_note`，设置页常用选项里能自己加 / 删 / 挪）
+  'f-source': SOURCE_PRESETS,
   'f-tlc_note': [
     'PE:EA = 10:1',
     'PE:EA = 5:1',

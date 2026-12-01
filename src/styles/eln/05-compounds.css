@@ -119,6 +119,15 @@
 }
 .src-opt:hover { background: #f4f2ee; }
 .src-opt.on { color: var(--accent); }
+/* 最后那条「＋ 新加一条…」：跟上面的备选隔开一点，颜色淡一点（它不是候选值，是动作） */
+.src-opt.is-add {
+  margin-top: 3px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 6px 6px;
+  color: var(--ink-3);
+}
+.src-opt.is-add:hover { color: var(--accent-ink); background: #f8f6f2; }
 
 .c-field > span {
   font-family: var(--mono);

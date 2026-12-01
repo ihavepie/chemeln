@@ -12,10 +12,10 @@ import HistoryModal from '../components/HistoryModal.vue';
 import SketcherModal from '../components/SketcherModal.vue';
 import TlcOcr from '../components/TlcOcr.vue';
 import { api } from '../api.js';
-import { loadBoot, loadCompounds, store, categoriesOfProject, addCategory } from '../store.js';
+import { loadBoot, loadCompounds, store, categoriesOfProject, addCategory, quickList } from '../store.js';
 import { printCompoundLabel } from '../lib/label.js';
 import { structureInfo, pubchemUrl, describeInfo, LOOKUP_SITES } from '../lib/lookup.js';
-import { CATEGORY_LABEL, CMP_CAT_LABEL, CMP_CAT_ORDER, compoundSourceLabel, SOURCE_MANUAL, fmtSize, guessCmpCategory, isImageName } from '../lib/ui.js';
+import { CATEGORY_LABEL, CMP_CAT_LABEL, CMP_CAT_ORDER, compoundSourceLabel, fmtSize, guessCmpCategory, isImageName } from '../lib/ui.js';
 import { useAutosave } from '../lib/autosave.js';
 import { applyNumeric } from '../lib/numinput.js';
 import { analyzeSmiles, analyzeStructureText, looksLikeMolfile, looksLikeSmiles, svgToFile } from '../lib/chem.js';
@@ -51,9 +51,31 @@ const sourceLabel = computed(() =>
 );
 /** 来源下拉开着没有；选了手选值就存进 form，服务端跟着保存 */
 const srcOpen = ref(false);
+/** 候选来自「常用选项」（设置页 › 07 能加 / 删 / 挪，跟别的常用选项同一份数据） */
+const sourceOptions = computed(() => quickList('source'));
 function pickSource(v) {
   form.source_label = v;
   srcOpen.value = false;
+}
+/** 菜单里直接加一条新的：存进 `quickFull:source`，以后设置页里也能改 */
+async function addSourceOption() {
+  const v = await prompt({ title: '加一个来源选项', placeholder: '比如 杂质 / 对照品 / 模板', confirmText: '加上' });
+  const val = String(v || '').trim();
+  srcOpen.value = false;
+  if (!val) return;
+  const list = quickList('source');
+  if (list.includes(val)) {
+    form.source_label = val;
+    return;
+  }
+  try {
+    await api.saveQuick('source', [...list, val], true);
+    await loadBoot();
+    form.source_label = val;
+    toast(`「${val}」加好了，以后在设置 › 常用选项里也能改`);
+  } catch (e) {
+    toast(e.message || '没存上', 'err');
+  }
 }
 
 const form = reactive({
@@ -964,13 +986,20 @@ function openSpectra() {
                 </button>
                 <div v-if="srcOpen" class="src-menu" @click.stop>
                   <button
-                    v-for="o in SOURCE_MANUAL"
-                    :key="o.v"
                     type="button"
                     class="src-opt"
-                    :class="{ on: String(form.source_label || '') === o.v }"
-                    @click="pickSource(o.v)"
-                  >{{ o.label }}</button>
+                    :class="{ on: !form.source_label }"
+                    @click="pickSource('')"
+                  >跟随来源记录</button>
+                  <button
+                    v-for="v in sourceOptions"
+                    :key="v"
+                    type="button"
+                    class="src-opt"
+                    :class="{ on: String(form.source_label || '') === v }"
+                    @click="pickSource(v)"
+                  >{{ v }}</button>
+                  <button type="button" class="src-opt is-add" @click="addSourceOption">＋ 新加一条…</button>
                 </div>
               </div>
             </label>
