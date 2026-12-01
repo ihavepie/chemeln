@@ -650,6 +650,9 @@ function onStackFace(row) {
                 @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length, onRenameGroup: () => renameGroup(row) })"
               >
                 <div class="top">
+                  <!-- 左半边（编号 / 状态 / 分类 / 反应类型…）可以在自己的列里换行；
+                       右半边（日期 · 产率 · 附件数）永远贴着这一行的右边缘，不会被挤到下一行 -->
+                  <span class="top-left">
                   <span class="exp-code">{{ m.code }}</span>
                   <span v-if="m.locked" class="exp-lock" title="已锁定，只能查看"><Icon name="lock" :size="11" /></span>
                   <!-- 面子卡瘦身以后，分类这种「每条也能看」的信息就落在组员行上 -->
@@ -659,10 +662,12 @@ function onStackFace(row) {
                   <span v-if="rxnType(m)" class="tag is-rxn">{{ rxnType(m) }}</span>
                   <span v-if="(!m.diffs || !m.diffs.length) && m.variant !== '改：规模'" class="stack-variant">{{ m.variant }}</span>
                   <span v-if="m.scaleNote" class="stack-scale" :title="`规模 ${m.scaleNote}（不算改条件）`">{{ m.scaleNote }}</span>
+                  </span>
                   <!-- 右边这一组（日期 / 产率 / 附件数）整体靠右、自成一块：
                        以前它们几个跟在标签后面流式排，一挤就把「2 附件」甩到下一行去 -->
                   <span class="top-right">
-                    <span class="exp-date">{{ m.date }}</span>
+                    <!-- 日期只写 月-日（跟封面那一行一致）：年份在记录页抬头有，这里省下 34px 就不会把标签挤换行 -->
+                    <span class="exp-date" :title="m.date">{{ shortDate(m.date) }}</span>
                     <span v-if="m.yield_pct != null" class="member-yield">{{ m.yield_pct }}%</span>
                     <span v-if="m.attach_count" class="member-attach" :title="`${m.attach_count} 个附件`">
                       <Icon name="file" :size="10" />{{ m.attach_count }}

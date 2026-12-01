@@ -1230,3 +1230,23 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   gap: 2px;
 }
 .exp-card.is-member .member-attach svg { opacity: 0.75; }
+
+/* 组员行的第一行改成两列：左边那堆标签自己换行，右边「日期 · 产率 · 附件数」永远在右边缘。
+   以前是一整行 flex-wrap，左边一挤就把右边整组甩到第二行（用户圈出来过）。 */
+.exp-card.is-member .top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+  margin-bottom: 5px;
+  flex-wrap: nowrap;
+}
+.exp-card.is-member .top-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 5px;
+  min-width: 0;
+}
+.exp-card.is-member .top-right { margin-left: 0; }
