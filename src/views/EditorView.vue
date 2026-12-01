@@ -703,6 +703,7 @@ async function load() {
     const e = await api.experiment(id);
     // 连点两次列表时先发的可能后回来，这份已经不是当前记录的内容了
     if (route.params.id !== id) return;
+    pasteTarget.value = '';   // 换记录了：上一条的粘贴落点不作数
     fill(e);
     baseline.value = JSON.stringify(payload());
     // 进到属于某个平行组的记录时，把中栏那一组自动展开：
@@ -1414,8 +1415,13 @@ async function updateStatus(s) {
   notify();
 }
 
+/* `hovered` 只给「反应式格子」那圈 hover 提示用；粘贴的落点单独记（`pasteTarget`）：
+   以前粘贴类别直接读 hovered，鼠标一移开就被清成 ''，于是「贴到哪儿」全看当时光标在哪，很玄学。 */
+const pasteTarget = ref('');
+const PASTE_CATS = new Set(['scheme', 'tlc', 'photo', 'literature', 'nmr_other']);
 function onHover(v) {
   hovered.value = v;
+  if (PASTE_CATS.has(v)) pasteTarget.value = v;
 }
 
 function pickFile(category) {
@@ -1450,9 +1456,9 @@ async function onPaste(ev) {
   const items = Array.from(ev.clipboardData?.items || []).filter((i) => i.kind === 'file' && String(i.type).startsWith('image/'));
   if (!items.length) return;
   ev.preventDefault();
-  // 没有悬停在某个格子时：还没有反应式就贴成反应式，否则进附件
+  // 落点＝最近悬停过的那一块（离开也不清），还没反应式且没指定过就贴成反应式，否则进照片
   const hasScheme = (exp.value.attachments || []).some((a) => a.category === 'scheme');
-  const cat = hovered.value || (hasScheme ? 'photo' : 'scheme');
+  const cat = PASTE_CATS.has(pasteTarget.value) ? pasteTarget.value : (hasScheme ? 'photo' : 'scheme');
   const files = items.map((it, i) => {
     const f = it.getAsFile();
     return f ? new File([f], `粘贴-${Date.now()}-${i + 1}.png`, { type: f.type }) : null;
@@ -3168,7 +3174,7 @@ const previewMeta = computed(() => ({
               />
               <div class="op-shots">
                 <span class="op-cap">文献图</span>
-                <div class="sec-shots is-lit" @mouseenter="onHover('lit')" @mouseleave="onHover('')">
+                <div class="sec-shots is-lit" @mouseenter="onHover('literature')" @mouseleave="onHover('')">
                   <TlcStrip
                     category="literature"
                     captions
