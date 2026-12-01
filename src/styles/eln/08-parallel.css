@@ -373,7 +373,7 @@
 }
 /* 组员行顶栏那几颗小东西都不许被挤扁（「改当量」曾经被压成竖排） */
 .exp-card.is-member .top > * { flex: 0 0 auto; }
-.exp-card.is-member .exp-date { margin-left: auto; }
+.exp-card.is-member .top-right { margin-left: auto; }
 
 /* 平行组：小签 / 书签上的状态点（颜色跟状态标签同一套 tone） */
 .stack-dot,
@@ -472,7 +472,7 @@
   -webkit-line-clamp: 1;
 }
 /* 日期顶到右边（跟上面那张卡片一样占满整行），产率接在日期后面 */
-.exp-card.is-member .exp-date { margin-left: auto; }
+.exp-card.is-member .top-right { margin-left: auto; }
 .member-yield {
   margin-left: 8px;
   font-family: var(--mono);
@@ -1214,3 +1214,19 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   );
   pointer-events: none;
 }
+
+/* 组员行右边的「日期 · 产率 · 附件数」：整块靠右、不许被挤断行 */
+.exp-card.is-member .top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+/* 附件数只留一个小文档图标 + 数字（「2 附件」三个字太占地，一挤就换行） */
+.exp-card.is-member .member-attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.exp-card.is-member .member-attach svg { opacity: 0.75; }
