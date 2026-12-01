@@ -7,6 +7,7 @@ import { round } from '../lib/reagent.js';
 import { downloadBlob } from '../lib/print.js';
 import { toast } from '../lib/feedback.js';
 import { useColResize } from '../lib/colresize.js';
+import { uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
 import { compoundSourceLabel } from '../lib/ui.js';
 
 /**
@@ -20,8 +21,6 @@ const rows = computed(() => store.compounds);
 const pickedRows = computed(() => rows.value.filter((x) => picked[x.id]));
 const pickedCount = computed(() => pickedRows.value.length);
 
-const sortKey = ref('code');
-const sortDir = ref('asc');
 
 const COLS = [
   { key: 'structure', label: '结构', nosort: true },
@@ -53,6 +52,16 @@ const { tableEl, start: startResize, colStyle } = useColResize(
   Object.fromEntries(COLDEFS.map((c) => [c.key, c.w]))
 );
 
+/* 排序记进 uiprefs（跟实验表共用 key：`tableSort` = {exp:{key,dir}, cmp:{key,dir}}） */
+const TABLE_KEYS = new Set(COLDEFS.map((c) => c.key));
+const savedSort = (uiGet('tableSort', {}) || {}).cmp || {};
+const sortKey = ref(TABLE_KEYS.has(savedSort.key) ? savedSort.key : 'code');
+const sortDir = ref(savedSort.dir === 'desc' ? 'desc' : 'asc');
+function persistSort() {
+  const cur = uiGet('tableSort', {}) || {};
+  uiSetIfChanged('tableSort', { ...cur, cmp: { key: sortKey.value, dir: sortDir.value } });
+}
+
 const sorted = computed(() => {
   const key = sortKey.value;
   const dir = sortDir.value === 'asc' ? 1 : -1;
@@ -77,10 +86,11 @@ const sorted = computed(() => {
 function setSort(key) {
   if (sortKey.value === key) {
     sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-    return;
+  } else {
+    sortKey.value = key;
+    sortDir.value = key === 'mw' || key === 'used_count' ? 'desc' : 'asc';
   }
-  sortKey.value = key;
-  sortDir.value = key === 'mw' || key === 'used_count' ? 'desc' : 'asc';
+  persistSort();
 }
 
 const allPicked = computed(() => sorted.value.length > 0 && sorted.value.every((x) => picked[x.id]));

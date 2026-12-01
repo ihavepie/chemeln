@@ -38,7 +38,7 @@ import { preloadSchemeLib } from '../lib/scheme.js';
 import { flattenTextareas } from '../lib/autogrow.js';
 import { exportSnapshotBundle, exportSnapshotHtml, exportSnapshotPng } from '../lib/snapshot.js';
 import { peekPrefs } from '../lib/peek.js';
-import { onUiMerged, uiGet } from '../lib/uiprefs.js';
+import { onUiMerged, uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
 import { composeChainSvg } from '../lib/scheme.js';
 import { styleSig } from '../lib/style.js';
 import { analyzeSmiles, svgToFile } from '../lib/chem.js';
@@ -48,7 +48,9 @@ const router = useRouter();
 
 const exp = ref(null);
 const error = ref('');
-const page = ref(1);
+/* 停在第几页记进 uiprefs：刷新 / 下次打开还在这一页（不存在的页由 pageExists 兜底回第 1 页） */
+const page = ref(Math.min(4, Math.max(1, Number(uiGet('recPage', 1)) || 1)));
+watch(page, (p) => uiSetIfChanged('recPage', Math.max(1, Number(p) || 1)));
 /**
  * 「切记录时停在同一页」（设置页 04 界面里那个开关，存 `uiprefs` 的 `pageKeep`，默认开）。
  * 用户：「假设你在第二页，切换实验的话就也到对应的第二页，然后如果没有第 X 页的话就默认第一页。」
@@ -705,6 +707,8 @@ async function load() {
     if (route.params.id !== id) return;
     pasteTarget.value = '';   // 换记录了：上一条的粘贴落点不作数
     fill(e);
+    // 记住的那一页不一定存在（文献页 / 附件页是按设置和内容才有的），不存在就回第 1 页
+    if (!pageExists(page.value)) page.value = 1;
     baseline.value = JSON.stringify(payload());
     // 进到属于某个平行组的记录时，把中栏那一组自动展开：
     // 这样那条「当前」虚线框能落在具体的组员行上（不管是从书签切、从列表点还是直接开链接）

@@ -6,6 +6,7 @@ import { store } from '../store.js';
 import { downloadBlob } from '../lib/print.js';
 import { toast } from '../lib/feedback.js';
 import { useColResize } from '../lib/colresize.js';
+import { uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
 
 /**
  * 实验记录的表格视图（卡片墙的另一种看法）：一行 = 一条记录。
@@ -21,8 +22,6 @@ const rows = computed(() => store.items);
 const pickedRows = computed(() => rows.value.filter((x) => picked[x.id]));
 const pickedCount = computed(() => pickedRows.value.length);
 
-const sortKey = ref('date');
-const sortDir = ref('desc');
 
 const COLS = [
   { key: 'code', label: '编号', align: 'left' },
@@ -49,6 +48,16 @@ const { tableEl, start: startResize, colStyle } = useColResize(
   'exp',
   Object.fromEntries(COLDEFS.map((c) => [c.key, c.w]))
 );
+
+/* 排序记进 uiprefs：刷新 / 下次打开还是同一列同一方向（列 key 认不出来就回默认） */
+const TABLE_KEYS = new Set(COLDEFS.map((c) => c.key));
+const savedSort = (uiGet('tableSort', {}) || {}).exp || {};
+const sortKey = ref(TABLE_KEYS.has(savedSort.key) ? savedSort.key : 'date');
+const sortDir = ref(savedSort.dir === 'asc' ? 'asc' : 'desc');
+function persistSort() {
+  const cur = uiGet('tableSort', {}) || {};
+  uiSetIfChanged('tableSort', { ...cur, exp: { key: sortKey.value, dir: sortDir.value } });
+}
 
 const numOf = (v) => {
   const m = String(v ?? '').match(/-?\d+(?:\.\d+)?/);
@@ -90,11 +99,12 @@ const sorted = computed(() => {
 function setSort(key) {
   if (sortKey.value === key) {
     sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-    return;
+  } else {
+    sortKey.value = key;
+    // 产率 / 选择性默认先看大的
+    sortDir.value = key === 'yield_pct' || key === 'ee' ? 'desc' : 'asc';
   }
-  sortKey.value = key;
-  // 产率 / 选择性默认先看大的
-  sortDir.value = key === 'yield_pct' || key === 'ee' ? 'desc' : 'asc';
+  persistSort();
 }
 
 const allPicked = computed(() => sorted.value.length > 0 && sorted.value.every((x) => picked[x.id]));

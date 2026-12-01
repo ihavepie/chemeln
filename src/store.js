@@ -1,6 +1,6 @@
 import { setStyle } from './lib/style.js';
 import { applyTheme } from './lib/theme.js';
-import { reactive } from 'vue';
+import { reactive, watch } from 'vue';
 import { api } from './api.js';
 import { onUiMerged, uiGet, uiMerge, uiSetIfChanged } from './lib/uiprefs.js';
 import { QUICK } from './lib/ui.js';
@@ -39,6 +39,16 @@ const saveProject = (name) => {
   } catch {}
 };
 
+/**
+ * 列表筛选（**只记分类 / 状态，不记搜索词**）和「中栏滚到哪儿了」也走 uiprefs。
+ * 搜索词是临时的（打开就是干净的），分类 / 状态是「我这一段在盯哪一类」，刷新该留着。
+ */
+const readListFilter = () => {
+  const v = uiGet('listFilter', {});
+  return v && typeof v === 'object' ? v : {};
+};
+const lf0 = readListFilter();
+
 /** 卡片 / 表格两种视图，按页记（走 uiprefs：浏览器缓存 + 数据库长期存储） */
 const VIEW_KEY = 'view';
 const readViews = () => {
@@ -58,8 +68,8 @@ export const store = reactive({
   boot: null,
   items: [],
   project: readProject(),
-  filters: { q: '', status: '', category: '', sort: 'newest' },
-  compoundFilters: { q: '', kind: '', category: '' },
+  filters: { q: '', status: lf0?.exp?.status || '', category: lf0?.exp?.category || '', sort: 'newest' },
+  compoundFilters: { q: '', kind: lf0?.cmp?.kind || '', category: lf0?.cmp?.category || '' },
   compounds: [],
   screenings: [],
   listTotal: 0,       // 符合筛选的全部条数（items 可能被服务端 LIMIT 截断）
@@ -70,11 +80,46 @@ export const store = reactive({
      放全局而不是组件里——/list 和 /e/:id 是两个页面，点一条记录 ExpListPane 会整个重建，
      组件内的 ref 一重建就归零，表现出来就是「点一下组员或卡片，卡片堆自己收起了」。 */
   openStacks: {},       // { [groupId]: true }
-  listScroll: 0,
+  listScroll: Number(uiGet('listScroll', 0)) || 0,
   /* 左栏列表里那几条的**显示顺序**（ExpListPane 算好放进来：分类分组 + 卡片堆展开后的 id 序列）。
      记录页上下切换（↑↓ / 滚轮）按它走，所以能跨平行组、跨分类一路翻下去。 */
   listOrder: [],
 });
+
+/** 把「筛的是哪一类 / 什么状态」记进 uiprefs（搜索词刻意不记） */
+function persistFilters() {
+  uiSetIfChanged('listFilter', {
+    exp: { category: store.filters.category || '', status: store.filters.status || '' },
+    cmp: { category: store.compoundFilters.category || '', kind: store.compoundFilters.kind || '' },
+  });
+}
+/** 合并完数据库那份之后对一次（别的设备可能改过筛选） */
+function hydrateFilters() {
+  const f = readListFilter();
+  const exp = f.exp || {};
+  const cmp = f.cmp || {};
+  if ((store.filters.category || '') !== (exp.category || '')) store.filters.category = exp.category || '';
+  if ((store.filters.status || '') !== (exp.status || '')) store.filters.status = exp.status || '';
+  if ((store.compoundFilters.category || '') !== (cmp.category || '')) store.compoundFilters.category = cmp.category || '';
+  if ((store.compoundFilters.kind || '') !== (cmp.kind || '')) store.compoundFilters.kind = cmp.kind || '';
+  const sc = Number(uiGet('listScroll', 0)) || 0;
+  if (sc > 0) store.listScroll = sc;
+}
+
+/* 筛选是「用户点一下」才会变的，不做防抖：立刻写进本地缓存，
+   免得紧随其后的 loadBoot() 里 hydrateFilters() 又读回旧值把筛选清掉 */
+watch(
+  () => [store.filters.category, store.filters.status, store.compoundFilters.category, store.compoundFilters.kind],
+  () => persistFilters()
+);
+let scrollSaveTimer = null;
+watch(
+  () => store.listScroll,
+  (v) => {
+    clearTimeout(scrollSaveTimer);
+    scrollSaveTimer = setTimeout(() => uiSetIfChanged('listScroll', Number(v) || 0), 400);
+  }
+);
 
 /** 当前用哪种视图看列表：'card' 卡片墙 / 'table' 表格（都读同一份 store.items / store.compounds） */
 export const viewOf = (kind) => (store.views?.[kind] === 'table' ? 'table' : 'card');
@@ -130,6 +175,7 @@ export async function loadBoot() {
   // 展开着哪几摞也记在「页面设置」里：刷新 / 换设备回来还是开着
   // （以前只放在内存里，刷新后只剩「当前记录所在那一摞」，用户问过这个）
   hydrateOpenStacks();
+  hydrateFilters();
   // 课题被删了/改了名：清单里已经没有它，就退回「全部课题」，别卡在一个空空间里
   if (store.project && !(store.boot.projects || []).some((p) => p.name === store.project)) {
     store.project = '';

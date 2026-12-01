@@ -17,6 +17,7 @@ import { printCompoundLabel } from '../lib/label.js';
 import { structureInfo, pubchemUrl, describeInfo, LOOKUP_SITES } from '../lib/lookup.js';
 import { CATEGORY_LABEL, CMP_CAT_LABEL, CMP_CAT_ORDER, compoundSourceLabel, fmtSize, guessCmpCategory, isImageName } from '../lib/ui.js';
 import { useAutosave } from '../lib/autosave.js';
+import { uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
 import { applyNumeric } from '../lib/numinput.js';
 import { analyzeSmiles, analyzeStructureText, looksLikeMolfile, looksLikeSmiles, svgToFile } from '../lib/chem.js';
 import { spreadLabelBonds } from '../lib/labelbond.js';
@@ -158,7 +159,9 @@ function startBlank(key) {
 function endBlank(key, value) {
   if (!hasText(value)) blankOpen[key] = false;
 }
-const cmpPage = ref(1);   // 1 = 档案（结构/性质/合成/说明），2 = 续页（谱图与文件）
+// 1 = 档案（结构/性质/合成/说明），2 = 续页（谱图与文件）；记进 uiprefs，刷新后还停在这一页
+const cmpPage = ref(Number(uiGet('cmpPage', 1)) === 2 ? 2 : 1);
+watch(cmpPage, (p) => uiSetIfChanged('cmpPage', Number(p) === 2 ? 2 : 1));
 const moreMenu = ref(false);
 const preview = ref(null);   // 附件 / 谱图就地预览（不再甩到新标签页）
 const sketcherOpen = ref(false);   // 画结构式（Ketcher 画板）
