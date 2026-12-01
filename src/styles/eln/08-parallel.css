@@ -248,6 +248,44 @@
   background: rgba(248, 240, 233, 0.92);
 }
 
+/* 面子卡那一行汇总：状态分布 · 日期范围（逐条的东西都在组员行上） */
+.stack-stat {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--ink-4);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.stack-range {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--ink-4);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* 面子卡的「底物 → 产物」：这一摞共有的那条反应，长名字截断、靠 hover 看全 */
+.stack-face-line {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  margin-top: 3px;
+}
+.stack-face-sub,
+.stack-face-prod {
+  font-size: 12px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.stack-face-sub { color: var(--ink-2); }
+.stack-face-prod { color: var(--accent-ink); }
+.stack-face-line .stack-arrow { color: var(--ink-4); font-size: 11px; flex: 0 0 auto; }
+
 /* 组员小签：一条一句编号 + 产率，点了直接跳那条 */
 .stack-codes {
   display: flex;

@@ -347,6 +347,36 @@ function goRow(id) {
   router.push(`/e/${id}`);
 }
 
+/**
+ * 一摞「共有的那点信息」：底物 → 产物、状态汇总、日期范围。
+ * 面子卡只放这些 —— 逐条的东西（编号 / 日期 / 附件数 / 改了什么）都在组员行上，别重复两遍。
+ */
+function shortDate(d) {
+  return String(d || '').replace(/^\d{4}-/, '');
+}
+function groupInfo(row) {
+  const ms = row.members || [];
+  const first = (f) => [...new Set(ms.map((m) => String(m[f] || '').trim()).filter(Boolean))][0] || '';
+  const dates = ms.map((m) => String(m.date || '')).filter(Boolean).sort();
+  const range = dates.length
+    ? dates[0] === dates[dates.length - 1]
+      ? shortDate(dates[0])
+      : `${shortDate(dates[0])} – ${shortDate(dates[dates.length - 1])}`
+    : '';
+  const counts = new Map();
+  for (const m of ms) counts.set(m.status, (counts.get(m.status) || 0) + 1);
+  const sub = first('substrates');
+  const prod = first('product_name');
+  return {
+    sub,
+    prod,
+    // 底物和产物同名时不写「A → A」，只留一次（脱羰这类反应常常同名，看着像写错了）
+    same: Boolean(sub && prod && sub === prod),
+    range,
+    stat: [...counts].map(([k, v]) => `${k} ${v}`).join(' · '),
+  };
+}
+
 /** 这一行的分类（一摞就看作面子上那条的分类） */
 function rowCategory(row) {
   if (!row) return null;
@@ -581,11 +611,13 @@ function onStackFace(row) {
               @keydown.enter="onStackFace(row)"
               @contextmenu="onStackMenu($event, row)"
             >
-              <!-- 起过名字的组：这张卡只留「平行 ×N + 展开」，状态 / 日期 / 编号这些**逐条的信息都挪到组员行上** -->
+              <!-- 面子卡只留「这一摞共有的一点信息」：条数 / 状态汇总 / 日期范围 + 底物 → 产物。
+                   逐条的信息（编号 / 状态 / 日期 / 附件 / 改了什么）全在组员行上，不再重复一遍 -->
               <div class="top">
-                <!-- 平行组的面子卡一律瘦身：逐条的信息都在组员行上（用户明确要的） -->
                 <span v-if="row.face.locked" class="exp-lock" title="已锁定，只能查看"><Icon name="lock" :size="11" /></span>
                 <span class="stack-badge">平行 ×{{ row.members.length }}</span>
+                <span class="stack-stat">{{ groupInfo(row).stat }}</span>
+                <span class="stack-range">{{ groupInfo(row).range }}</span>
                 <button
                   type="button"
                   class="stack-more"
@@ -599,19 +631,12 @@ function onStackFace(row) {
               <div v-if="row.face.group_title" class="exp-title is-group">
                 <span class="exp-name is-group-name">{{ row.face.group_title }}</span>
               </div>
-              <div class="stack-codes">
-                <button
-                  v-for="m in row.members"
-                  :key="m.id"
-                  type="button"
-                  class="stack-chip"
-                  :class="{ 'is-on': m.id === activeId() }"
-                  :title="`${m.code} · ${m.status}${m.yield_pct != null ? ` · ${m.yield_pct}%` : ''}`"
-                  @click.stop="router.push(`/e/${m.id}`)"
-                  @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length, onRenameGroup: () => renameGroup(row) })"
-                >
-                  <i class="stack-dot" :class="`tone-${STATUS_TONE[m.status] || 'plain'}`" /><span class="chip-code">{{ m.code }}</span><span class="chip-status">{{ STATUS_SHORT[m.status] || m.status }}</span><span v-if="m.yield_pct != null" class="chip-yield">{{ m.yield_pct }}%</span>
-                </button>
+              <div v-if="groupInfo(row).sub || groupInfo(row).prod" class="stack-face-line">
+                <span class="stack-face-sub" :title="groupInfo(row).sub">{{ groupInfo(row).sub }}</span>
+                <template v-if="groupInfo(row).prod && !groupInfo(row).same">
+                  <span class="stack-arrow">→</span>
+                  <span class="stack-face-prod" :title="groupInfo(row).prod">{{ groupInfo(row).prod }}</span>
+                </template>
               </div>
             </div>
           </div>
