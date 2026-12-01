@@ -1473,3 +1473,29 @@ select,
   display: block;
   box-shadow: inset 0 0 0 1px rgba(28, 27, 25, 0.08);
 }
+
+/* 设置 › 数据与备份 › 附件命名：一条规则 = 一行模板 + 一行范围胶囊 */
+.att-rules { display: flex; flex-direction: column; gap: 10px; }
+.att-rule {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px 9px;
+  background: #fdfcfa;
+}
+.att-rule-line { display: flex; align-items: center; gap: 6px; }
+.att-rule-line .input { flex: 1 1 auto; min-width: 0; }
+.att-rule-cats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 7px;
+}
+.att-rule-lbl {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--ink-4);
+  margin-right: 4px;
+}
+.att-rule-cats .qchip { font-size: 10.5px; padding: 2px 7px; }
+.att-rule-cats .qchip.on { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }

@@ -235,6 +235,9 @@ export const api = {
   reagentsVerifyAll: (payload = {}) => request('/api/reagents/verify-all', { method: 'POST', body: payload }),
   /** 自定义检索站点（试剂库「查无」时列出来的外部库） */
   setGroupTitle: (id, title) => request(`/api/groups/${encodeURIComponent(id)}`, { method: 'PUT', body: { title } }),
+  // 附件命名规则（设置 › 数据与备份）：GET 顺手带回占位符清单和一行示例
+  attNaming: () => request('/api/attnaming'),
+  saveAttNaming: (items) => request('/api/attnaming', { method: 'PUT', body: { items } }),
   lookupSites: () => request('/api/lookup-sites').then((d) => d.items || []),
   saveLookupSites: (items) => request('/api/lookup-sites', { method: 'PUT', body: { items } }),
   /** 手填试剂库的 MW / 密度（填过就标 manual，以后核对不再覆盖） */

@@ -1,3 +1,25 @@
+## 2026-12-01 附件命名改成「规则表」，设置里能自己加
+
+- 用户：「然后这个附件重命名吧，然后就是支持在设置自己添加规则，然后可以先弄一个默认规则」。
+- **默认规则**就是原来那套：`{code}_{title}_{type}` → `SJ-2-6_PhC3C-Pd-[+eqB]_1H.dx`（不配置时代码里兜底，所以行为不变）。
+- `server/lib/naming.js` 重写成「模板 + 规则表」：
+  - 占位符：`{code}` 编号 / `{title}` 标题 / `{type}` 类型后缀 / `{cat}` 类别 key / `{date}` 日期 / `{n}` 同类别第几张 / `{name}` 原文件名；
+  - `rules` 是有序的（最多 8 条），每条 `{name, template, categories}`，**按顺序取第一条「范围」命中的**，都不命中回退默认模板；
+    空占位符留下的重复分隔符会收掉（`SJ-2-16__1H` → `SJ-2-16_1H`，`A -  - TLC` → `A - TLC`）。
+  - 新导出 `renderTemplate` / `pickRule` / `normalizeRules` / `TOKENS`；`normalizeRules` 负责清洗（空模板丢、类别只认认识的、条数上限）。
+- 存 `settings.attnamingRules`；`GET/PUT /api/attnaming`（PUT `items:null` = 恢复默认），GET 顺带把**占位符清单和一行示例**算好返回
+  （前端不用把模板渲染再实现一遍）。
+- 上传四条路径都带上规则；`{n}` 用「该类别已有几个 +1」（`attachCatCounts()` / `compoundCatCounts()`）。
+- 设置 › 02 数据与备份 里新增「附件命名」：一条规则 = 一行模板输入 + 一行范围胶囊（`全部` / `1H` / `13C` / `TLC` / `Photo`…），
+  加一条 / 删一条 / 恢复默认，下面列占位符和示例；改模板或点胶囊 500ms 防抖自动存。
+- 验证：API 侧设 `照片 → {date}_{code}_{type}{n}` 后传两张照片得到 `2026-12-01_ZZ-6-1_Photo1.png` / `Photo2.png`，
+  同一条记录的 1H 仍走默认规则 `ZZ-6-1_ZZ-NAMETEST_1H.dx`；`items:null` 恢复后照片回到 `ZZ-6-1_ZZ-NAMETEST_Photo.png`
+  （临时记录验完删掉、事件日志已清，`attnamingRules` 设置也没留）。UI 截图 `.cache/acs-test/attnaming.png`。
+  `check` 66 → **71 绿**（加了 5 条规则相关的测试）/ `check:types` 0 错 / `check:data` 无问题。
+- 坑：`route()` 是在文件后半段才定义的，`route(...)` 调用必须写在它后面 —— 我一开始把两条路由塞进 `attachUpload` 旁边，
+  启动直接 `Cannot access 'route' before initialization`。
+- **已有的附件不会自动改名**（只影响之后上传的）；要按新规则批量改的话另说。
+
 ## 2026-12-01 平行组封面：去掉组员小签，只留「这一摞共有的信息」
 
 - 用户：「卡片组这边封面可以简化一点，然后稍微带一点信息上去呢」。

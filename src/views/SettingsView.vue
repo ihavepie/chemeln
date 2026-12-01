@@ -411,6 +411,59 @@ const buildAt = computed(() => {
 
 const mod = ref(uiGet('setMod', 'book'));
 /** 配色（只换强调色三件套 + 两档选中底，见 lib/theme.js） */
+/* ---- 附件命名规则（存 settings 的 attnamingRules，服务端算好示例回给我们）---- */
+const attNaming = ref({ items: [], tokens: [], categories: {}, sample: '', isDefault: true });
+const CAT_CN = { h1: '¹H', c13: '¹³C', nmr_other: '其他核磁', nmr_raw: '原始数据', nmr_pdf: '谱图 PDF', hrms: 'HRMS', ir: 'IR', tlc: 'TLC', scheme: '反应式', literature: '文献图', photo: '照片', other: '其他' };
+async function loadAttNaming() {
+  try {
+    attNaming.value = await api.attNaming();
+  } catch {
+    /* 读不到就保持空，页面上还是能编辑模板 */
+  }
+}
+let attSaveTimer = null;
+/** 规则改了：防抖 500ms 存一次，服务端会把新示例一并算回来 */
+function queueAttSave() {
+  clearTimeout(attSaveTimer);
+  attSaveTimer = setTimeout(async () => {
+    try {
+      attNaming.value = await api.saveAttNaming(attNaming.value.items);
+    } catch (e) {
+      toast(e.message || '命名规则没存上', 'err');
+    }
+  }, 500);
+}
+function addAttRule() {
+  const items = [...(attNaming.value.items || [])];
+  items.push({ name: `规则 ${items.length + 1}`, template: '{code}_{title}_{type}', categories: [] });
+  attNaming.value = { ...attNaming.value, items };
+  queueAttSave();
+}
+function delAttRule(i) {
+  const items = (attNaming.value.items || []).filter((_, k) => k !== i);
+  if (!items.length) return toast('至少要留一条规则', 'warn');
+  attNaming.value = { ...attNaming.value, items };
+  queueAttSave();
+}
+function toggleAttCat(rule, key) {
+  const cats = new Set(rule.categories || []);
+  if (cats.has(key)) cats.delete(key);
+  else cats.add(key);
+  rule.categories = [...cats];
+  queueAttSave();
+}
+async function resetAttNaming() {
+  try {
+    attNaming.value = await api.saveAttNaming(null);
+    toast('已恢复默认命名规则');
+  } catch (e) {
+    toast(e.message || '没恢复成', 'err');
+  }
+}
+
+// 读一次命名规则（放这儿：上面那些 ref 都声明完了，不会踩 TDZ）
+void loadAttNaming();
+
 const photoRaw = ref(uiGet('photoRaw', true) !== false);
 function setPhotoRaw(v) {
   photoRaw.value = !!v;
@@ -891,6 +944,49 @@ function setScrollSwitch(v) {
             关掉的话，手机拍照会先缩到长边 1600、JPEG 0.85 再传（省流量，但画质有损）。
             电脑上传一直是原样送的，不受这一项影响。
           </p>
+        </div>
+        <!-- 附件命名：新上传的核磁 / TLC / 照片照这条规则起名（显示 / 下载名） -->
+        <div id="set-attnaming" class="field mt16">
+          <label>附件命名</label>
+          <p class="hint">
+            新上传的附件按这里的规则起名（只改显示 / 下载名，磁盘文件名不动）。按顺序取第一条「范围」命中的；都不命中就用默认那条。
+          </p>
+          <div class="att-rules">
+            <div v-for="(r, i) in attNaming.items" :key="i" class="att-rule">
+              <div class="att-rule-line">
+                <input class="input mono" v-model="r.template" spellcheck="false" @change="queueAttSave" />
+                <button class="btn btn-sm btn-ghost" title="删掉这条" @click="delAttRule(i)"><Icon name="x" :size="11" /></button>
+              </div>
+              <div class="att-rule-cats">
+                <span class="att-rule-lbl">范围</span>
+                <button
+                  type="button"
+                  class="qchip"
+                  :class="{ on: !(r.categories || []).length }"
+                  @click="(r.categories = []), queueAttSave()"
+                >全部</button>
+                <button
+                  v-for="(label, key) in attNaming.categories"
+                  :key="key"
+                  type="button"
+                  class="qchip"
+                  :class="{ on: (r.categories || []).includes(key) }"
+                  :title="CAT_CN[key] || key"
+                  @click="toggleAttCat(r, key)"
+                >{{ label }}</button>
+              </div>
+            </div>
+          </div>
+          <div class="row mt8">
+            <button class="btn btn-sm" @click="addAttRule"><Icon name="plus" :size="11" /> 加一条规则</button>
+            <button class="btn btn-sm btn-ghost" @click="resetAttNaming">恢复默认</button>
+          </div>
+          <p class="hint mt8">
+            占位符：<span class="mono">{code}</span> 编号 · <span class="mono">{title}</span> 标题 ·
+            <span class="mono">{type}</span> 类型 · <span class="mono">{date}</span> 日期 ·
+            <span class="mono">{n}</span> 第几张 · <span class="mono">{cat}</span> 类别 key · <span class="mono">{name}</span> 原名
+          </p>
+          <p class="hint mt8">示例：<span class="mono">{{ attNaming.sample || '—' }}</span></p>
         </div>
         <div id="set-backup" class="row mt16">
           <button class="btn" @click="openLink('/api/backup')"><Icon name="download" :size="13" /> 下载完整备份 .zip</button>

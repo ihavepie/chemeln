@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 import naming from '../server/lib/naming.js';
 
-const { autoAttachName, dedupeName } = naming;
+const { autoAttachName, dedupeName, renderTemplate, normalizeRules, pickRule, DEFAULT_RULES } = naming;
 
 test('核磁：编号_标题_类型，扩展名保留', () => {
   assert.equal(
@@ -68,4 +68,49 @@ test('太长要截断，但扩展名不能丢', () => {
   const n = autoAttachName({ code: 'SJ-2-6', title: '标'.repeat(200), category: 'h1', filename: 'a.dx' });
   assert.ok(n.length <= 120);
   assert.ok(n.endsWith('.dx'));
+});
+
+test('命名规则：按顺序取第一条「范围」命中的，否则回退默认', () => {
+  const rules = [
+    { name: '照片', template: '{date}_{code}_{type}{n}', categories: ['photo'] },
+    { name: '默认', template: '{code}_{title}_{type}', categories: [] },
+  ];
+  assert.equal(
+    autoAttachName({ code: 'SJ-2-6', title: 'T', category: 'photo', filename: 'p.png', rules, n: 2, date: '2026-12-02' }),
+    '2026-12-02_SJ-2-6_Photo2.png'
+  );
+  assert.equal(
+    autoAttachName({ code: 'SJ-2-6', title: 'T', category: 'h1', filename: 'a.dx', rules, date: '2026-12-02' }),
+    'SJ-2-6_T_1H.dx'
+  );
+});
+
+test('命名规则：{name} 用原始文件名、{cat} 用类别 key、未认识的占位符当空', () => {
+  const rules = [{ name: 'x', template: '{code}_{name}_{cat}_{foo}', categories: [] }];
+  assert.equal(
+    autoAttachName({ code: 'A', category: 'ir', filename: 'my scan.txt', rules }),
+    'A_my-scan_ir.txt'
+  );
+});
+
+test('命名规则：模板空段留下的重复分隔符要收掉', () => {
+  assert.equal(renderTemplate('{code}_{title}_{type}', { code: 'SJ-2-16', title: '', type: '1H' }), 'SJ-2-16_1H');
+  assert.equal(renderTemplate('{code} - {title} - {type}', { code: 'A', title: '', type: 'TLC' }), 'A - TLC');
+});
+
+test('规则清洗：空模板丢掉、类别只认认识的、最多 8 条', () => {
+  const out = normalizeRules([
+    { template: '   ' },
+    { template: '{code}', categories: ['h1', 'bogus', 'h1'] },
+    ...Array.from({ length: 12 }, (_, i) => ({ template: `{code}${i}` })),
+  ]);
+  assert.ok(out.length <= 8);
+  assert.deepEqual(out[0].categories, ['h1']);
+  assert.ok(out.every((r) => r.template.trim()));
+});
+
+test('规则清洗：全空时回到默认那条', () => {
+  assert.equal(normalizeRules([]).length, 0);
+  assert.deepEqual(pickRule([], 'h1'), DEFAULT_RULES[0]);
+  assert.equal(autoAttachName({ code: 'A', category: 'h1', filename: 'a.dx', rules: [] }), 'A_1H.dx');
 });

@@ -32,7 +32,7 @@ const {
 } = require('./lib/normalize');
 
 // 附件自动命名（`<编号>_<标题>_<类型>`）：纯函数，单测在 test/naming.test.js
-const { autoAttachName, dedupeName } = require('./lib/naming');
+const { autoAttachName, dedupeName, normalizeRules, DEFAULT_RULES, TOKENS, CAT_SUFFIX } = require('./lib/naming');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 // 第三方静态资源（Ketcher 结构画板等）：不放进 public/，因为每次 build 都会清空它
@@ -1122,16 +1122,49 @@ function bootstrap(query = {}) {
 /* ----------------------------------------------------------- attachments */
 
 /**
+ * 附件命名规则（设置 › 数据与备份 › 附件命名）。
+ * 存 settings 的 `attnamingRules`：有序的「模板 + 适用范围」，按顺序第一条命中的生效；
+ * 一条都没配就看 `DEFAULT_RULES`（`{code}_{title}_{type}`），所以不配也有名字。
+ */
+function attNamingRules() {
+  try {
+    const raw = JSON.parse(getSetting('attnamingRules') || '[]');
+    const list = normalizeRules(raw);
+    return list.length ? list : DEFAULT_RULES;
+  } catch {
+    return DEFAULT_RULES;
+  }
+}
+
+/** 给设置页看的：当前规则 + 占位符清单 + 用样例渲染出来的一行（省得前端再实现一遍模板） */
+function attNamingPayload() {
+  const rules = attNamingRules();
+  const sample = autoAttachName({
+    code: 'SJ-2-6',
+    title: 'PhC3C-Pd-[+eqB]',
+    category: 'h1',
+    filename: 'fid.dx',
+    rules,
+    n: 1,
+    date: new Date().toISOString().slice(0, 10),
+  });
+  return { items: rules, tokens: TOKENS, categories: CAT_SUFFIX, sample, isDefault: !getSetting('attnamingRules') };
+}
+
+
+/**
  * 附件的显示名（`original_name`）统一按「编号_标题_类型」自动起，见 `server/lib/naming.js`。
  * 结构式（category=structure）不参与，仍叫「结构式.svg」。
  */
-function pickAttachName(used, entity, category, filename, isDir) {
+function pickAttachName(used, entity, category, filename, isDir, n) {
   const auto = autoAttachName({
     code: entity && entity.code,
     title: entity && (entity.title || entity.name),
     category,
     filename,
     isDir,
+    rules: attNamingRules(),
+    n,
   });
   const name = dedupeName(auto || safeName(filename), used);
   used.add(name);
@@ -1147,6 +1180,24 @@ function attachNamePool(expId) {
       .map((r) => str(r.original_name))
       .filter(Boolean)
   );
+}
+
+function attachCatCounts(expId) {
+  const m = new Map();
+  for (const r of db.prepare('SELECT category, COUNT(*) c FROM attachments WHERE exp_id = ? GROUP BY category').all(expId)) {
+    m.set(String(r.category), Number(r.c) || 0);
+  }
+  return m;
+}
+
+function compoundCatCounts(compoundId) {
+  const m = new Map();
+  for (const r of db
+    .prepare('SELECT category, COUNT(*) c FROM compound_files WHERE compound_id = ? GROUP BY category')
+    .all(compoundId)) {
+    m.set(String(r.category), Number(r.c) || 0);
+  }
+  return m;
 }
 
 function compoundNamePool(compoundId) {
@@ -1192,8 +1243,11 @@ async function attachUpload(req, res, expId) {
   const used = attachNamePool(expId);
 
   const created = [];
+  const counts = attachCatCounts(expId);
   for (const file of files) {
-    const original = pickAttachName(used, exp, category, file.name || 'file', false);
+    const n = (counts.get(category) || 0) + 1;
+    counts.set(category, n);
+    const original = pickAttachName(used, exp, category, file.name || 'file', false, n);
     const idRow = db
       .prepare(
         `INSERT INTO attachments(exp_id, category, filename, original_name, size, mime, is_dir, note, created_at)
@@ -1234,7 +1288,14 @@ async function attachFromPath(res, expId, body) {
   await fsp.mkdir(expDir, { recursive: true });
 
   const isDir = st.isDirectory() ? 1 : 0;
-  const original = pickAttachName(attachNamePool(expId), exp, category, path.basename(abs), Boolean(isDir));
+  const original = pickAttachName(
+    attachNamePool(expId),
+    exp,
+    category,
+    path.basename(abs),
+    Boolean(isDir),
+    (attachCatCounts(expId).get(category) || 0) + 1
+  );
   const idRow = db
     .prepare(
       `INSERT INTO attachments(exp_id, category, filename, original_name, size, mime, is_dir, note, created_at)
@@ -1534,8 +1595,11 @@ async function compoundUpload(req, res, compoundId) {
   const used = compoundNamePool(compoundId);
   const cmp = db.prepare('SELECT code, name FROM compounds WHERE id = ?').get(compoundId);
   const created = [];
+  const counts = compoundCatCounts(compoundId);
   for (const file of files) {
-    const original = pickAttachName(used, cmp, category, file.name || 'file', false);
+    const n = (counts.get(category) || 0) + 1;
+    counts.set(category, n);
+    const original = pickAttachName(used, cmp, category, file.name || 'file', false, n);
     const row = db
       .prepare(
         `INSERT INTO compound_files(compound_id, category, filename, original_name, size, mime, is_dir, note, created_at)
@@ -1577,7 +1641,8 @@ async function compoundFromPath(res, compoundId, body) {
     db.prepare('SELECT code, name FROM compounds WHERE id = ?').get(compoundId),
     category,
     path.basename(abs),
-    Boolean(isDir)
+    Boolean(isDir),
+    (compoundCatCounts(compoundId).get(category) || 0) + 1
   );
   const row = db
     .prepare(
@@ -3203,6 +3268,22 @@ route('POST', '/api/experiments/:id/parallel', async (req, res, params) => {
 
   logEvent('experiment', id, 'parallel', { detail: `平行实验，源自 ${src.code}` });
   ok(res, { experiment: getExperiment(id) });
+});
+
+/* 附件命名规则：读 / 存（设置 › 数据与备份 › 附件命名） */
+route('GET', '/api/attnaming', async (req, res) => ok(res, attNamingPayload()));
+
+route('PUT', '/api/attnaming', async (req, res) => {
+  const body = await readJson(req);
+  // `items: null` = 恢复默认（把这份设置删掉）
+  if (body.items === null) {
+    db.prepare("DELETE FROM settings WHERE key = 'attnamingRules'").run();
+    return ok(res, attNamingPayload());
+  }
+  const rules = normalizeRules(body.items);
+  if (!rules.length) return fail(res, 400, '至少要有一条规则（模板不能空）');
+  setSetting('attnamingRules', JSON.stringify(rules));
+  ok(res, attNamingPayload());
 });
 
 route('POST', '/api/experiments/:id/attachments', async (req, res, params) => {
