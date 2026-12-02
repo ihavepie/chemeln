@@ -353,9 +353,18 @@ async function load() {
   } finally {
     loading.value = false;
     void loadDrawer();
-    void loadScenes().then(revealScenesOnEnter);
+    // 场景列表只在「第一次进画布」时自动亮一下；在场景之间切换不打扰
+    void loadScenes().then(() => {
+      if (firstEnter) {
+        firstEnter = false;
+        revealScenesOnEnter();
+      }
+    });
   }
 }
+
+/** 第一次进画布（切场景不算）：只有这一次自动亮场景列表 */
+let firstEnter = true;
 
 /**
  * 刚进画布时把场景列表亮一下（用户：「可能刚进去的时候显示一下有哪些场景」）。
@@ -371,6 +380,30 @@ function revealScenesOnEnter() {
   }
   sceneOpen.value = true;
 }
+
+/**
+ * 切场景（`/b/:id` 的 id 变了）：这个组件是被复用的，`load()` 只在挂载时跑一次，
+ * 所以必须自己再载一遍 —— 而且要把 Excalidraw 整个换掉（`:key`），
+ * 否则它的内部场景还是上一张的（用户：「切换的时候怎么没有更换」）。
+ */
+watch(
+  () => route.params.id,
+  async (id, old) => {
+    if (!id || id === old) return;
+    sceneOpen.value = false;
+    try {
+      await saveNow();            // 先把当前场景还没发出去的改动存掉
+    } catch {
+      /* 存不上也不能卡住切换 */
+    }
+    pending = null;
+    loading.value = true;
+    initial.value = null;
+    deletedBox.value = null;
+    fitted.value = false;
+    await load();
+  }
+);
 
 /* 一张板 = 一个课题一张：在板上换了课题就跟着去那个课题的板（不然素材和板对不上） */
 watch(
@@ -1134,7 +1167,16 @@ load();
           <p>这个画布起不来：{{ failed }}</p>
           <p class="bv2-fail-hint">把上面的报错截图发我就能定位。</p>
         </div>
-        <ExcalidrawHost v-else ref="hostEl" :initial="initial" @ready="onReady" @fail="failed = $event" @change="onChange" @pointerup="onBoardPointerUp" />
+        <ExcalidrawHost
+          v-else
+          ref="hostEl"
+          :key="board ? board.id : 'board'"
+          :initial="initial"
+          @ready="onReady"
+          @fail="failed = $event"
+          @change="onChange"
+          @pointerup="onBoardPointerUp"
+        />
 
         <!-- 板级操作：浮在卡片右上角 -->
         <div class="bv2-fbar">
