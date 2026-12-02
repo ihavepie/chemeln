@@ -6,7 +6,7 @@ import ExcalidrawHost from '../components/ExcalidrawHost.vue';
 import { api } from '../api.js';
 import { STATUS_TONE } from '../lib/ui.js';
 import { store } from '../store.js';
-import { toast } from '../lib/feedback.js';
+import { confirm, prompt, toast } from '../lib/feedback.js';
 import { downloadBlob } from '../lib/print.js';
 import { BOARD_CSS, itemHtml } from '../lib/board.js';
 import { uiGet } from '../lib/uiprefs.js';
@@ -365,6 +365,80 @@ watch(
     if (cur !== String(p || '')) router.replace('/boards');
   }
 );
+
+/* ---------------- 场景切换 ----------------
+   一个课题下可以有好几张板，每种「摆法 / 对比」存成一个场景；顶部那个标题就是切换器。
+   （用户：「保存一个场景，就是画布中的所有元素这样算一个场景…可能我需要做出不同对比」） */
+const scenes = ref([]);
+const sceneOpen = ref(false);
+async function loadScenes() {
+  try {
+    scenes.value = (await api.boards(store.project || '')).items || [];
+  } catch {
+    scenes.value = [];
+  }
+}
+function toggleScenes() {
+  sceneOpen.value = !sceneOpen.value;
+  if (sceneOpen.value) void loadScenes();
+}
+function gotoScene(id) {
+  sceneOpen.value = false;
+  if (Number(id) !== Number(route.params.id)) router.push(`/b/${id}`);
+}
+const shortAt = (t) => {
+  const d = new Date(t || 0);
+  if (Number.isNaN(d.getTime())) return '';
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+};
+/** 新建场景：`copy` = 把当前这张的元素整份抄过去（新摆法从旧摆法起步最省事） */
+async function newScene(copy) {
+  const base = board.value && board.value.title ? board.value.title : '场景';
+  const title = await prompt({
+    title: copy ? '复制当前场景' : '新建场景',
+    value: copy ? `${base} 副本` : `场景 ${scenes.value.length + 1}`,
+    confirmText: '建',
+  });
+  if (!title) return;
+  try {
+    const r = await api.createBoard({ title, project: store.project || '' });
+    const id = r.board.id;
+    if (copy && board.value && board.value.scene) await api.saveBoard(id, { scene: board.value.scene });
+    sceneOpen.value = false;
+    router.push(`/b/${id}`);
+  } catch (e) {
+    toast(e.message || '建不了场景', 'err');
+  }
+}
+async function renameScene() {
+  if (!board.value) return;
+  const title = await prompt({ title: '场景改名', value: board.value.title || '', confirmText: '改' });
+  if (!title) return;
+  try {
+    await api.saveBoard(board.value.id, { title });
+    board.value = { ...board.value, title };
+    void loadScenes();
+  } catch (e) {
+    toast(e.message || '改不了名', 'err');
+  }
+}
+async function deleteScene() {
+  if (!board.value) return;
+  const yes = await confirm({
+    title: `删掉场景「${board.value.title || '未命名'}」？`,
+    body: '只删这个场景的摆法，记录和附件都不动。',
+    confirmText: '删掉',
+  });
+  if (!yes) return;
+  try {
+    await api.deleteBoard(board.value.id);
+    sceneOpen.value = false;
+    router.replace('/boards');
+  } catch (e) {
+    toast(e.message || '删不掉', 'err');
+  }
+}
 
 /* ---------------- 左侧素材栏：点一下就把那块放到纸上 ----------------
    点一个块 / 一张 TLC 就落到纸上；悬停出预览（老 HTML 画布已废弃，功能都搬到这里了）。 */
@@ -1051,7 +1125,36 @@ load();
 
         <!-- 板级操作：浮在卡片右上角 -->
         <div class="bv2-fbar">
-          <span class="bv2-title" :title="board ? board.title : ''">{{ board ? board.title : '排版板' }}</span>
+          <div class="bv2-scene">
+            <button type="button" class="bv2-title" :title="`场景：${board ? board.title : ''}（点这里切换 / 新建场景）`" @click.stop="toggleScenes">
+              <em class="bv2-scene-k">场景</em>
+              <span>{{ board ? board.title : '排版板' }}</span>
+              <Icon name="down" :size="10" />
+            </button>
+            <template v-if="sceneOpen">
+              <div class="bv2-scene-mask" @click="sceneOpen = false" />
+              <div class="bv2-scene-pop" @click.stop>
+                <div class="bv2-scene-h">场景<span>{{ scenes.length }}</span></div>
+                <button
+                  v-for="s in scenes"
+                  :key="s.id"
+                  type="button"
+                  class="bv2-scene-item"
+                  :class="{ on: Number(s.id) === Number(route.params.id) }"
+                  @click="gotoScene(s.id)"
+                >
+                  <span class="t">{{ s.title || '未命名场景' }}</span>
+                  <span class="d mono">{{ shortAt(s.updated_at) }}</span>
+                </button>
+                <div class="bv2-scene-acts">
+                  <button type="button" @click="newScene(false)"><Icon name="plus" :size="10" /> 新场景</button>
+                  <button type="button" @click="newScene(true)">复制当前</button>
+                  <button type="button" @click="renameScene">改名</button>
+                  <button type="button" class="is-danger" @click="deleteScene">删掉</button>
+                </div>
+              </div>
+            </template>
+          </div>
           <span class="bv2-saved">{{ saving ? '保存中…' : '已保存' }}</span>
           <button v-if="deletedBox" class="btn btn-sm btn-ghost" @click="restoreDeleted">恢复上次内容</button>
           <button class="btn btn-sm btn-ghost" :disabled="!!downloading" @click="exportPng">存图</button>

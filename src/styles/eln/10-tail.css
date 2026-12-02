@@ -2547,3 +2547,84 @@ body.is-board-dragging { cursor: grabbing; }
 /* 素材区用画布那种淡底（跟中栏列表一样），白卡才浮得出来 */
 .bv2-drawer .board-drawer-body { background: var(--bone, #f5f4f1); padding: 10px 10px 20px; }
 .bv2-drawer .bd-sec-head { padding: 0 2px; }
+
+/* ---------- 场景切换（画布右上角那个标题） ---------- */
+.bv2-scene { position: relative; display: flex; align-items: center; }
+.bv2-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-family: var(--serif, "Iowan Old Style", Georgia, serif);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+  max-width: 240px;
+}
+.bv2-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bv2-scene-k {
+  font-family: var(--mono);
+  font-style: normal;
+  font-size: 9px;
+  color: var(--ink-4);
+  background: #f2efe9;
+  border-radius: 999px;
+  padding: 1px 5px;
+  flex: 0 0 auto;
+}
+.bv2-title:hover { background: #f6f4f0; color: var(--ink); }
+.bv2-scene-mask { position: fixed; inset: 0; z-index: 60; }
+.bv2-scene-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 61;
+  min-width: 240px;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(20, 18, 14, 0.14);
+  padding: 6px;
+}
+.bv2-scene-h {
+  display: flex; align-items: baseline; gap: 6px;
+  font-family: var(--mono); font-size: 9.5px; color: var(--ink-4);
+  padding: 2px 6px 6px;
+}
+.bv2-scene-h span { font-size: 9px; }
+.bv2-scene-item {
+  display: flex; align-items: baseline; gap: 8px;
+  width: 100%;
+  border: 0; background: none;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.bv2-scene-item:hover { background: #f5f3ee; }
+.bv2-scene-item.on { color: var(--accent-ink); background: var(--accent-soft, #f8f0e9); }
+.bv2-scene-item .t { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bv2-scene-item .d { font-size: 9px; color: var(--ink-4); flex: 0 0 auto; }
+.bv2-scene-acts {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  margin-top: 6px; padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.bv2-scene-acts button {
+  border: 1px solid var(--line-2);
+  background: #fbfaf8;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.bv2-scene-acts button:hover { border-color: var(--ink-4); color: var(--ink); }
+.bv2-scene-acts .is-danger { color: var(--bad); border-color: var(--bad-soft, #f3dedb); }
