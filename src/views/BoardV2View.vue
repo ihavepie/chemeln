@@ -353,7 +353,23 @@ async function load() {
   } finally {
     loading.value = false;
     void loadDrawer();
+    void loadScenes().then(revealScenesOnEnter);
   }
+}
+
+/**
+ * 刚进画布时把场景列表亮一下（用户：「可能刚进去的时候显示一下有哪些场景」）。
+ * 只自动亮一次：同一个课题、同一个浏览器会话里再进来就不打扰了（存 sessionStorage）。
+ */
+function revealScenesOnEnter() {
+  const key = `eln:scenePeek:${store.project || ''}`;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+  } catch {
+    /* 隐私模式下 sessionStorage 不可用：那就不亮，别弹错 */
+  }
+  sceneOpen.value = true;
 }
 
 /* 一张板 = 一个课题一张：在板上换了课题就跟着去那个课题的板（不然素材和板对不上） */
@@ -392,21 +408,18 @@ const shortAt = (t) => {
   const p2 = (n) => String(n).padStart(2, '0');
   return `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 };
-/** 新建场景：`copy` = 把当前这张的元素整份抄过去（新摆法从旧摆法起步最省事） */
-async function newScene(copy) {
-  const base = board.value && board.value.title ? board.value.title : '场景';
+/** 新建场景：**空白的一张**（用户：切换场景不要复制元素，直接就是新场景） */
+async function newScene() {
   const title = await prompt({
-    title: copy ? '复制当前场景' : '新建场景',
-    value: copy ? `${base} 副本` : `场景 ${scenes.value.length + 1}`,
+    title: '新建场景',
+    value: `场景 ${scenes.value.length + 1}`,
     confirmText: '建',
   });
   if (!title) return;
   try {
     const r = await api.createBoard({ title, project: store.project || '' });
-    const id = r.board.id;
-    if (copy && board.value && board.value.scene) await api.saveBoard(id, { scene: board.value.scene });
     sceneOpen.value = false;
-    router.push(`/b/${id}`);
+    router.push(`/b/${r.board.id}`);
   } catch (e) {
     toast(e.message || '建不了场景', 'err');
   }
@@ -1147,8 +1160,7 @@ load();
                   <span class="d mono">{{ shortAt(s.updated_at) }}</span>
                 </button>
                 <div class="bv2-scene-acts">
-                  <button type="button" @click="newScene(false)"><Icon name="plus" :size="10" /> 新场景</button>
-                  <button type="button" @click="newScene(true)">复制当前</button>
+                  <button type="button" @click="newScene"><Icon name="plus" :size="10" /> 新建空白场景</button>
                   <button type="button" @click="renameScene">改名</button>
                   <button type="button" class="is-danger" @click="deleteScene">删掉</button>
                 </div>
