@@ -1,9 +1,11 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from '../components/Icon.vue';
 import ExcalidrawHost from '../components/ExcalidrawHost.vue';
 import { api } from '../api.js';
+import { STATUS_TONE } from '../lib/ui.js';
+import { store } from '../store.js';
 import { toast } from '../lib/feedback.js';
 import { downloadBlob } from '../lib/print.js';
 import { BOARD_CSS, itemHtml } from '../lib/board.js';
@@ -354,6 +356,16 @@ async function load() {
   }
 }
 
+/* 一张板 = 一个课题一张：在板上换了课题就跟着去那个课题的板（不然素材和板对不上） */
+watch(
+  () => store.project,
+  (p) => {
+    const cur = board.value ? String(board.value.project || '') : null;
+    if (cur === null) return;
+    if (cur !== String(p || '')) router.replace('/boards');
+  }
+);
+
 /* ---------------- 左侧素材栏：点一下就把那块放到纸上 ----------------
    点一个块 / 一张 TLC 就落到纸上；悬停出预览（老 HTML 画布已废弃，功能都搬到这里了）。 */
 const exps = ref([]);
@@ -389,6 +401,23 @@ function chipsOf(e) {
   if (e.has_conclusion) out.push({ key: 'notes', label: '结论' });
   return out;
 }
+
+const shortDate = (d) => String(d || '').replace(/^\d{4}-/, '');
+/** 素材栏按分类分段（跟实验记录中栏一个读法）；「未分类」放最后 */
+const drawerSections = computed(() => {
+  const list = shown.value || [];
+  const map = new Map();
+  for (const e of list) {
+    const k = e.category_name || '';
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(e);
+  }
+  const out = [];
+  for (const [k, rows] of [...map]) if (k) out.push({ key: `c:${k}`, name: k, rows });
+  const unc = map.get('') || [];
+  if (unc.length) out.push({ key: 'c:none', name: out.length ? '未分类' : '', rows: unc });
+  return out;
+});
 
 const hayOf = (e) => `${e.code} ${e.title || ''} ${e.objective || ''} ${e.product_name || ''}`.toLowerCase();
 const shown = computed(() => {
@@ -904,11 +933,20 @@ load();
         </div>
       </div>
       <div class="board-drawer-body" @scroll="unpeek">
-        <div v-for="e in shown" :key="e.id" class="bd-rec">
+        <!-- 仿照实验记录 / 化合物库的中栏：按分类分段，一条一张小卡（编号 · 状态 · 分类 · 日期 + 题目），
+             下面的胶囊才是「往纸上放哪一块」 -->
+        <template v-for="sec in drawerSections" :key="sec.key">
+          <div v-if="sec.name" class="bd-sec-head">
+            <span class="bd-sec-name">{{ sec.name }}</span>
+            <span class="bd-sec-n">{{ sec.rows.length }}</span>
+          </div>
+          <div v-for="e in sec.rows" :key="e.id" class="bd-rec">
           <div class="bd-rec-head">
             <span class="mono">{{ e.code }}</span>
-            <span class="bd-rec-title">{{ e.title || e.objective || '' }}</span>
+            <span v-if="e.status" class="tag" :class="STATUS_TONE[e.status]" style="font-size: 9px; padding: 0 5px">{{ e.status }}</span>
+            <span v-if="sec.name" class="bd-rec-date">{{ shortDate(e.date) }}</span>
           </div>
+          <div class="bd-rec-title">{{ e.title || e.objective || '（未命名实验）' }}</div>
           <div class="bd-rec-chips">
             <button
               v-for="c in chipsOf(e)"
@@ -934,7 +972,8 @@ load();
               <img :src="`/api/files/${t.id}`" alt="" loading="lazy" />
             </button>
           </div>
-        </div>
+          </div>
+        </template>
         <div v-if="!exps.length" class="board-drawer-empty">这个课题还没有实验记录</div>
         <div class="bd-rec-chips" style="margin-top: 10px">
           <button class="btn btn-sm btn-ghost" @click="addText">

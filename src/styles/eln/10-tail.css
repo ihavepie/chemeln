@@ -2491,3 +2491,55 @@ body.is-board-dragging { cursor: grabbing; }
   pointer-events: none;
   line-height: 1;
 }
+
+/* ---------- 排版板素材栏：仿照实验 / 化合物中栏的列表卡 ----------
+   以前是一条条紧凑行（编号 + 题目 + 一排胶囊），现在按分类分段、一条一张白卡：
+   编号 · 状态 · 日期一行，题目一行，下面才是「往纸上放哪一块」的胶囊 */
+.bd-sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 12px 2px 6px;
+}
+.bd-sec-head:first-child { margin-top: 2px; }
+.bd-sec-name {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+.bd-sec-n { font-family: var(--mono); font-size: 9.5px; color: var(--ink-4); }
+.bd-rec {
+  background: var(--paper, #fff);
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 10px 10px;
+  margin-bottom: 8px;
+  box-shadow: 0 1px 2px rgba(20, 18, 14, 0.05), 0 6px 14px -9px rgba(20, 18, 14, 0.16);
+  transition: box-shadow 140ms var(--ease);
+}
+.bd-rec:hover {
+  box-shadow: 0 2px 4px rgba(20, 18, 14, 0.06), 0 10px 20px -10px rgba(20, 18, 14, 0.22);
+}
+.bd-rec-head { display: flex; align-items: center; gap: 6px; }
+.bd-rec-date {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--ink-4);
+}
+.bd-rec .bd-rec-title {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* 素材区用画布那种淡底（跟中栏列表一样），白卡才浮得出来 */
+.bv2-drawer .board-drawer-body { background: var(--bone, #f5f4f1); padding: 10px 10px 20px; }
+.bv2-drawer .bd-sec-head { padding: 0 2px; }

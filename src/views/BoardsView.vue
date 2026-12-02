@@ -1,130 +1,43 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+/**
+ * 排版板入口：**一张板**（每个课题一张）。
+ *
+ * 以前这里是「板列表」（一张板一行 + 新建），用户说「画布就是只有一个画布，进去就直接是」，
+ * 所以现在这页只是个跳板：问服务端要「这个课题的那张板」（没有就当场建一张），拿到 id 立刻
+ * `replace` 到 `/b/:id`。走 replace 是为了不在历史里留一条 `/boards`（按返回不会来回弹）。
+ */
+import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import Icon from '../components/Icon.vue';
-import DocGrip from '../components/DocGrip.vue';
 import { api } from '../api.js';
-import { store } from '../store.js';
-import { prompt, confirm, toast } from '../lib/feedback.js';
-import { openCtxMenu } from '../lib/ctxmenu.js';
-import { setPageMenu } from '../lib/pagemenu.js';
+import { loadBoot, store } from '../store.js';
+import { toast } from '../lib/feedback.js';
 
-/** 排版板列表：一张板一行，点进去就是那张自由画布 */
 const router = useRouter();
-const items = ref([]);
-const loading = ref(false);
+const err = ref('');
 
-async function load() {
-  loading.value = true;
+async function open() {
   try {
-    const r = await api.boards(store.project || '');
-    items.value = r.items || [];
+    // 先让课题定下来：刚开机 / 课题被删过时 `store.project` 可能还没校准，
+    // 直接拿它去要板会在「共用课题」下建出一张多余的板（踩过）
+    if (!store.boot) await loadBoot();
+    const b = await api.currentBoard(store.project || '');
+    if (!b) throw new Error('没拿到排版板');
+    await router.replace(`/b/${b.id}`);
   } catch (e) {
-    toast(e.message || '读不到排版板', 'err');
-  } finally {
-    loading.value = false;
-  }
-}
-let offPageMenu = null;
-onMounted(() => {
-  void load();
-  offPageMenu = setPageMenu(pageMenuHere);
-});
-onBeforeUnmount(() => {
-  if (offPageMenu) offPageMenu();
-  offPageMenu = null;
-});
-
-/** 行的右键：打开 / 删掉 */
-function rowMenu(ev, b) {
-  openCtxMenu(
-    ev,
-    [
-      { key: 'open', label: '打开这张板' },
-      { key: 'del', label: '删掉这张板', danger: true },
-    ],
-    (key) => {
-      if (key === 'open') return router.push(`/b/${b.id}`);
-      if (key === 'del') return del(b);
-    }
-  );
-}
-
-/** 本页空白处右键 */
-function pageMenuHere(ev) {
-  openCtxMenu(
-    ev,
-    [
-      { key: 'new', label: '新建排版板', icon: 'plus' },
-      { key: 'reload', label: '刷新列表' },
-    ],
-    (key) => {
-      if (key === 'new') return create();
-      if (key === 'reload') return load();
-    }
-  );
-}
-
-async function create() {
-  const title = await prompt({ title: '新建排版板', value: '排版板', confirmText: '建' });
-  if (!title) return;
-  try {
-    const r = await api.createBoard({ title, project: store.project || '' });
-    router.push(`/b/${r.board.id}`);
-  } catch (e) {
-    toast(e.message || '建不了', 'err');
+    err.value = e.message || '打不开排版板';
+    toast(err.value, 'err');
   }
 }
 
-async function del(b) {
-  const yes = await confirm({
-    title: `删掉「${b.title || '排版板'}」？`,
-    body: '只删这张板，记录和附件都不动。',
-    confirmText: '删掉',
-    danger: true,
-  });
-  if (!yes) return;
-  try {
-    await api.deleteBoard(b.id);
-    toast('已删掉', 'ok');
-    load();
-  } catch (e) {
-    toast(e.message || '删不了', 'err');
-  }
-}
-
-const when = (ts) => String(ts || '').replace('T', ' ').slice(0, 16);
+onMounted(() => void open());
+// 换课题 = 换一张板（当前页还停在这儿的时候直接跟过去）
+watch(() => store.project, () => void open());
 </script>
 
 <template>
   <div class="single">
     <div class="inner">
-      <DocGrip />
-      <header class="page-head">
-        <div>
-          <h1 class="page-title">排版板</h1>
-          <p class="page-desc">自由画布：一条记录里的编号 / 反应式 / 条件 / 投料 / 结果 / 结论 / TLC，加上文字，随便摆在一张 A4 上，导出 PDF 贴进汇报里。</p>
-        </div>
-        <span class="spacer" />
-        <button class="btn btn-sm" @click="create"><Icon name="plus" :size="12" /> 新建排版板</button>
-      </header>
-
-      <div v-if="loading" class="cmp-empty">读取中…</div>
-      <div v-else-if="!items.length" class="page-card"><div class="cmp-empty">
-        还没有排版板。点右上「新建排版板」，从左边挑几块摆上去试试。
-      </div></div>
-
-      <div v-else class="page-card board-card">
-        <div class="board-list">
-        <div v-for="b in items" :key="b.id" class="board-row" @click="router.push(`/b/${b.id}`)" @contextmenu.prevent="rowMenu($event, b)">
-          <span class="board-row-title">{{ b.title || '（未命名）' }}</span>
-          <span class="board-row-meta">{{ b.count }} 块素材</span>
-          <span class="board-row-meta">{{ when(b.updated_at) }}</span>
-          <span v-if="b.project" class="board-row-proj">{{ b.project }}</span>
-          <button class="board-row-del" title="删掉这张板" @click.stop="del(b)"><Icon name="x" :size="10" /></button>
-        </div>
-        </div>
-      </div>
+      <p class="hint">{{ err || '正在打开排版板…' }}</p>
     </div>
   </div>
 </template>

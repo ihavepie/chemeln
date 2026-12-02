@@ -81,6 +81,8 @@ export const api = {
 
   /* 排版板（自由画布）：一张板 = 一堆绝对定位的素材 */
   boards: (project = '') => request(`/api/boards${project ? `?project=${encodeURIComponent(project)}` : ''}`),
+  // 这个课题的那张板（没有就当场建一张）——一张板的设计：/boards 拿到 id 就跳过去
+  currentBoard: (project) => request(`/api/board/current?project=${encodeURIComponent(project || '')}`).then((d) => d.board),
   board: (id) => request(`/api/boards/${id}`),
   createBoard: (body) => request('/api/boards', { method: 'POST', body }),
   saveBoard: (id, body, opts = {}) => request(`/api/boards/${id}`, { method: 'PUT', body, keepalive: !!opts.keepalive }),

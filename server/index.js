@@ -4291,6 +4291,26 @@ const parseBoard = (r) =>
     updated_at: r.updated_at,
   };
 
+/**
+ * 「这个课题的那张板」——一张板的设计：不再有板列表，进排版板就是进这张。
+ * 有就返回最新的那张，没有就当场建一张（标题＝课题名，「共用课题」就叫「共用课题」）。
+ * 前端 `/boards` 只是个跳板：拿到 id 就 replace 到 `/b/:id`。
+ */
+route('GET', '/api/board/current', async (req, res, params, url) => {
+  const project = str(Object.fromEntries(url.searchParams.entries()).project);
+  const found = db
+    .prepare('SELECT id FROM boards WHERE project = ? ORDER BY updated_at DESC, id DESC LIMIT 1')
+    .get(project);
+  if (found) return ok(res, { board: parseBoard(db.prepare('SELECT * FROM boards WHERE id = ?').get(found.id)) });
+  const title = project || '共用课题';
+  const row = db
+    .prepare('INSERT INTO boards(title, project, page, items_json, scene_json, created_at, updated_at) VALUES (?,?,1,?,?,?,?)')
+    .run(title, project, '[]', '{"elements":[],"appState":{},"files":{}}', nowISO(), nowISO());
+  const id = Number(row.lastInsertRowid);
+  logEvent('board', id, 'create', { detail: `新建排版板：${title}` });
+  ok(res, { board: parseBoard(db.prepare('SELECT * FROM boards WHERE id = ?').get(id)), created: true });
+});
+
 route('GET', '/api/boards', async (req, res, params, url) => {
   // 跟其它东西一样按课题分：传了 project 就只给这个课题的板
   const project = str(Object.fromEntries(url.searchParams.entries()).project);
