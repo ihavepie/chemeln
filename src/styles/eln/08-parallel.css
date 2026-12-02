@@ -342,7 +342,19 @@
 }
 
 /* 平行组：只差规模的组员，标一句「1 → 5 mmol」（不算改条件） */
-.stack-scale { font-family: var(--mono); font-size: 9px; color: var(--ink-4); }
+/* 「放大 ×2 / 缩小 ×2」也做成一颗胶囊（用户：类似「基准」那种），
+   但底色用中性灰而不是强调色 —— 它是「规模变了」，不是一次条件改动 */
+.stack-scale {
+  font-family: var(--mono);
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  background: #f1efe9;
+  border-radius: 999px;
+  padding: 0 6px;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
 /* 组员行上的「化学类型」（记录表头那格手填的标签，比如「改当量」）：只做标记，不参与差异 */
 .stack-rxn { font-size: 9px; color: var(--ink-4); letter-spacing: 0.02em; }
 /* 变体标签不再折成「改 N 项」：改了什么单独占一行，一条一项、各自一颗小标签 */
