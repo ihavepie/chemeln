@@ -77,9 +77,43 @@ async function delOption(f, v) {
   }
 }
 
-/** 这几栏都是自由输入（−78 ℃、16 h、N₂） */
+/**
+ * 温度用**数字**表示（用户：「这边的温度以数字形式，不要文本形式」）：
+ * 格子里只写数字，`℃` 是固定的单位小字；刻度带上的候选也去掉 ℃。
+ * 存进库里的仍是 `45 ℃` 这种写法 —— 反应式箭头、导出、筛选表都按文本读，别去动它们。
+ * 不是数字的候选（`rt` / `回流`）原样保留：照样能选、照样存。
+ */
+const isTemp = (key) => key === 'temperature';
+/** `45 ℃` → `45`；`rt` 不动 */
+function tempNum(v) {
+  return String(v ?? '').replace(/\s*℃\s*$/, '').trim();
+}
+/** 输入的值 → 存回去：纯数字补上 ℃，其余原样（`rt`） */
+function tempStore(v) {
+  const t = String(v ?? '').trim();
+  if (!t) return '';
+  return /^-?\d+(?:\.\d+)?$/.test(t) ? `${t} ℃` : t;
+}
+/** 格子/刻度带显示什么、单位要不要露出来 */
+const tempShowUnit = (key) => isTemp(key) && /^-?\d+(?:\.\d+)?$|^$/.test(tempNum(props.model[key]));
+/** 刻度带的候选：温度去掉 ℃（值仍按原字符串回填） */
+function rulerItems(key) {
+  const list = optionsFor(key);
+  return isTemp(key) ? [...new Set(list.map(tempNum).filter(Boolean))] : list;
+}
+const rulerValue = (key) => (isTemp(key) ? tempNum(props.model[key]) : String(props.model[key] || ''));
+function onRulerPick(f, v) {
+  props.model[f.key] = isTemp(f.key) ? tempStore(v) : v;
+  props.notify();
+}
+
+/** 这几栏都是自由输入（−78 ℃、16 h、N₂）；温度走上面的数字换算 */
 function onInput(ev, f) {
-  props.model[f.key] = ev.target.value;
+  props.model[f.key] = isTemp(f.key) ? tempStore(ev.target.value) : ev.target.value;
+}
+function onChange(ev, f) {
+  props.model[f.key] = isTemp(f.key) ? tempStore(ev.target.value) : ev.target.value;
+  notify();
 }
 
 /**
@@ -208,20 +242,23 @@ onBeforeUnmount(() => {
           {{ fieldVars.some((v) => v.key === f.key) ? `[${(fieldVars.find((v) => v.key === f.key) || {}).label}]` : '变量' }}
         </button>
       </span>
-      <span class="cond-f-val">
+      <span class="cond-f-val" :class="{ 'is-temp': isTemp(f.key) }">
         <span v-if="f.key in fixed" class="cond-fixed" title="来自投料表">{{ fixed[f.key] || '—' }}</span>
         <template v-else>
           <input
             :class="{ 'is-var': fieldVars.some((v) => v.key === f.key), 'is-editing': editing === f.key }"
-            :value="model[f.key]"
+            :value="isTemp(f.key) ? tempNum(model[f.key]) : model[f.key]"
             :title="model[f.key] || ''"
             :placeholder="f.ph"
+            :inputmode="isTemp(f.key) ? 'decimal' : null"
             :disabled="locked"
             spellcheck="false"
             @input="onInput($event, f)"
             @blur="editing = ''"
-            @change="model[f.key] = $event.target.value; notify()"
+            @change="onChange($event, f)"
           />
+          <!-- 温度的单位固定写在右边（格子/刻度带里只出现数字） -->
+          <span v-if="tempShowUnit(f.key)" class="cond-unit" aria-hidden="true">℃</span>
           <button
             v-if="!locked"
             type="button"
@@ -234,10 +271,10 @@ onBeforeUnmount(() => {
 
           <RulerPick
             v-if="open === f.key && isRuler(f.key)"
-            :items="optionsFor(f.key)"
-            :model-value="String(model[f.key] || '')"
+            :items="rulerItems(f.key)"
+            :model-value="rulerValue(f.key)"
             :locked="locked"
-            @update:model-value="(v) => { model[f.key] = v; notify(); }"
+            @update:model-value="(v) => onRulerPick(f, v)"
             @close="open = ''"
             @add="addOption(f)"
           />
