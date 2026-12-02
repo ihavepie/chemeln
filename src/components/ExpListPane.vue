@@ -179,7 +179,7 @@ const rows = computed(() => {
           : '';
       // 放大的时候顺便说清「溶剂到底有没有等比」：等比就一句话，没等比就把每 mmol 的量写出来
       // （这不进「改了什么」，只在这颗规模小注的悬停提示里）
-      let scaleTip = scaleNote ? `规模 ${base.base_mmol} → ${m.base_mmol} mmol（${sc && sc.dir ? `${sc.text}，` : ''}不算改条件）` : '';
+      let scaleTip = scaleNote ? `规模 ${base.base_mmol} → ${m.base_mmol} mmol（${sc && sc.dir ? `${sc.text} ${sc.factor} 倍，` : ''}不算改条件）` : '';
       if (scaleNote) {
         const sa = solventPerMmol(base);
         const sb = solventPerMmol(m);

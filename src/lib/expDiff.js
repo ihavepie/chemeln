@@ -150,7 +150,8 @@ function scaleOf(baseMmol, curMmol) {
   };
   // 1.9 倍以上才算「放大」：15.5 → 30 mmol（1.94×）本来就是奔着两倍去的
   const dir = ratio >= 1.9 ? 'up' : ratio <= 1 / 1.9 ? 'down' : '';
-  const text = dir ? `${dir === 'up' ? '放大' : '缩小'} ×${fmt(ratio)}` : `${a} → ${b} mmol`;
+  // 胶囊上只写「放大 / 缩小」，倍数放在悬停提示里（用户：「不用放大×2，直接写放大就好了」）
+  const text = dir ? (dir === 'up' ? '放大' : '缩小') : `${a} → ${b} mmol`;
   return { ratio, dir, factor: fmt(ratio), text };
 }
 
