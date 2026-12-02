@@ -204,7 +204,9 @@ const rows = computed(() => {
             : scaleNote
               ? (sc && sc.dir ? sc.text : '改：规模')
               : '重复';
-      return { ...m, diffs, variant, scaleNote, scaleTip };
+      // 认得出「放大 / 缩小」时，变体胶囊已经写了这句，就别再挂一颗重复的小注
+      const showScaleChip = Boolean(scaleNote) && !(sc && sc.dir);
+      return { ...m, diffs, variant, scaleNote, scaleTip, showScaleChip };
     });
     const allRepeat = withVariant.every((m) => m.variant === '基准' || m.variant === '重复');
     // 「重复」跟基准是同一套条件，不算多出来的一种；只有真改了变量的才算
@@ -701,8 +703,12 @@ function onStackFace(row) {
                   <span class="tag" :class="STATUS_TONE[m.status]" style="font-size: 9px; padding: 1px 6px">{{ m.status }}</span>
                   <span v-if="rxnDesc(m)" class="stack-rxn">{{ rxnDesc(m) }}</span>
                   <span v-if="rxnType(m)" class="tag is-rxn">{{ rxnType(m) }}</span>
-                  <span v-if="(!m.diffs || !m.diffs.length) && m.variant !== '改：规模'" class="stack-variant">{{ m.variant }}</span>
-                  <span v-if="m.scaleNote" class="stack-scale" :title="m.scaleTip">{{ m.scaleNote }}</span>
+                  <span
+                  v-if="(!m.diffs || !m.diffs.length) && m.variant !== '改：规模'"
+                  class="stack-variant"
+                  :title="m.scaleTip || ''"
+                >{{ m.variant }}</span>
+                  <span v-if="m.showScaleChip" class="stack-scale" :title="m.scaleTip">{{ m.scaleNote }}</span>
                   </span>
                   <!-- 右边这一组（日期 / 产率 / 附件数）整体靠右、自成一块：
                        以前它们几个跟在标签后面流式排，一挤就把「2 附件」甩到下一行去 -->

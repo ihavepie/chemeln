@@ -342,14 +342,13 @@
 }
 
 /* 平行组：只差规模的组员，标一句「1 → 5 mmol」（不算改条件） */
-/* 「放大 ×2 / 缩小 ×2」也做成一颗胶囊（用户：类似「基准」那种），
-   但底色用中性灰而不是强调色 —— 它是「规模变了」，不是一次条件改动 */
+/* 「放大 ×2 / 缩小 ×2」做成胶囊，跟「基准」同一套强调色（用户：胶囊需要带着颜色） */
 .stack-scale {
   font-family: var(--mono);
   font-size: 9px;
-  line-height: 1.5;
-  color: var(--ink-2);
-  background: #f1efe9;
+  line-height: 1.6;
+  color: var(--accent-ink);
+  background: var(--accent-soft, #f8f0e9);
   border-radius: 999px;
   padding: 0 6px;
   white-space: nowrap;

@@ -23,20 +23,10 @@ const rxnDesc = (m) => String(m.kind || '').trim();
 const rxnType = (m) => String(m.rxn_type || '').trim();
 
 /**
- * 放大规模时，**反应浓度**（mmol ÷ 溶剂体积，也就是 M）差多少以内算「没改条件」。
- * 30%：放大 150 倍时溶剂多倒半瓶（浓度差 ~25%）不算改条件；
- * 真有意把浓度调一档（比如 0.62 M → 1.0 M，差 38%）就会被列出来。
+ * 放大 / 缩小时，**溶剂体积的变化一律不算改条件**。
+ * 用户明确说过：「只需要判断这个反应是重复或者放大」——放大时溶剂跟着加、或者只加了一点没等比，
+ * 都是被动变化；真要比较浓度，看组员行那颗「放大 ×N」的悬停提示就够了，不要让它冒充「改了条件」。
  */
-const CONC_DRIFT_OK = 0.3;
-/** mmol ÷ mL → 「0.62 M」这种写法的数字部分 */
-function mOf(mmol, ul) {
-  const m = Number(mmol);
-  const v = Number(ul);
-  if (!(m > 0) || !(v > 0)) return null;
-  return m / (v / 1000);              // µmol? 这里 ul 是 µL：mmol/(µL/1000) = mol/L = M
-}
-// 1 以上留一位小数（`1.0 M` 比 `1 M` 像化学系的写法），不到 1 留两位（0.62 / 0.075）
-const fmtM = (x) => (x >= 1 ? x.toFixed(1) : `${Math.round(x * 100) / 100}`);
 
 /** 当量差在 2%（且 ≤0.005）以内算同一个条件——放大/取整常让当量差一点点 */
 function eqSame(a, b) {
@@ -121,19 +111,8 @@ function listDiff(base, m) {
         if (String(ra.ul ?? '') === String(rb.ul ?? '')) continue;
         // **放大的时候要比「每 mmol 用多少溶剂」**：原料放大 150 倍，溶剂多半也跟着加，
         // 那不是「改了条件」；反之只加了一点溶剂、没等比放大（每 mmol 的量变了）才是真改了浓度。
-        const ulA = Number(String(ra.ul ?? '').trim());
-        const ulB = Number(String(rb.ul ?? '').trim());
-        const mmolA = Number(base.base_mmol);
-        const mmolB = Number(m.base_mmol);
-        if (scaleChanged && ulA > 0 && ulB > 0 && mmolA > 0 && mmolB > 0) {
-          const mA = mOf(mmolA, ulA);        // 反应浓度（M）
-          const mB = mOf(mmolB, ulB);
-          const drift = Math.abs(mB - mA) / Math.max(mA, mB);
-          // 30% 以内算「同一个投料浓度」：放大时手倒溶剂本来就不可能严丝合缝
-          if (drift <= CONC_DRIFT_OK) continue;
-          diffs.push(`${nm(rb)} ${fmtM(mA)} M → ${fmtM(mB)} M`);
-          continue;
-        }
+        // 规模变了：溶剂多/少都是被动跟着规模走的，不算改条件（只由「放大 ×N」那颗小注表达）
+        if (scaleChanged) continue;
         diffs.push(`${nm(rb)} ${volTxt(ra.ul)} → ${volTxt(rb.ul)}`);
         continue;
       }
