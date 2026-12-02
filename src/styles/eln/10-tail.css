@@ -1885,7 +1885,7 @@ body.is-picker-open .editor { overscroll-behavior: none; }
    照旧居中、宽度照旧能拖。 */
 .board-wrap { display: flex; min-height: 0; }
 .board-drawer {
-  flex: 0 0 288px;
+  flex: 0 0 336px;   /* 跟中栏列表同宽：素材卡要放得下「编号 · 状态 · 日期」一行 */
   display: flex; flex-direction: column;
   height: 100%; min-height: 0;
   background: var(--paper);
@@ -2004,6 +2004,10 @@ body.is-board-dragging { cursor: grabbing; }
 /* ---------- 素材悬停预览：胶囊出那一块、TLC 小图出大图 ----------
    漂在素材栏右边，`pointer-events:none` —— 它只让人看一眼，不能抢点击/挡住别的胶囊 */
 .bd-peek {
+  /* 浮卡永远别冲出视口：y 由 peekAt + 渲染后回夹（见 BoardV2View 的 watch(peek)），
+     高度这里再兜一道，TLC 大图按视口收 */
+  max-height: calc(100vh - 24px);
+  overflow: hidden;
   position: fixed; z-index: 90;
   padding: 8px 10px 10px;
   background: #fff; border-radius: 8px;
@@ -2016,7 +2020,7 @@ body.is-board-dragging { cursor: grabbing; }
 /* 预览里的图（反应式 SVG / 截图）按浮卡宽度缩，别溢出被裁 */
 .bd-peek-body img { display: block; width: 100%; height: auto; }
 /* TLC 那张让它自己定宽（窄板就不留一大片白），跟附件预览一个道理 */
-.bd-peek-img { display: block; max-width: 300px; max-height: 56vh; border-radius: 3px; }
+.bd-peek-img { display: block; max-width: 320px; max-height: calc(100vh - 120px); border-radius: 3px; }
 
 .board-stage { overflow: hidden; align-items: center; }
 .board-stage.is-pinned { overflow: auto; align-items: flex-start; }

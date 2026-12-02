@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from '../components/Icon.vue';
 import ExcalidrawHost from '../components/ExcalidrawHost.vue';
@@ -640,12 +640,27 @@ function peekAt(ev, maxW = PEEK_MAX) {
   return { x, y, w };
 }
 
+const peekEl = ref(null);
 function schedulePeek(p) {
   clearTimeout(peekTimer);
   peekTimer = setTimeout(() => {
     peek.value = p;
   }, 170); // 慢一点才弹，扫过去不闪
 }
+
+/**
+ * 浮卡渲染出来才知道它多高（TLC 大图能有半屏）：如果底下装不下就往回挪，
+ * 别像以前那样直接冲出画布底下（用户：「这个预览超出画布了」）。
+ */
+watch(peek, async (p) => {
+  if (!p) return;
+  await nextTick();
+  const el = peekEl.value;
+  if (!el) return;
+  const h = el.getBoundingClientRect().height;
+  const limit = window.innerHeight - 12;
+  if (p.y + h > limit) p.y = Math.max(12, limit - h);
+});
 
 function peekBlock(e, key, ev) {
   void ensureExp(e.id);
@@ -906,7 +921,31 @@ async function exportPdf() {
 window.addEventListener('blur', unpeek);
 
 
+/* 关页面 / 刷新时把「还在防抖里」的那次改动用 keepalive 直接发出去，
+   不然最后 0.8 秒内的摆放会丢（用户问「怎么保存场景」，这里补上兜底） */
+function flushOnPageHide() {
+  if (!pending || !board.value) return;
+  const p = pending;
+  pending = null;
+  const appState = p.appState || {};
+  try {
+    api.saveBoard(
+      board.value.id,
+      {
+        scene: {
+          elements: p.elements || [],
+          files: { ...files, ...((exApi && exApi.getFiles && exApi.getFiles()) || {}) },
+          appState: { viewBackgroundColor: '#ffffff', scrollX: appState.scrollX, scrollY: appState.scrollY, zoom: appState.zoom },
+        },
+      },
+      { keepalive: true }
+    );
+  } catch {}
+}
+window.addEventListener('pagehide', flushOnPageHide);
+
 onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', flushOnPageHide);
   if (sizeWatch) clearInterval(sizeWatch);
   if (panelWatch) panelWatch.disconnect();
   window.removeEventListener('blur', unpeek);
@@ -987,6 +1026,7 @@ load();
     <Teleport to="body">
       <div
         v-if="peek"
+        ref="peekEl"
         class="bd-peek"
         :style="{ left: peek.x + 'px', top: peek.y + 'px', ...(peek.kind === 'block' ? { width: peek.w + 'px' } : {}) }"
       >
@@ -1035,7 +1075,8 @@ load();
 
 <style scoped>
 .bv2 { display: flex; align-items: stretch; height: 100%; padding: 0; overflow: hidden; }
-.bv2-drawer { flex: 0 0 250px; flex-shrink: 0; }
+/* 素材栏宽度：跟中栏列表（--panes-w 336）对齐，素材卡才放得下「编号 · 状态 · 日期」一行 */
+.bv2-drawer { flex: 0 0 336px; flex-shrink: 0; }
 .bv2 .bd-chip.is-busy { background: var(--accent-soft); color: var(--accent-ink); }
 .bv2 .bd-thumb:disabled, .bv2 .bd-chip:disabled { opacity: 0.55; cursor: default; }
 /* 整个内容区就是画布：只有顶上一条 46px 给工具用，其余全给纸 */
