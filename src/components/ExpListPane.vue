@@ -133,6 +133,19 @@ function restoreScroll() {
 onMounted(() => nextTick(restoreScroll));
 watch(() => store.items.length, () => nextTick(restoreScroll));
 
+/** 从列表接口的投料表签名里取溶剂：体积 + 每 mmol 用量（放大时看它有没有等比） */
+function solventPerMmol(item) {
+  for (const one of String(item?.reagent_sig || '').split('|')) {
+    const [role, name, , , ul] = one.split(':');
+    if (role !== '溶剂') continue;
+    const vol = Number(ul);
+    const mmol = Number(item?.base_mmol);
+    if (!(vol > 0) || !(mmol > 0)) return null;
+    return { name, vol, per: vol / mmol };
+  }
+  return null;
+}
+
 const rows = computed(() => {
   const out = [];
   const seen = new Set();
@@ -162,10 +175,21 @@ const rows = computed(() => {
             ? `${m.base_mmol} mmol`   // 基准那条没记规模，就别写「— → 0.2」
             : `${base.base_mmol} → ${m.base_mmol} mmol`
           : '';
+      // 放大的时候顺便说清「溶剂到底有没有等比」：等比就一句话，没等比就把每 mmol 的量写出来
+      // （这不进「改了什么」，只在这颗规模小注的悬停提示里）
+      let scaleTip = scaleNote ? `规模 ${scaleNote}（不算改条件）` : '';
+      if (scaleNote) {
+        const sa = solventPerMmol(base);
+        const sb = solventPerMmol(m);
+        if (sa && sb && sa.name === sb.name && sa.vol !== sb.vol) {
+          const per = (v) => (v >= 1000 ? `${Math.round((v / 1000) * 10) / 10} mL` : `${Math.round(v * 10) / 10} µL`);
+          scaleTip += `；${sb.name} ${per(sa.vol)} → ${per(sb.vol)}，每 mmol ${per(sa.per)} → ${per(sb.per)}`;
+        }
+      }
       // 只差规模也算「另一种条件」（不然整摞会被读成「重复 ×2」），但卡片上不再重复写一遍——
       // 规模本来就有自己那行小注
       const variant = m.id === base.id ? '基准' : diffs.length ? `改：${diffs.join('、')}` : scaleNote ? '改：规模' : '重复';
-      return { ...m, diffs, variant, scaleNote };
+      return { ...m, diffs, variant, scaleNote, scaleTip };
     });
     const allRepeat = withVariant.every((m) => m.variant === '基准' || m.variant === '重复');
     // 「重复」跟基准是同一套条件，不算多出来的一种；只有真改了变量的才算
@@ -663,7 +687,7 @@ function onStackFace(row) {
                   <span v-if="rxnDesc(m)" class="stack-rxn">{{ rxnDesc(m) }}</span>
                   <span v-if="rxnType(m)" class="tag is-rxn">{{ rxnType(m) }}</span>
                   <span v-if="(!m.diffs || !m.diffs.length) && m.variant !== '改：规模'" class="stack-variant">{{ m.variant }}</span>
-                  <span v-if="m.scaleNote" class="stack-scale" :title="`规模 ${m.scaleNote}（不算改条件）`">{{ m.scaleNote }}</span>
+                  <span v-if="m.scaleNote" class="stack-scale" :title="m.scaleTip">{{ m.scaleNote }}</span>
                   </span>
                   <!-- 右边这一组（日期 / 产率 / 附件数）整体靠右、自成一块：
                        以前它们几个跟在标签后面流式排，一挤就把「2 附件」甩到下一行去 -->

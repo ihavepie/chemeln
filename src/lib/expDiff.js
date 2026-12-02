@@ -22,6 +22,19 @@ const LIST_VARS = [
 const rxnDesc = (m) => String(m.kind || '').trim();
 const rxnType = (m) => String(m.rxn_type || '').trim();
 
+/**
+ * 放大规模时，「每 mmol 用多少溶剂」的差在多少以内算**没改条件**（只是放大时手倒多了两口）。
+ * 40%：放大 150 倍时多倒半瓶溶剂很正常；而有意识地稀释一倍（每 mmol 溶剂翻倍＝50% 漂移）会被列出来。
+ */
+const SOLVENT_DRIFT_OK = 0.4;
+/** µL/mmol → 好读的写法：≥1000 就折成 mL/mmol */
+function perMmol(ulPerMmol) {
+  const n = Number(ulPerMmol);
+  if (!Number.isFinite(n) || n <= 0) return '—';
+  if (n >= 1000) return `${Math.round((n / 1000) * 10) / 10} mL`;
+  return `${Math.round(n * 10) / 10} µL`;
+}
+
 /** 当量差在 2%（且 ≤0.005）以内算同一个条件——放大/取整常让当量差一点点 */
 function eqSame(a, b) {
   const x = Number(a);
@@ -102,7 +115,23 @@ function listDiff(base, m) {
       if (!ra) continue;
       // 溶剂只认用量（体积），别的行只认当量和浓度
       if (rb.role === '溶剂') {
-        if (String(ra.ul ?? '') !== String(rb.ul ?? '')) diffs.push(`${nm(rb)} ${volTxt(ra.ul)} → ${volTxt(rb.ul)}`);
+        if (String(ra.ul ?? '') === String(rb.ul ?? '')) continue;
+        // **放大的时候要比「每 mmol 用多少溶剂」**：原料放大 150 倍，溶剂多半也跟着加，
+        // 那不是「改了条件」；反之只加了一点溶剂、没等比放大（每 mmol 的量变了）才是真改了浓度。
+        const ulA = Number(String(ra.ul ?? '').trim());
+        const ulB = Number(String(rb.ul ?? '').trim());
+        const mmolA = Number(base.base_mmol);
+        const mmolB = Number(m.base_mmol);
+        if (scaleChanged && ulA > 0 && ulB > 0 && mmolA > 0 && mmolB > 0) {
+          const perA = ulA / mmolA;          // µL / mmol
+          const perB = ulB / mmolB;
+          const drift = Math.abs(perB - perA) / Math.max(perA, perB);
+          // 20% 以内算「同一个投料浓度」：放大时手倒溶剂本来就不可能严丝合缝
+          if (drift <= SOLVENT_DRIFT_OK) continue;
+          diffs.push(`${nm(rb)} ${perMmol(perA)} → ${perMmol(perB)} /mmol`);
+          continue;
+        }
+        diffs.push(`${nm(rb)} ${volTxt(ra.ul)} → ${volTxt(rb.ul)}`);
         continue;
       }
       if (!eqSame(ra.eq, rb.eq)) diffs.push(`${nm(rb)} ${eqTxt(ra.eq)} → ${eqTxt(rb.eq)}`);

@@ -1,0 +1,47 @@
+/**
+ * 平行组里「这条相对基准改了什么」（`src/lib/expDiff.js` 的 `listDiff`）。
+ *
+ * 为什么单独测：这一串文字直接显示在组员行 / 筛选清单上，判错了不会报错，
+ * 只会安静地把「放大规模」写成「改了条件」，或者把真改动漏掉。
+ * 重点是**放大规模**这件事：溶剂按比例跟着加是正常的，不能算改条件。
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { listDiff } from '../src/lib/expDiff.js';
+
+/** 造一条「列表接口里那种」数据：规模 + 投料表签名（角色:名字:当量:浓度:用量） */
+const mk = ({ mmol = 0.2, solvent = 'dioxane', ul = 2000, eq = '1', solventName = 'dioxane' } = {}) => ({
+  base_mmol: mmol,
+  reagent_sig: `底物:X:${eq}::|溶剂:${solventName}:::${ul}`,
+});
+
+test('等比放大：溶剂跟着加，不算改条件（只留规模注）', () => {
+  assert.deepEqual(listDiff(mk({ mmol: 0.2, ul: 2000 }), mk({ mmol: 30, ul: 300000 })), []);
+});
+
+test('放大时溶剂多倒一点（每 mmol 漂 1/3 以内）也不算改条件', () => {
+  // 2 mL/0.2 mmol → 400 mL/30 mmol：每 mmol 10 mL → 13.3 mL，漂 25%
+  assert.deepEqual(listDiff(mk({ mmol: 0.2, ul: 2000 }), mk({ mmol: 30, ul: 400000 })), []);
+});
+
+test('放大时**有意稀释一倍**（每 mmol 溶剂翻倍）要算改条件，并写「每 mmol」', () => {
+  const out = listDiff(mk({ mmol: 0.2, ul: 2000 }), mk({ mmol: 30, ul: 600000 }));
+  assert.equal(out.length, 1);
+  assert.match(out[0], /dioxane/);
+  assert.match(out[0], /10 mL → 20 mL \/mmol/);
+});
+
+test('规模没变时改溶剂，就是实打实的改条件（写绝对体积）', () => {
+  assert.deepEqual(listDiff(mk({ mmol: 0.2, ul: 2000 }), mk({ mmol: 0.2, ul: 4000 })), ['dioxane 2 mL → 4 mL']);
+});
+
+test('当量变化永远算改条件（跟规模无关）', () => {
+  assert.deepEqual(listDiff(mk({ mmol: 0.2, ul: 2000 }), mk({ mmol: 30, ul: 300000, eq: '1.5' })), ['X 1.0 eq → 1.5 eq']);
+});
+
+test('没有规模信息时退回比绝对体积（不会把改动吞掉）', () => {
+  const base = { base_mmol: null, reagent_sig: '底物:X:1.0::|溶剂:dioxane:::2000' };
+  const cur = { base_mmol: null, reagent_sig: '底物:X:1.0::|溶剂:dioxane:::3000' };
+  assert.deepEqual(listDiff(base, cur), ['dioxane 2 mL → 3 mL']);
+});
