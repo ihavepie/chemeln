@@ -25,11 +25,16 @@ test('放大时溶剂多倒一点（每 mmol 漂 1/3 以内）也不算改条件
   assert.deepEqual(listDiff(mk({ mmol: 0.2, ul: 2000 }), mk({ mmol: 30, ul: 400000 })), []);
 });
 
-test('放大时**有意稀释一倍**（每 mmol 溶剂翻倍）要算改条件，并写「每 mmol」', () => {
+test('放大时**有意稀释一倍**（溶剂翻倍 → 浓度减半）要算改条件，写成「浓度 旧 → 新」', () => {
   const out = listDiff(mk({ mmol: 0.2, ul: 2000 }), mk({ mmol: 30, ul: 600000 }));
   assert.equal(out.length, 1);
   assert.match(out[0], /dioxane/);
-  assert.match(out[0], /10 mL → 20 mL \/mmol/);
+  assert.match(out[0], /0\.1 M → 0\.05 M/);
+});
+
+test('实际案例：15.5 mmol/25 mL → 30 mmol/30 mL（放大时少加了溶剂，浓度变了）要报', () => {
+  const out = listDiff(mk({ mmol: 15.5, ul: 25000, solventName: 'DCM' }), mk({ mmol: 30, ul: 30000, solventName: 'DCM' }));
+  assert.deepEqual(out, ['DCM 0.62 M → 1.0 M']);
 });
 
 test('规模没变时改溶剂，就是实打实的改条件（写绝对体积）', () => {

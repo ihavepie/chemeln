@@ -23,17 +23,20 @@ const rxnDesc = (m) => String(m.kind || '').trim();
 const rxnType = (m) => String(m.rxn_type || '').trim();
 
 /**
- * 放大规模时，「每 mmol 用多少溶剂」的差在多少以内算**没改条件**（只是放大时手倒多了两口）。
- * 40%：放大 150 倍时多倒半瓶溶剂很正常；而有意识地稀释一倍（每 mmol 溶剂翻倍＝50% 漂移）会被列出来。
+ * 放大规模时，**反应浓度**（mmol ÷ 溶剂体积，也就是 M）差多少以内算「没改条件」。
+ * 30%：放大 150 倍时溶剂多倒半瓶（浓度差 ~25%）不算改条件；
+ * 真有意把浓度调一档（比如 0.62 M → 1.0 M，差 38%）就会被列出来。
  */
-const SOLVENT_DRIFT_OK = 0.4;
-/** µL/mmol → 好读的写法：≥1000 就折成 mL/mmol */
-function perMmol(ulPerMmol) {
-  const n = Number(ulPerMmol);
-  if (!Number.isFinite(n) || n <= 0) return '—';
-  if (n >= 1000) return `${Math.round((n / 1000) * 10) / 10} mL`;
-  return `${Math.round(n * 10) / 10} µL`;
+const CONC_DRIFT_OK = 0.3;
+/** mmol ÷ mL → 「0.62 M」这种写法的数字部分 */
+function mOf(mmol, ul) {
+  const m = Number(mmol);
+  const v = Number(ul);
+  if (!(m > 0) || !(v > 0)) return null;
+  return m / (v / 1000);              // µmol? 这里 ul 是 µL：mmol/(µL/1000) = mol/L = M
 }
+// 1 以上留一位小数（`1.0 M` 比 `1 M` 像化学系的写法），不到 1 留两位（0.62 / 0.075）
+const fmtM = (x) => (x >= 1 ? x.toFixed(1) : `${Math.round(x * 100) / 100}`);
 
 /** 当量差在 2%（且 ≤0.005）以内算同一个条件——放大/取整常让当量差一点点 */
 function eqSame(a, b) {
@@ -123,12 +126,12 @@ function listDiff(base, m) {
         const mmolA = Number(base.base_mmol);
         const mmolB = Number(m.base_mmol);
         if (scaleChanged && ulA > 0 && ulB > 0 && mmolA > 0 && mmolB > 0) {
-          const perA = ulA / mmolA;          // µL / mmol
-          const perB = ulB / mmolB;
-          const drift = Math.abs(perB - perA) / Math.max(perA, perB);
-          // 20% 以内算「同一个投料浓度」：放大时手倒溶剂本来就不可能严丝合缝
-          if (drift <= SOLVENT_DRIFT_OK) continue;
-          diffs.push(`${nm(rb)} ${perMmol(perA)} → ${perMmol(perB)} /mmol`);
+          const mA = mOf(mmolA, ulA);        // 反应浓度（M）
+          const mB = mOf(mmolB, ulB);
+          const drift = Math.abs(mB - mA) / Math.max(mA, mB);
+          // 30% 以内算「同一个投料浓度」：放大时手倒溶剂本来就不可能严丝合缝
+          if (drift <= CONC_DRIFT_OK) continue;
+          diffs.push(`${nm(rb)} ${fmtM(mA)} M → ${fmtM(mB)} M`);
           continue;
         }
         diffs.push(`${nm(rb)} ${volTxt(ra.ul)} → ${volTxt(rb.ul)}`);

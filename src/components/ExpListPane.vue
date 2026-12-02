@@ -183,7 +183,13 @@ const rows = computed(() => {
         const sb = solventPerMmol(m);
         if (sa && sb && sa.name === sb.name && sa.vol !== sb.vol) {
           const per = (v) => (v >= 1000 ? `${Math.round((v / 1000) * 10) / 10} mL` : `${Math.round(v * 10) / 10} µL`);
-          scaleTip += `；${sb.name} ${per(sa.vol)} → ${per(sb.vol)}，每 mmol ${per(sa.per)} → ${per(sb.per)}`;
+          // 顺带把浓度也写出来（用户问的就是「浓度是多少到多少」）
+          const m = (x) => {
+            const v = x.per > 0 ? 1000 / x.per : 0;   // µL/mmol → M
+            if (!(v > 0)) return '—';
+            return `${v >= 1 ? v.toFixed(1) : Math.round(v * 100) / 100} M`;
+          };
+          scaleTip += `；${sb.name} ${per(sa.vol)} → ${per(sb.vol)}，浓度 ${m(sa)} → ${m(sb)}`;
         }
       }
       // 只差规模也算「另一种条件」（不然整摞会被读成「重复 ×2」），但卡片上不再重复写一遍——
