@@ -6,7 +6,7 @@ import CatPick from './CatPick.vue';
 import { store, loadList, loadBoot, recordCategories, addCategory, createExperiment } from '../store.js';
 import { STATUSES, STATUS_SHORT, STATUS_TONE } from '../lib/ui.js';
 import { api } from '../api.js';
-import { listDiff } from '../lib/expDiff.js';
+import { listDiff, scaleOf } from '../lib/expDiff.js';
 import { confirm, prompt, toast } from '../lib/feedback.js';
 import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
 import { createPointerSort } from '../lib/pointdrag.js';
@@ -169,15 +169,17 @@ const rows = computed(() => {
     const withVariant = ordered.map((m) => {
       const diffs = m.id === base.id ? [] : listDiff(base, m);
       // 规模不同不算改条件（重复实验放大 / 缩小很正常），单独提示
+      // 规模变了：能认出放大 / 缩小就写「放大 ×2」，否则写「0.2 → 0.25 mmol」
+      const sc = m.base_mmol == null ? null : scaleOf(base.base_mmol, m.base_mmol);
       const scaleNote =
         String(base.base_mmol ?? '') !== String(m.base_mmol ?? '') && m.base_mmol != null
           ? base.base_mmol == null
             ? `${m.base_mmol} mmol`   // 基准那条没记规模，就别写「— → 0.2」
-            : `${base.base_mmol} → ${m.base_mmol} mmol`
+            : (sc?.text || `${base.base_mmol} → ${m.base_mmol} mmol`)
           : '';
       // 放大的时候顺便说清「溶剂到底有没有等比」：等比就一句话，没等比就把每 mmol 的量写出来
       // （这不进「改了什么」，只在这颗规模小注的悬停提示里）
-      let scaleTip = scaleNote ? `规模 ${scaleNote}（不算改条件）` : '';
+      let scaleTip = scaleNote ? `规模 ${base.base_mmol} → ${m.base_mmol} mmol（${sc && sc.dir ? `${sc.text}，` : ''}不算改条件）` : '';
       if (scaleNote) {
         const sa = solventPerMmol(base);
         const sb = solventPerMmol(m);
@@ -194,7 +196,14 @@ const rows = computed(() => {
       }
       // 只差规模也算「另一种条件」（不然整摞会被读成「重复 ×2」），但卡片上不再重复写一遍——
       // 规模本来就有自己那行小注
-      const variant = m.id === base.id ? '基准' : diffs.length ? `改：${diffs.join('、')}` : scaleNote ? '改：规模' : '重复';
+      const variant =
+        m.id === base.id
+          ? '基准'
+          : diffs.length
+            ? `改：${diffs.join('、')}`
+            : scaleNote
+              ? (sc && sc.dir ? sc.text : '改：规模')
+              : '重复';
       return { ...m, diffs, variant, scaleNote, scaleTip };
     });
     const allRepeat = withVariant.every((m) => m.variant === '基准' || m.variant === '重复');

@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { listDiff } from '../src/lib/expDiff.js';
+import { listDiff, scaleOf } from '../src/lib/expDiff.js';
 
 /** 造一条「列表接口里那种」数据：规模 + 投料表签名（角色:名字:当量:浓度:用量） */
 const mk = ({ mmol = 0.2, solvent = 'dioxane', ul = 2000, eq = '1', solventName = 'dioxane' } = {}) => ({
@@ -49,4 +49,17 @@ test('没有规模信息时退回比绝对体积（不会把改动吞掉）', ()
   const base = { base_mmol: null, reagent_sig: '底物:X:1.0::|溶剂:dioxane:::2000' };
   const cur = { base_mmol: null, reagent_sig: '底物:X:1.0::|溶剂:dioxane:::3000' };
   assert.deepEqual(listDiff(base, cur), ['dioxane 2 mL → 3 mL']);
+});
+
+test('放大 / 缩小自动识别：1.9 倍以上才算，系数取整到 0.5', () => {
+  assert.equal(scaleOf(15.5, 30).text, '放大 ×2');      // 1.94×，本来就是奔两倍去的
+  assert.equal(scaleOf(0.2, 30).text, '放大 ×150');
+  assert.equal(scaleOf(30, 15.5).text, '缩小 ×2');
+  assert.equal(scaleOf(0.2, 0.4).text, '放大 ×2');
+  // 太小的变动不算放大缩小，只给 mmol
+  assert.equal(scaleOf(0.2, 0.25).text, '0.2 → 0.25 mmol');
+  assert.equal(scaleOf(0.2, 0.25).dir, '');
+  // 规模没变 / 缺一边 → null
+  assert.equal(scaleOf(0.2, 0.2), null);
+  assert.equal(scaleOf(null, 30), null);
 });

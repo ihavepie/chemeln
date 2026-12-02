@@ -149,4 +149,30 @@ function listDiff(base, m) {
 }
 
 
-export { listDiff };
+/**
+ * 「规模变了多少」——放大 / 缩小 ×N。
+ *
+ * 为什么单独抽出来：放大这件事要**自己认出来**（用户：「规模两倍以上这样」），
+ * 列表里那颗小注写「放大 ×2」比写「15.5 → 30 mmol」一眼就懂；系数取整到 0.5（1.94 写 ×2，
+ * 3.2 写 ×3），太小或太接近的变动（0.9×、1.1×）不算放大缩小，只给 mmol。
+ *
+ * @returns {{ratio:number, dir:'up'|'down'|'', factor:string, text:string}|null}
+ *   `text` 是列表小注上该写的那句（`放大 ×2` / `缩小 ×2` / `0.2 → 0.25 mmol`），规模没变给 null。
+ */
+function scaleOf(baseMmol, curMmol) {
+  const a = Number(baseMmol);
+  const b = Number(curMmol);
+  if (!(a > 0) || !(b > 0) || a === b) return null;
+  const ratio = b / a;
+  const fmt = (r) => {
+    const eff = r >= 1 ? r : 1 / r;               // 缩小时也用「×2」这种读法
+    const rounded = eff >= 1.5 ? Math.round(eff * 2) / 2 : Math.round(eff * 10) / 10;
+    return String(rounded).replace(/\.0$/, '');
+  };
+  // 1.9 倍以上才算「放大」：15.5 → 30 mmol（1.94×）本来就是奔着两倍去的
+  const dir = ratio >= 1.9 ? 'up' : ratio <= 1 / 1.9 ? 'down' : '';
+  const text = dir ? `${dir === 'up' ? '放大' : '缩小'} ×${fmt(ratio)}` : `${a} → ${b} mmol`;
+  return { ratio, dir, factor: fmt(ratio), text };
+}
+
+export { listDiff, scaleOf };
