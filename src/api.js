@@ -223,6 +223,9 @@ export const api = {
 
   adoptGroup: (ids, title = '', into = '') =>
     request('/api/groups/adopt', { method: 'POST', body: { ids, title, into } }),
+  // 移出一条 / 解散整组（子实验不想再算平行的时候用）
+  ungroupExperiment: (id) => request(`/api/experiments/${id}/ungroup`, { method: 'POST' }),
+  dissolveGroup: (gid) => request(`/api/groups/${encodeURIComponent(gid)}/dissolve`, { method: 'POST' }),
   groups: (project = '') =>
     request(`/api/groups${project ? `?project=${encodeURIComponent(project)}` : ''}`).then((d) => d),
   /** 核对一个试剂：服务端拿名字重查 PubChem / OPSIN / Wikidata，把 MW / 密度写回试剂库 */

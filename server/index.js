@@ -3565,6 +3565,51 @@ route('PUT', '/api/groups/:id', async (req, res, params) => {
   ok(res, { id, title });
 });
 
+/**
+ * 把一条记录**移出平行组**（剩下的不足两条就顺手解散整组，免得留一个只有一条的「组」）。
+ * 用户问的「子实验移除平行实验」就是这条。
+ */
+route('POST', '/api/experiments/:id/ungroup', async (req, res, params) => {
+  const id = Number(params.id);
+  const row = db.prepare('SELECT id, group_id FROM experiments WHERE id = ?').get(id);
+  if (!row) return fail(res, 404, '实验不存在');
+  const gid = str(row.group_id);
+  if (!gid) return ok(res, { group_id: '', dissolved: false });
+  const ts = nowISO();
+  db.prepare("UPDATE experiments SET group_id = '', updated_at = ? WHERE id = ?").run(ts, id);
+  const rest = db.prepare('SELECT id FROM experiments WHERE group_id = ?').all(gid);
+  let dissolved = false;
+  if (rest.length <= 1) {
+    db.prepare("UPDATE experiments SET group_id = '', updated_at = ? WHERE group_id = ?").run(ts, gid);
+    db.prepare('DELETE FROM exp_groups WHERE id = ?').run(gid);
+    dissolved = true;
+  }
+  logEvent('experiment', id, 'ungroup', {
+    detail: dissolved ? '移出平行组（剩下不到两条，整组解散）' : '移出平行组',
+  });
+  ok(res, { group_id: '', dissolved });
+});
+
+/** 解散整个平行组：成员都回到普通卡片（删的记录一条不动） */
+route('POST', '/api/groups/:id/dissolve', async (req, res, params) => {
+  const gid = str(params.id);
+  if (!gid || gid.startsWith('auto:')) return fail(res, 400, '自动匹配的那几摞本来就不是正式的组');
+  const rows = db.prepare('SELECT id FROM experiments WHERE group_id = ?').all(gid);
+  if (!rows.length) return ok(res, { count: 0 });
+  const ts = nowISO();
+  db.exec('BEGIN');
+  try {
+    db.prepare("UPDATE experiments SET group_id = '', updated_at = ? WHERE group_id = ?").run(ts, gid);
+    db.prepare('DELETE FROM exp_groups WHERE id = ?').run(gid);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  logEvent('experiment', Number(rows[0].id), 'ungroup', { detail: `解散平行组（${rows.length} 条）` });
+  ok(res, { count: rows.length });
+});
+
 /* 把自动匹配出来的一堆「收成」正式的平行组：从此它们有 group_id，走手动组那一套 */
 route('POST', '/api/groups/adopt', async (req, res) => {
   const body = await readJson(req);

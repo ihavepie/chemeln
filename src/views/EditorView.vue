@@ -2195,6 +2195,19 @@ watch([() => exp.value?.id, () => page.value, () => siblings.value.length], () =
  * 从当前记录再生成一条平行实验（带条件、投料表、反应式；结果清空），
  * 然后切过去。先把当前的改动存掉，不然带过去的是旧内容。
  */
+/** 这条从平行组里拿出来（变回普通卡片）；组里只剩一条时服务端会顺手解散整组 */
+async function leaveGroup() {
+  moreMenu.value = false;
+  try {
+    const r = await api.ungroupExperiment(exp.value.id);
+    exp.value = { ...exp.value, group_id: '' };
+    await Promise.all([loadList(), loadBoot()]);
+    toast(r && r.dissolved ? '已移出平行组（这组剩不到两条，一起解散了）' : '已移出平行组，这条现在是普通卡片');
+  } catch (e) {
+    toast(e.message || '移不出来', 'err');
+  }
+}
+
 async function newParallel() {
   moreMenu.value = false;
   try {
@@ -2673,6 +2686,7 @@ const previewMeta = computed(() => ({
             <button @click="duplicate(); moreMenu = false"><Icon name="copy" :size="13" /> 复制</button>
             <button @click="undoSave()"><Icon name="undo" :size="13" /> 撤销上次保存</button>
             <button @click="newParallel()"><Icon name="plus" :size="13" /> 新建平行实验</button>
+            <button v-if="exp.group_id" @click="leaveGroup()"><Icon name="arrow-left" :size="13" /> 移出平行组</button>
             <button @click="openProductBind()"><Icon name="molecule" :size="13" /> 绑定产物…</button>
             <button @click="openPrevPick()"><Icon name="arrow-left" :size="13" /> 接上一步…</button>
             <button v-if="prevExp" @click="unlinkPrev(); moreMenu = false"><Icon name="x" :size="13" /> 断开上一步（{{ prevExp.code }}）</button>

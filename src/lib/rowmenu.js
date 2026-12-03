@@ -124,6 +124,10 @@ export function experimentMenu(ev, it, router, opts = {}) {
   if (size > 1 && typeof opts.onRenameGroup === 'function') {
     items.push({ key: 'groupname', label: '给这一组起名 / 改名', icon: 'edit', hint: it.group_title || '' });
   }
+  // 一摞里的某一条：不想再算平行就把这条拿出来（剩下不足两条会自动解散整组）
+  if (size > 1 || it.group_id) {
+    items.push({ key: 'ungroup', label: '移出平行组（这条变回普通卡片）', icon: 'arrow-left' });
+  }
   if (cat && cat.id != null) {
     items.push(
       CTX_SEP,
@@ -143,8 +147,40 @@ export function experimentMenu(ev, it, router, opts = {}) {
     if (key === 'lock') return void toggleLock(it);
     if (key === 'copycode') return void copyText(it.code, '编号');
     if (key === 'groupname') return void opts.onRenameGroup(it);
+    if (key === 'ungroup') return void ungroupOne(it);
     if (key === 'delete') return void removeExperiment(it, router);
   });
+}
+
+/** 移出平行组：这条回到普通卡片；组里只剩一条时服务端会顺手把组解散 */
+async function ungroupOne(it) {
+  try {
+    const r = await api.ungroupExperiment(it.id);
+    toast(r && r.dissolved ? '已移出平行组（这组剩不到两条，一起解散了）' : '已移出平行组');
+    await loadList();
+    await loadBoot();
+  } catch (e) {
+    toast(e.message || '移不出来', 'err');
+  }
+}
+
+/** 解散整组：成员都变回普通卡片，记录本身一条不动 */
+async function dissolveGroup(row) {
+  const n = (row.members || []).length;
+  const yes = await confirm({
+    title: `解散这一组（${n} 条）？`,
+    body: '记录本身都保留，只是不再算平行组，会变成普通卡片。',
+    confirmText: '解散',
+  });
+  if (!yes) return;
+  try {
+    await api.dissolveGroup(row.gid);
+    toast(`已解散这一组（${n} 条变回普通卡片）`);
+    await loadList();
+    await loadBoot();
+  } catch (e) {
+    toast(e.message || '解散不了', 'err');
+  }
 }
 
 async function removeCompound(c, router) {
@@ -248,6 +284,7 @@ export function groupMenu(ev, row, router, opts = {}) {
     { key: 'parallel', label: '新建平行实验', icon: 'plus', hint: '加进这一组' },
     { key: 'lockgroup', label: allLocked ? '解锁整组' : '锁定整组', icon: allLocked ? 'unlock' : 'lock', hint: `${n} 条` },
     { key: 'copycodes', label: '复制整组编号', icon: 'hash' },
+    { key: 'dissolve', label: '解散这一组（都变回普通卡片）', icon: 'arrow-left', hint: `${n} 条` },
     CTX_SEP,
     { key: 'delgroup', label: '移入回收站（整组）', icon: 'trash', danger: true, hint: `${n} 条` },
   ];
@@ -256,6 +293,7 @@ export function groupMenu(ev, row, router, opts = {}) {
     if (key === 'parallel') return void newParallel(row.face, router);
     if (key === 'lockgroup') return void toggleGroupLock(row, router);
     if (key === 'copycodes') return void copyText(row.members.map((m) => m.code).join(' '), '整组编号');
+    if (key === 'dissolve') return void dissolveGroup(row);
     if (key === 'delgroup') return void removeGroup(row, router);
   });
 }
