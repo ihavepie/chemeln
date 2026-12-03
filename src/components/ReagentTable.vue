@@ -872,9 +872,13 @@ async function recheck(r) {
     changed.push(`MW ${round(Number(info.mw), 2)}`);
   }
   // 熔点能看出是固体的：PubChem 那个密度是结晶密度，不拿它折体积（TsCl 被折成 3.22 mL 就是这么来的）
-  const mp = String((info.props && info.props.mp) || '');
-  const solidMp = (mp.match(/(-?\d+(?:\.\d+)?)/) || [])[1];
-  const isSolid = solidMp !== undefined && Number(solidMp) >= 25;
+  // 熔点可能是区间「106-107 °C」：只认第一个数（区间左端），别把连字符当负号（踩过：TsOH 被判成液体）；
+  // 华氏度也要换算（HFIP 是「25 °F」）
+  const mp = String((info.props && info.props.mp) || '').replace(/[−–—]/g, '-');
+  const mpNums = mp.match(/-?\d+(?:\.\d+)?/g) || [];
+  let mpC = mpNums.length ? Number(mpNums[0]) : NaN;
+  if (/°\s*F|℉/i.test(mp)) mpC = ((mpC - 32) * 5) / 9;
+  const isSolid = Number.isFinite(mpC) && mpC >= 25;
   if (isSolid) {
     r.solid = 1;
     changed.push(`熔点 ${mp}，按固体记（不折体积）`);

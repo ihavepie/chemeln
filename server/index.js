@@ -5361,11 +5361,21 @@ async function pubchemLookup(kind, value) {
  * ≥ 25 ℃ 当固体（PubChem 的 Density 对固体是结晶密度，不能拿来折体积）；
  * ≤ 20 ℃ 当液体；认不出来返回 null（那就别乱改）。
  */
+/**
+ * 熔点能不能看出是固体（≥ 25 ℃）。
+ *
+ * 坑：PubChem 的熔点常写成区间「106-107 °C」，以前那条正则带 `-?`，会把区间里的连字符
+ * 当成负号读成 **−107 ℃** → 判成液体 → 给固体写上有密度，投料表就按密度折出「TsOH 2.5 mL」这种数
+ * （2026-12-03 用户让复查时抓到的）。现在只认**第一个数**：区间取左端、真正的负温（−78 / −42）照旧读得对。
+ */
 function mpIsSolid(mp) {
-  const m = String(mp || '').match(/(-?\d+(?:\.\d+)?)\s*(°?\s*C|℃)/i) || String(mp || '').match(/(-?\d+(?:\.\d+)?)/);
-  if (!m) return null;
-  const v = Number(m[1]);
+  const text = String(mp || '').replace(/[−–—]/g, '-');
+  const nums = text.match(/-?\d+(?:\.\d+)?/g);
+  if (!nums || !nums.length) return null;
+  let v = Number(nums[0]);
   if (!Number.isFinite(v)) return null;
+  // 有的源给的是华氏度（HFIP 是「25 °F」= −3.9 ℃，当 25 ℃ 读就会把液体判成固体、把 µL 改成 g）
+  if (/°\s*F|℉/i.test(text)) v = ((v - 32) * 5) / 9;
   if (v >= 25) return true;
   if (v <= 20) return false;
   return null;

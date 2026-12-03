@@ -54,6 +54,9 @@ export function createPointerSort(opts = {}) {
   let pendingHit = null; // 手刚滑到、还没落定的那个落点
 
   function cleanup() {
+    clearTimeout(ontoTimer);
+    ontoTimer = 0;
+    pendingOnto = null;
     window.removeEventListener('mousemove', onMove, true);
     window.removeEventListener('mouseup', onUp, true);
     window.removeEventListener('blur', onCancel_, true);
@@ -125,8 +128,45 @@ export function createPointerSort(opts = {}) {
    * 用户说「让位速度太快了，像是在左右跳动」。第一次落点立刻生效，之后换位置要有耐心。
    */
   const HOLD_MS = 120;
+  /**
+   * 「并进这一摞」（`ontoId`）比「排序」危险得多：手滑过去顺手一松就把两条并成一组，
+   * 得手动拆开（用户：「拖拽排序可能和移入平行组容易误操作」）。
+   * 所以 ontoId 要**在那一张上停住 `ONTO_DWELL`** 才算数；之前只按「排序」反馈，
+   * 停下来才升级成「并进这一摞」的高亮；没停够就松手 = 普通排序。
+   */
+  const ONTO_DWELL = 380;
+  let ontoTimer = 0;
+  let pendingOnto = null;
+  function armOnto(hit) {
+    if (pendingOnto && pendingOnto.ontoId === hit.ontoId) return;
+    clearTimeout(ontoTimer);
+    pendingOnto = hit;
+    ontoTimer = window.setTimeout(() => {
+      ontoTimer = 0;
+      if (!st || !pendingOnto) return;
+      const h = pendingOnto;
+      pendingOnto = null;
+      st.last = h;
+      logDrag({ surface: name, phase: 'onto', id: st.id, onto: h.ontoId });
+      onTarget?.(st.id, h.groupKey, h.gapAt, h.ontoId);
+    }, ONTO_DWELL);
+  }
+
   function considerHit(hit) {
     if (!hit || hit.groupKey === undefined) return;
+    if (hit.ontoId) {
+      // 先把「排序」这一层立刻给出来（占位格照常显示），停够时间再升级成「并进组」
+      const plain = { ...hit, ontoId: undefined };
+      if (!sameHit(plain, st.last)) {
+        st.last = plain;
+        onTarget?.(st.id, plain.groupKey, plain.gapAt, undefined);
+      }
+      armOnto(hit);
+      return;
+    }
+    clearTimeout(ontoTimer);
+    ontoTimer = 0;
+    pendingOnto = null;
     if (!st.last || sameHit(hit, st.last)) {
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
       pendingHit = null;
@@ -353,10 +393,17 @@ export function createPointerSort(opts = {}) {
     let target = pendingHit || last;
     // 落点里没有 ontoId 时，按松手那一刻的坐标再判一次（手掠过卡片边角再滑到正中很常见，
     // 那一下 gapAt 没变、`considerHit` 会早退，ontoId 就丢了）
-    if (moved && st.lastX !== undefined && !(target && target.ontoId)) {
+    // 只有「停够 ONTO_DWELL」把 ontoId 亮出来的（st.last 带 ontoId）才允许并组；
+    // 手快滑过去就松手的，这里把 ontoId 抹掉 —— 只当排序，不并进平行组
+    const armedOnto = st.last && st.last.ontoId;
+    if (moved && st.lastX !== undefined && armedOnto) {
       const fresh = hitTest(st.lastX, st.lastY);
-      if (fresh && fresh.ontoId) target = { ...(target || {}), ...fresh };
+      if (fresh && fresh.ontoId === armedOnto) target = { ...(target || {}), ...fresh };
     }
+    if (target && target.ontoId && target.ontoId !== armedOnto) target = { ...target, ontoId: undefined };
+    clearTimeout(ontoTimer);
+    ontoTimer = 0;
+    pendingOnto = null;
     if (st.lastX !== undefined && ghost) ghost.style.transform += ' rotate(0deg) scale(1)';
     cleanup();
     onCancel?.();
