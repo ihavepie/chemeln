@@ -103,10 +103,17 @@ export const saneDensity = (v) => {
   return x !== null && x >= 0.3 && x <= 3.5 ? x : null;
 };
 
-/** 密度只对「按体积量」的组分有意义：溶剂 / 添加剂 / 普通试剂（多半是液体）。
- *  配体、碱、催化剂、底物基本都是固体，按 g 称——PubChem 给的密度常是预测值，
- *  拿来折 µL 会得出「RuPhos 1 mmol = 363 µL」这种没意义的数（用户报过）。 */
-const VOLUME_ROLES = new Set(['溶剂', '添加剂', '试剂']);
+/**
+ * 哪些「组分」可以按密度折体积：溶剂 / 添加剂 / 普通试剂 / **碱**。
+ *
+ * 碱也放进来是因为液体碱很常见（Pyridine、Et3N、DIPEA），以前它们在投料表上显示成 g，
+ * 用户问过「试剂库那边都是液体表示，为什么还是 g」。固体碱靠试剂库的 `solid` 标记挡掉
+ * （CsOPiv / Cs2CO3 这类，`fixReagentRows()` 会把 `solid = 1` 抄到行上，`densityUsable()` 里直接返回 null）。
+ *
+ * 配体 / 催化剂 / 底物仍然不折体积：PubChem 给的密度常是预测值，拿来折 µL 会得出
+ * 「RuPhos 1 mmol = 363 µL」这种没意义的数（用户报过）。
+ */
+const VOLUME_ROLES = new Set(['溶剂', '添加剂', '试剂', '碱']);
 export const densityUsable = (r) =>
   // 标成「固体」的（TsCl 这类）：密度是结晶密度，不能拿来折体积
   r && r.solid
