@@ -14,6 +14,8 @@ const store = require('./db');
 const qr = require('./qr');
 // 结构式「文档设置」（data/style.json）：读 / 写 / 校验 / 指纹，纯文件 + 一次试渲，不碰别的表
 const styleStore = require('./style');
+// 备份库只读打开（整库快照的统计 / 校验）用；主库走 store 里那个连接
+const { DatabaseSync } = require('node:sqlite');
 const { experimentToMarkdown, screeningToMarkdown, screeningToCsv, CELL_CATEGORY } = require('./export');
 
 const { db, DATA_DIR, ATTACH_DIR, COMPOUND_DIR, allSettings, getSetting, setSetting, nextCode, logEvent, logEdit, historyFor, variantKey } = store;
@@ -4168,6 +4170,176 @@ route('DELETE', '/api/trash', async (req, res) => {
   const rows = db.prepare('SELECT * FROM trash ORDER BY id').all();
   for (const t of rows) await purgeTrashRow(t);
   ok(res, { count: rows.length });
+});
+
+/* --- 整库快照（.backups/ 里那几份）：列出来 + 立即备份 + 按份恢复 ---
+   恢复是**原地**做的（ATTACH 备份库 → 逐表 delete+insert），不换文件、不用重启；
+   恢复前一定先给自己拍一份，拍不成就不动。 */
+const SNAP_DIR_RE = /^\d{4}-\d{2}-\d{2}(_\d{4})?$/;
+
+function countOf(dbPath) {
+  try {
+    const b = new DatabaseSync(dbPath, { readOnly: true });
+    try {
+      const one = (sql) => {
+        try {
+          return b.prepare(sql).get().n;
+        } catch {
+          return -1;
+        }
+      };
+      const integrity = b.prepare('PRAGMA integrity_check').get();
+      return {
+        experiments: one('SELECT count(*) AS n FROM experiments'),
+        compounds: one('SELECT count(*) AS n FROM compounds'),
+        attachments: one('SELECT count(*) AS n FROM attachments'),
+        integrity: Object.values(integrity || {})[0] || '',
+      };
+    } finally {
+      b.close();
+    }
+  } catch (e) {
+    return { error: String(e.message || e) };
+  }
+}
+
+function dirSize(dir) {
+  try {
+    let total = 0;
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      total += e.isDirectory() ? dirSize(p) : fs.statSync(p).size;
+    }
+    return total;
+  } catch {
+    return 0;
+  }
+}
+
+function dataSnapshots() {
+  try {
+    return fs
+      .readdirSync(BACKUP_DIR, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && SNAP_DIR_RE.test(d.name))
+      .map((d) => {
+        const dir = path.join(BACKUP_DIR, d.name);
+        const dbFile = path.join(dir, 'eln.db');
+        let at = '';
+        let size = 0;
+        try {
+          const st = fs.statSync(dbFile);
+          at = new Date(st.mtimeMs).toISOString();
+          size = st.size;
+        } catch {
+          return null;
+        }
+        return {
+          dir: d.name,
+          at,
+          size,
+          attachSize: dirSize(path.join(dir, 'attachments')),
+          ...countOf(dbFile),
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  } catch {
+    return [];
+  }
+}
+
+route('GET', '/api/data-snapshots', async (req, res) => ok(res, { items: dataSnapshots(), dir: BACKUP_DIR }));
+
+/** 立即备份一份（跑 scripts/backup.js，等它结束） */
+route('POST', '/api/data-snapshots', async (req, res) => {
+  const script = path.join(__dirname, '..', 'scripts', 'backup.js');
+  if (!fs.existsSync(script)) return fail(res, 400, '找不到备份脚本');
+  const { spawn } = require('node:child_process');
+  const code = await new Promise((resolve) => {
+    const ch = spawn(process.execPath, [script], { stdio: 'ignore' });
+    ch.on('exit', (c) => resolve(c ?? 1));
+    ch.on('error', () => resolve(1));
+  });
+  if (code !== 0) return fail(res, 500, '备份脚本没跑成');
+  logEvent('settings', 0, 'backup', { detail: '手动备份一份' });
+  ok(res, { items: dataSnapshots() });
+});
+
+/** 按某一份恢复整库：先把现状备一份 → ATTACH 备份库逐表覆盖 → 附件目录换过去 */
+route('POST', '/api/data-restore', async (req, res) => {
+  const body = await readJson(req);
+  const dir = str(body.dir).trim();
+  if (!SNAP_DIR_RE.test(dir)) return fail(res, 400, '备份名字不合法');
+  const srcDir = path.join(BACKUP_DIR, dir);
+  const srcDb = path.join(srcDir, 'eln.db');
+  if (!fs.existsSync(srcDb)) return fail(res, 404, '这一份备份里没有 eln.db');
+  const check = countOf(srcDb);
+  if (check.error || check.integrity !== 'ok') return fail(res, 400, `这一份备份校验不过：${check.error || check.integrity}`);
+
+  // 恢复前先给现状拍一张（拍不成就不往下走，别把唯一一份也弄丢）
+  const script = path.join(__dirname, '..', 'scripts', 'backup.js');
+  if (fs.existsSync(script)) {
+    const { spawnSync } = require('node:child_process');
+    const ch = spawnSync(process.execPath, [script], { stdio: 'ignore' });
+    const code = ch.status ?? 1;
+    if (code !== 0) return fail(res, 500, '恢复前先备份现状那一步失败了，先不动数据');
+  }
+
+  const safe = (n) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(String(n));
+  const quoted = `'${srcDb.replace(/'/g, "''")}'`;
+  const done = [];
+  db.exec('PRAGMA defer_foreign_keys = ON');
+  db.exec(`ATTACH DATABASE ${quoted} AS bak`);
+  db.exec('BEGIN');
+  try {
+    const tables = db
+      .prepare("SELECT name FROM bak.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+      .all()
+      .map((r) => String(r.name))
+      .filter(safe);
+    for (const t of tables) {
+      const has = db.prepare("SELECT 1 AS x FROM main.sqlite_master WHERE type = 'table' AND name = ?").get(t);
+      if (!has) continue;
+      const cols = db.prepare(`PRAGMA main.table_info(${t})`).all().map((r) => String(r.name)).filter(safe);
+      const bakCols = new Set(db.prepare(`PRAGMA bak.table_info(${t})`).all().map((r) => String(r.name)));
+      const common = cols.filter((c) => bakCols.has(c));
+      if (!common.length) continue;
+      db.exec(`DELETE FROM main.${t}`);
+      db.exec(`INSERT INTO main.${t} (${common.join(',')}) SELECT ${common.join(',')} FROM bak.${t}`);
+      done.push(t);
+    }
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    try {
+      db.exec('DETACH DATABASE bak');
+    } catch {
+      /* ignore */
+    }
+    throw new HttpError(500, `恢复失败：${e.message || e}`);
+  }
+  try {
+    db.exec('DETACH DATABASE bak');
+  } catch {
+    /* ignore */
+  }
+  db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+
+  // 附件 / 化合物文件：备份里有的就整目录换过来（备份是超集，旧的直接丢）
+  const swapped = [];
+  for (const [name, live] of [
+    ['attachments', ATTACH_DIR],
+    ['compounds', COMPOUND_DIR],
+  ]) {
+    const from = path.join(srcDir, name);
+    if (!fs.existsSync(from)) continue;
+    await fsp.rm(live, { recursive: true, force: true }).catch(() => {});
+    await fsp.mkdir(live, { recursive: true }).catch(() => {});
+    await fsp.cp(from, live, { recursive: true }).catch(() => {});
+    swapped.push(name);
+  }
+  logEvent('settings', 0, 'restore', { detail: `整库恢复到 ${dir}（${done.length} 张表、${swapped.join('/')}）` });
+  ok(res, { dir, tables: done.length, dirs: swapped });
 });
 
 /* --- backup --- */

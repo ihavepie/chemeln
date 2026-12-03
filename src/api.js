@@ -148,6 +148,10 @@ export const api = {
   deleteSnapshot: (id, sid) => request(`/api/experiments/${id}/snapshots/${sid}`, { method: 'DELETE' }),
   // 回滚前先给「现在这一版」拍一张，保证还能再滚回来
   captureSnapshot: (id) => request(`/api/experiments/${id}/snapshots`, { method: 'POST' }),
+  // 整库快照（.backups/ 里那几份）：列表 / 立即备份 / 按份恢复
+  dataSnapshots: () => request('/api/data-snapshots'),
+  backupNow: () => request('/api/data-snapshots', { method: 'POST' }),
+  restoreData: (dir) => request('/api/data-restore', { method: 'POST', body: { dir } }),
   deleteExperiment: (id) => request(`/api/experiments/${id}`, { method: 'DELETE' }),
   lock: (id, locked) => request(`/api/experiments/${id}/lock`, { method: 'POST', body: { locked } }).then((d) => d.experiment),
   duplicate: (id) => request(`/api/experiments/${id}/duplicate`, { method: 'POST' }).then((d) => d.experiment),

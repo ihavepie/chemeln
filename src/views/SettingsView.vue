@@ -29,7 +29,7 @@ import { THEMES, applyTheme } from '../lib/theme.js';
 import { CARD_STYLES, CARD_RADII, cardPref, setCardStyle, resetCardStyle } from '../lib/cardstyle.js';
 import { STAMP_FIELDS, STAMP_DEFAULTS, stampPref } from '../lib/imgstamp.js';
 import { resetTours } from '../lib/tours.js';
-import { loadBoot, setProject, settings, store, allCategories, addCategory, quickFull, quickList } from '../store.js';
+import { loadBoot, loadList, loadCompounds, setProject, settings, store, allCategories, addCategory, quickFull, quickList } from '../store.js';
 import { confirm, prompt, toast } from '../lib/feedback.js';
 
 const saving = ref(false);
@@ -463,6 +463,65 @@ async function resetAttNaming() {
 
 // 读一次命名规则（放这儿：上面那些 ref 都声明完了，不会踩 TDZ）
 void loadAttNaming();
+void loadDataSnaps();
+
+/* ---- 整库快照（.backups/ 里那几份）：列表 / 立即备份 / 按份恢复 ---- */
+const dataSnaps = ref([]);
+const dataSnapBusy = ref(false);
+const dataSnapDir = ref('');
+async function loadDataSnaps() {
+  try {
+    const r = await api.dataSnapshots();
+    dataSnaps.value = r.items || [];
+    dataSnapDir.value = r.dir || '';
+  } catch {
+    dataSnaps.value = [];
+  }
+}
+const snapWhen = (t) => {
+  const d = new Date(t || 0);
+  if (Number.isNaN(d.getTime())) return '';
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+};
+const snapSize = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
+async function backupNow() {
+  dataSnapBusy.value = true;
+  try {
+    const r = await api.backupNow();
+    dataSnaps.value = r.items || [];
+    toast('已经备份一份');
+  } catch (e) {
+    toast(e.message || '备份失败', 'err');
+  } finally {
+    dataSnapBusy.value = false;
+  }
+}
+async function restoreData(s) {
+  const yes = await confirm({
+    title: `把整个记录本恢复到 ${snapWhen(s.at)} 这一份？`,
+    body: `会用那一份（${s.experiments} 条实验 / ${s.compounds} 个化合物 / ${s.attachments} 个附件）覆盖现在的全部数据。恢复前会先自动备份现在的状态，恢复不了还能再滚回来。`,
+    confirmText: '继续',
+    danger: true,
+  });
+  if (!yes) return;
+  const typed = await prompt({
+    title: '再确认一次',
+    placeholder: '输入「恢复」两个字',
+    confirmText: '恢复',
+  });
+  if (String(typed || '').trim() !== '恢复') return toast('没输入「恢复」，已取消', 'warn');
+  dataSnapBusy.value = true;
+  try {
+    const r = await api.restoreData(s.dir);
+    toast(`已恢复到 ${s.dir}（${r.tables} 张表）`);
+    await Promise.all([loadBoot(), loadList(), loadCompounds(), loadDataSnaps()]);
+  } catch (e) {
+    toast(e.message || '恢复失败', 'err');
+  } finally {
+    dataSnapBusy.value = false;
+  }
+}
 
 const photoRaw = ref(uiGet('photoRaw', true) !== false);
 function setPhotoRaw(v) {
@@ -987,6 +1046,27 @@ function setScrollSwitch(v) {
             <span class="mono">{n}</span> 第几张 · <span class="mono">{cat}</span> 类别 key · <span class="mono">{name}</span> 原名
           </p>
           <p class="hint mt8">示例：<span class="mono">{{ attNaming.sample || '—' }}</span></p>
+        </div>
+        <!-- 整库快照：.backups/ 里每天的整份数据，可以直接按份恢复 -->
+        <div id="set-datasnap" class="field mt16">
+          <label>整库快照</label>
+          <p class="hint">
+            {{ dataSnapDir || '.backups/' }} 里那几份（每天一份，保留 7 份）。恢复是**整库覆盖**：记录、化合物、附件、设置全换成那一份。
+          </p>
+          <div class="snap-list">
+            <div v-for="s in dataSnaps" :key="s.dir" class="snap-row">
+              <span class="snap-at mono">{{ snapWhen(s.at) }}</span>
+              <span class="snap-title mono">{{ s.dir }}</span>
+              <span class="snap-meta mono">{{ s.experiments }} 实验 · {{ s.compounds }} 化合物 · {{ snapSize(s.size) }}</span>
+              <button class="btn btn-sm btn-ghost" :disabled="dataSnapBusy" @click="restoreData(s)">恢复</button>
+            </div>
+            <p v-if="!dataSnaps.length" class="hint">还没有整库快照。</p>
+          </div>
+          <div class="row mt8">
+            <button class="btn btn-sm" :disabled="dataSnapBusy" @click="backupNow">
+              <Icon name="backup" :size="11" /> 现在备份一份
+            </button>
+          </div>
         </div>
         <div id="set-backup" class="row mt16">
           <button class="btn" @click="openLink('/api/backup')"><Icon name="download" :size="13" /> 下载完整备份 .zip</button>
