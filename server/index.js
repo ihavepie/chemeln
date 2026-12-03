@@ -593,6 +593,49 @@ function getExperiment(id) {
   return exp;
 }
 
+/* ---------------- 记录快照（回滚到某个时间点） ----------------
+   每次保存成功后把「整条记录 + 投料表 + 条件组 + 变量」存一份 JSON；
+   只留最近 30 版。为什么不做成 events 那种字段级：回滚整条时字段级的顺序/关联很难拼回去，
+   整份塞回编辑器最省事（前端 fill() 就能吃）。 */
+const SNAP_KEEP = 30;
+const SNAP_MIN_GAP = 60 * 1000;   // 一分钟内连续保存只留最后一版，别把 30 条刷满
+
+function snapshotPayload(id) {
+  const e = getExperiment(id);
+  if (!e) return null;
+  const { attachments, screenings, siblings, prev, next, ...rest } = e;
+  return {
+    fields: rest,
+    reagents: e.reagents || [],
+    conds: e.conds || [],
+    field_vars: e.field_vars || [],
+    steps: e.steps || [],
+  };
+}
+
+/** 保存成功后留一版；内容跟上一版一样就跳过 */
+function saveExpSnapshot(id) {
+  try {
+    const payload = snapshotPayload(id);
+    if (!payload) return;
+    const json = JSON.stringify(payload);
+    const last = db.prepare('SELECT id, at, data FROM exp_snapshots WHERE exp_id = ? ORDER BY id DESC LIMIT 1').get(id);
+    if (last && last.data === json) return;
+    if (last && Date.now() - Date.parse(last.at || 0) < SNAP_MIN_GAP) {
+      // 一分钟内又存了一次：把上一版替换掉（同一段编辑过程别占 30 个名额）
+      db.prepare('UPDATE exp_snapshots SET at = ?, data = ? WHERE id = ?').run(nowISO(), json, last.id);
+      return;
+    }
+    db.prepare('INSERT INTO exp_snapshots(exp_id, at, data) VALUES (?,?,?)').run(id, nowISO(), json);
+    const extra = db
+      .prepare('SELECT id FROM exp_snapshots WHERE exp_id = ? ORDER BY id DESC LIMIT -1 OFFSET ?')
+      .all(id, SNAP_KEEP);
+    for (const row of extra) db.prepare('DELETE FROM exp_snapshots WHERE id = ?').run(row.id);
+  } catch {
+    /* 快照失败不能影响保存本身 */
+  }
+}
+
 /** 自己在两步链上排第几步（顺着 prev_exp_id 往上数，1 = 第一步） */
 function chainStepOf(id) {
   let step = 1;
@@ -3088,7 +3131,69 @@ route('PUT', '/api/experiments/:id', async (req, res, params) => {
     throw err;
   }
   logEdit('experiment', id, changed);
+  saveExpSnapshot(id);   // 留一版快照，能回滚到这个时间点
   ok(res, { experiment: getExperiment(id) });
+});
+
+/* --- 记录快照：列表 / 取某版（回滚由前端把这份塞回编辑器再保存，走原来那条 PUT） --- */
+route('GET', '/api/experiments/:id/snapshots', async (req, res, params) => {
+  const id = Number(params.id);
+  if (!db.prepare('SELECT 1 AS x FROM experiments WHERE id = ?').get(id)) return fail(res, 404, '实验不存在');
+  const rows = db.prepare('SELECT id, at, data FROM exp_snapshots WHERE exp_id = ? ORDER BY id DESC').all(id);
+  ok(res, {
+    items: rows.map((r) => {
+      let f = {};
+      let n = 0;
+      try {
+        const p = JSON.parse(r.data);
+        f = (p && p.fields) || {};
+        n = Array.isArray(p && p.reagents) ? p.reagents.length : 0;
+      } catch {
+        /* 坏的一版就当空的，别把整页带崩 */
+      }
+      return {
+        id: r.id,
+        at: r.at,
+        title: str(f.title || f.objective || ''),
+        yield_pct: f.yield_pct ?? null,
+        reagents: n,
+        chars: String(r.data || '').length,
+      };
+    }),
+  });
+});
+
+/* 手动留一版（回滚前先给「现在这一版」拍一张）：不受一分钟节流影响，保证回滚还能再滚回来 */
+route('POST', '/api/experiments/:id/snapshots', async (req, res, params) => {
+  const id = Number(params.id);
+  if (!db.prepare('SELECT 1 AS x FROM experiments WHERE id = ?').get(id)) return fail(res, 404, '实验不存在');
+  const payload = snapshotPayload(id);
+  if (!payload) return fail(res, 404, '实验不存在');
+  db.prepare('INSERT INTO exp_snapshots(exp_id, at, data) VALUES (?,?,?)').run(id, nowISO(), JSON.stringify(payload));
+  const extra = db
+    .prepare('SELECT id FROM exp_snapshots WHERE exp_id = ? ORDER BY id DESC LIMIT -1 OFFSET ?')
+    .all(id, SNAP_KEEP);
+  for (const row of extra) db.prepare('DELETE FROM exp_snapshots WHERE id = ?').run(row.id);
+  ok(res, { at: nowISO() });
+});
+
+route('GET', '/api/experiments/:id/snapshots/:sid', async (req, res, params) => {
+  const row = db
+    .prepare('SELECT * FROM exp_snapshots WHERE id = ? AND exp_id = ?')
+    .get(Number(params.sid), Number(params.id));
+  if (!row) return fail(res, 404, '这一版快照不在了');
+  let data = null;
+  try {
+    data = JSON.parse(row.data);
+  } catch {
+    return fail(res, 400, '这一版快照坏了');
+  }
+  ok(res, { snapshot: { id: row.id, at: row.at, ...data } });
+});
+
+route('DELETE', '/api/experiments/:id/snapshots/:sid', async (req, res, params) => {
+  db.prepare('DELETE FROM exp_snapshots WHERE id = ? AND exp_id = ?').run(Number(params.sid), Number(params.id));
+  ok(res, {});
 });
 
 /** 软删除一条实验：整条记录（投料表 / 附件清单 / 被断开的引用）拍成快照进回收站，
@@ -4044,6 +4149,7 @@ async function purgeTrashRow(t) {
     }
     await fsp.rm(path.join(ATTACH_DIR, String(t.entity_id)), { recursive: true, force: true }).catch(() => {});
     db.prepare('DELETE FROM scheme_cache WHERE exp_id = ?').run(Number(t.entity_id));
+    db.prepare('DELETE FROM exp_snapshots WHERE exp_id = ?').run(Number(t.entity_id));
   } else {
     await fsp.rm(path.join(COMPOUND_DIR, String(t.entity_id)), { recursive: true, force: true }).catch(() => {});
   }

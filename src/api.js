@@ -142,6 +142,12 @@ export const api = {
   experiment: (id) => request(`/api/experiments/${id}`).then((d) => d.experiment),
   createExperiment: (body) => request('/api/experiments', { method: 'POST', body }).then((d) => d.experiment),
   saveExperiment: (id, body) => request(`/api/experiments/${id}`, { method: 'PUT', body }).then((d) => d.experiment),
+  // 记录快照（每次保存留一版，能回滚到某个时间点）
+  snapshots: (id) => request(`/api/experiments/${id}/snapshots`).then((d) => d.items || []),
+  snapshot: (id, sid) => request(`/api/experiments/${id}/snapshots/${sid}`).then((d) => d.snapshot),
+  deleteSnapshot: (id, sid) => request(`/api/experiments/${id}/snapshots/${sid}`, { method: 'DELETE' }),
+  // 回滚前先给「现在这一版」拍一张，保证还能再滚回来
+  captureSnapshot: (id) => request(`/api/experiments/${id}/snapshots`, { method: 'POST' }),
   deleteExperiment: (id) => request(`/api/experiments/${id}`, { method: 'DELETE' }),
   lock: (id, locked) => request(`/api/experiments/${id}/lock`, { method: 'POST', body: { locked } }).then((d) => d.experiment),
   duplicate: (id) => request(`/api/experiments/${id}/duplicate`, { method: 'POST' }).then((d) => d.experiment),

@@ -2195,6 +2195,60 @@ watch([() => exp.value?.id, () => page.value, () => siblings.value.length], () =
  * 从当前记录再生成一条平行实验（带条件、投料表、反应式；结果清空），
  * 然后切过去。先把当前的改动存掉，不然带过去的是旧内容。
  */
+/* ---------------- 快照（回滚到某个时间点） ----------------
+   每次保存后服务端留一版（最近 30 版）；这里只负责列出来、把选中的那一版塞回编辑器再保存。 */
+const snapOpen = ref(false);
+const snaps = ref([]);
+const snapBusy = ref(false);
+const snapAt = (t) => {
+  const d = new Date(t || 0);
+  if (Number.isNaN(d.getTime())) return '';
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+};
+async function openSnapshots() {
+  moreMenu.value = false;
+  if (!exp.value) return;
+  try {
+    snaps.value = await api.snapshots(exp.value.id);
+    snapOpen.value = true;
+  } catch (e) {
+    toast(e.message || '读不到快照', 'err');
+  }
+}
+async function restoreSnapshot(s) {
+  if (!exp.value || exp.value.locked) return toast('这条记录锁定了，先解锁', 'warn');
+  const yes = await confirm({
+    title: `回滚到 ${snapAt(s.at)} 那一版？`,
+    body: '会用那一版的题目、条件、投料表、结果覆盖现在的记录（现在的这一版也会留在快照里，能再滚回来）。',
+    confirmText: '回滚',
+    danger: true,
+  });
+  if (!yes) return;
+  snapBusy.value = true;
+  try {
+    // 先把「现在这一版」硬拍一张（不受服务端一分钟节流影响），回滚之后还能再滚回来
+    await api.captureSnapshot(exp.value.id).catch(() => {});
+    const data = await api.snapshot(exp.value.id, s.id);
+    // 整份塞回编辑器（fill 吃的就是这形状），再走正常的保存
+    fill({
+      ...(data.fields || {}),
+      reagents: data.reagents || [],
+      conds: data.conds || [],
+      field_vars: data.field_vars || [],
+      steps: data.steps || [],
+    });
+    await saveNow();
+    await load();
+    snapOpen.value = false;
+    toast(`已回滚到 ${snapAt(s.at)} 那一版`);
+  } catch (e) {
+    toast(e.message || '回滚失败', 'err');
+  } finally {
+    snapBusy.value = false;
+  }
+}
+
 /** 这条从平行组里拿出来（变回普通卡片）；组里只剩一条时服务端会顺手解散整组 */
 async function leaveGroup() {
   moreMenu.value = false;
@@ -2666,6 +2720,7 @@ const previewMeta = computed(() => ({
             <button @click="toggleLock(); moreMenu = false">
               <Icon :name="exp.locked ? 'unlock' : 'lock'" :size="13" /> {{ exp.locked ? '解锁' : '锁定' }}
             </button>
+            <button @click="openSnapshots()"><Icon name="undo" :size="13" /> 快照 · 回滚到某个时间点…</button>
             <button @click="historyOpen = true; moreMenu = false"><Icon name="file" :size="13" /> 历史</button>
             <div class="menu-sep" />
             <button @click="qrModal = true; moreMenu = false"><Icon name="qr" :size="13" /> 二维码</button>
@@ -3253,6 +3308,19 @@ const previewMeta = computed(() => ({
     </AppModal>
 
     <HistoryModal v-if="historyOpen" entity="experiment" :id="exp.id" @close="historyOpen = false" />
+    <!-- 快照：每次保存留一版，挑一个时间点整条回滚 -->
+    <AppModal v-if="snapOpen" title="快照 · 回滚到某个时间点" @close="snapOpen = false">
+      <p class="hint">每次保存后自动留一版（最近 30 版）。回滚会用那一版覆盖现在的记录；现在这一版也会留在列表里，能再滚回来。</p>
+      <div class="snap-list">
+        <div v-for="s in snaps" :key="s.id" class="snap-row">
+          <span class="snap-at mono">{{ snapAt(s.at) }}</span>
+          <span class="snap-title">{{ s.title || '（未命名）' }}</span>
+          <span class="snap-meta mono">{{ s.reagents }} 行投料<span v-if="s.yield_pct != null"> · {{ s.yield_pct }}%</span></span>
+          <button class="btn btn-sm" :disabled="snapBusy" @click="restoreSnapshot(s)">回滚</button>
+        </div>
+        <p v-if="!snaps.length" class="hint">还没有快照：这条记录保存过之后才会有。</p>
+      </div>
+    </AppModal>
 
     <AppModal v-if="qrModal" title="手机扫码查看" confirm-text="打印二维码" @close="qrModal = false" @confirm="printQr">
       <div class="qr-modal">

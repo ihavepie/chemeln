@@ -111,6 +111,16 @@ CREATE TABLE IF NOT EXISTS scheme_cache (
   at     TEXT
 );
 
+-- 记录快照：每次保存后留一版（整条记录 + 投料表 + 条件组），用来「回滚到某个时间点」。
+-- 只留最近 30 版（服务端每次保存后 prune）；除了 exp_id 之外都存 JSON，方便整份塞回编辑器。
+CREATE TABLE IF NOT EXISTS exp_snapshots (
+  id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  exp_id INTEGER NOT NULL,
+  at     TEXT NOT NULL,
+  data   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_exp_snaps ON exp_snapshots(exp_id, id DESC);
+
 CREATE TABLE IF NOT EXISTS screenings (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   exp_id     INTEGER REFERENCES experiments(id) ON DELETE SET NULL,
