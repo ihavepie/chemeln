@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from './Icon.vue';
 import { api } from '../api.js';
+import { moveRecordsBack, pushUndo, restoreGroups } from '../lib/undo.js';
 import { store, loadBoot, loadList, recordCategories, createExperiment } from '../store.js';
 import { createPointerSort } from '../lib/pointdrag.js';
 import { withFlip } from '../lib/flip.js';
@@ -218,11 +219,14 @@ async function mergeCards(id, targetId) {
   const ids = src.card.members.map((m) => m.id);
   const dstIds = dst.card.members.map((m) => m.id);
   if (dstIds.some((id) => ids.includes(id))) return;   // 本来就在同一组
+  const prevGroups = {};
+  for (const m of [...src.card.members, ...dst.card.members]) prevGroups[m.id] = String(m.group_id || '');
   const into = String(dst.card.it.group_id || dst.card.members.map((m) => m.group_id).find(Boolean) || '');
   // 新建一组时**两张卡都要报上去**（只报拖的那张会被服务端拒：「至少要两条才能成一组」）；
   // 并进已有组只报拖的那张就够了。
   try {
     await api.adoptGroup(into ? ids : [...ids, ...dstIds], '', into);
+    pushUndo(into ? '并进那一组' : '并成一组', restoreGroups({ prev: prevGroups, reload: async () => { await loadList(); await loadBoot(); } }));
     toast(into ? '已并进那一组' : `已把 ${ids.length + 1} 条并成一组`);
     await loadList();
     await loadBoot();
@@ -281,8 +285,12 @@ async function dropCard(id, groupKey, at) {
   // 原地没动（本来就在这个分类里，落点还是它现在那一格）就不发请求
   if (sameCat && curIdx >= 0 && (at === curIdx || at === curIdx + 1)) return;
 
+  // 撤销用：原来在哪一类、插在谁前面
+  const originNext = (g.cards[curIdx + 1]?.it?.id) ?? null;
+  const originCat = it.category_id ?? null;
   try {
     for (const one of ids) await api.moveExperiment(one, { category_id: target, before_id: before });
+    pushUndo('移动记录', moveRecordsBack({ ids, categoryId: originCat, beforeId: originNext, reload: async () => { await loadList(); await loadBoot(); } }));
     await loadList();
     await loadBoot();
     const what = ids.length > 1 ? `${ids.length} 条平行实验` : `「${it.code}」`;

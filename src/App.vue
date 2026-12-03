@@ -6,6 +6,8 @@ import ContextMenu from './components/ContextMenu.vue';
 import TourLayer from './components/TourLayer.vue';
 import { loadBoot, store } from './store.js';
 import { TOURS, liveSteps, markTourSeen, tourKeyOf, tourSeen } from './lib/tours.js';
+import { canUndo, undoLast } from './lib/undo.js';
+import { toast } from './lib/feedback.js';
 
 const route = useRoute();
 
@@ -54,12 +56,33 @@ function scheduleAutoTour() {
 
 watch(() => route.name, scheduleAutoTour, { immediate: true });
 
+/**
+ * ⌘Z / Ctrl+Z 撤销「移动」类操作（拖动排序、拖进/拖出平行组、换分类）。
+ * 这三处不接管：输入框 / 文本域（让系统自己撤销文字）、画布（Excalidraw 有自己的 ⌘Z）、弹层里的输入。
+ */
+function onUndoKey(ev) {
+  const key = String(ev.key || '').toLowerCase();
+  if (key !== 'z' || ev.shiftKey || ev.altKey) return;
+  if (!(ev.metaKey || ev.ctrlKey)) return;
+  const t = ev.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  if (t && t.closest && t.closest('.excalidraw, .bv2-canvas')) return;
+  if (!canUndo()) return;
+  ev.preventDefault();
+  void undoLast().then((r) => {
+    if (r && typeof r === 'object' && r.error) toast(r.error, 'err');
+    else if (r) toast(`已撤销：${r}`);
+  });
+}
+
 onMounted(() => {
   window.addEventListener('resize', onResize);
+  window.addEventListener('keydown', onUndoKey, true);
   if (!store.boot) void loadBoot();
 });
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize);
+  window.removeEventListener('keydown', onUndoKey, true);
   clearTimeout(autoTimer);
 });
 </script>

@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from './Icon.vue';
 import { api } from '../api.js';
+import { moveCompoundsBack, pushUndo } from '../lib/undo.js';
 import { store, loadBoot, loadCompounds, recordCategories, createCompound } from '../store.js';
 import { round } from '../lib/reagent.js';
 import { confirm, prompt, toast } from '../lib/feedback.js';
@@ -110,8 +111,12 @@ async function dropCard(id, groupKey, at) {
   const target = g.id;
   if ((c.category_id ?? null) === target && pos === rest.indexOf(c)) return;   // 原地没动
 
+  // 撤销用：原来在哪一类、插在谁前面
+  const originNext = rest[pos]?.id ?? null;
+  const originCat = c.category_id ?? null;
   try {
     await api.moveCompound(id, { category_id: target, before_id: before });
+    pushUndo('移动化合物', moveCompoundsBack({ id, categoryId: originCat, beforeId: originNext, reload: async () => { await loadCompounds(); await loadBoot(); } }));
     await loadCompounds();
     await loadBoot();
     toast(target ? `「${c.code || c.name}」已移到「${g.name}」` : `「${c.code || c.name}」已移到未分类`);

@@ -7,6 +7,7 @@ import { store, loadList, loadBoot, recordCategories, addCategory, createExperim
 import { STATUSES, STATUS_SHORT, STATUS_TONE } from '../lib/ui.js';
 import { api } from '../api.js';
 import { listDiff, scaleOf } from '../lib/expDiff.js';
+import { moveRecordsBack, pushUndo, restoreGroups } from '../lib/undo.js';
 import { confirm, prompt, toast } from '../lib/feedback.js';
 import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
 import { createPointerSort } from '../lib/pointdrag.js';
@@ -448,10 +449,16 @@ async function mergeRows(anchor, targetAnchor) {
   const ids = row.one ? [row.one.id] : row.members.map((m) => m.id);
   const dstIds = dst.one ? [dst.one.id] : dst.members.map((m) => m.id);
   if (dstIds.some((id) => ids.includes(id))) return;   // 本来就在同一组
+  // 撤销用：被动到的每一条原来在哪一组（拖的那摞 + 被并进去的那摞）
+  const prevGroups = {};
+  for (const m of [...(row.one ? [row.one] : row.members), ...(dst.one ? [dst.one] : dst.members)]) {
+    prevGroups[m.id] = String(m.group_id || '');
+  }
   const into = String(dst.face?.group_id || dst.members?.map((m) => m.group_id).find(Boolean) || dst.one?.group_id || '');
   // 新建一组时两张卡都要报上去（只报拖的那张会被服务端拒）
   try {
     await api.adoptGroup(into ? ids : [...ids, ...dstIds], '', into);
+    pushUndo(into ? '并进那一组' : '并成一组', restoreGroups({ prev: prevGroups, reload: async () => { await loadList(); await loadBoot(); } }));
     toast(into ? '已并进那一组' : `已把 ${ids.length + dstIds.length} 条并成一组`);
     await loadList();
     await loadBoot();
@@ -486,15 +493,18 @@ async function dropRow(anchor, groupKey, gap) {
   const ownIdx = sec.rows.findIndex((r) => r.anchor === anchor);
   const outsideOwnStack = !(at === ownIdx || at === ownIdx + 1);
   if (dragMemberId && !row.one && row.members.length > 1 && outsideOwnStack) {
-    await pullOutOfStack(dragMemberId, nextCat, nextRow);
+    await pullOutOfStack(dragMemberId, nextCat, nextRow, row);
     return;
   }
 
   const ids = row.one ? [row.one.id] : row.members.map((m) => m.id);
   const before = nextRow ? nextRow.anchor : null;
+  // 撤销用：这一摞原来在哪一类、插在谁前面
+  const originNext = (sec.rows[curIdx + 1] || null)?.anchor ?? null;
   try {
     // 整摞按顺序插到同一个 before 前面：先面子、再组员，顺序就不会被打乱
     for (const one of ids) await api.moveExperiment(one, { category_id: nextCat, before_id: before });
+    pushUndo('移动记录', moveRecordsBack({ ids, categoryId: curCat ?? null, beforeId: originNext, reload: async () => { await loadList(); await loadBoot(); } }));
     await loadList();
     await loadBoot();
     if (changing) toast(`已移到「${sec.name || '未分类'}」`, 'info', 1600);
@@ -504,14 +514,28 @@ async function dropRow(anchor, groupKey, gap) {
 }
 
 /** 把一条组员从平行组里拆出来，并按拖到的位置插好（服务端：组里剩不到两条会自动解散整组） */
-async function pullOutOfStack(memberId, nextCat, nextRow) {
+async function pullOutOfStack(memberId, nextCat, nextRow, row) {
   dragId.value = null;
   drop.value = null;
   groupHover.value = null;
   dragMemberId = null;
+  // 撤销用：原来在哪一组、组里还有谁、组名（组被解散时要靠它重建）
+  const gid = String(row?.face?.group_id || row?.members?.map((m) => m.group_id).find(Boolean) || '');
+  const siblings = (row?.members || []).map((m) => Number(m.id));
+  const gtitle = String(row?.face?.group_title || '');
   try {
     await api.ungroupExperiment(memberId);
     await api.moveExperiment(memberId, { category_id: nextCat, before_id: nextRow ? nextRow.anchor : null });
+    pushUndo('从平行组里拖出来', async () => {
+      // 组还在 → 塞回去；组已被解散（剩不到两条）→ 用原组名重建，并把兄弟一起拉回来
+      try {
+        await api.adoptGroup([memberId], '', gid);
+      } catch {
+        await api.adoptGroup([...new Set([...siblings, memberId])], gtitle, '');
+      }
+      await loadList();
+      await loadBoot();
+    });
     await loadList();
     await loadBoot();
     toast('已从平行组里拖出来（这条变回普通卡片）');

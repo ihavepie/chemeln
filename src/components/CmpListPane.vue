@@ -127,8 +127,11 @@ async function dropList(id, groupKey, gap) {
   const curIdx = sec.list.findIndex((x) => x.id === id);
   if (!changing && (sec.list[curIdx + 1] || null) === before) return;   // 原地没动
 
+  // 撤销用：原来在哪一类、插在谁前面
+  const originNext = (sec.list[curIdx + 1] || null)?.id ?? null;
   try {
     await api.moveCompound(id, { category_id: nextCat, before_id: before ? before.id : null });
+    pushUndo('移动化合物', moveCompoundsBack({ id, categoryId: curCat ?? null, beforeId: originNext, reload: async () => { await loadCompounds(); await loadBoot(); } }));
     await loadCompounds();
     await loadBoot();
   } catch (e) {
