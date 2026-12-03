@@ -347,6 +347,9 @@ function showSlot(sec, at) {
 /* 把一条拖到另一条的正中间＝并成一组（pointdrag 的 `ontoId`）；落在边上还是排序 */
 const groupHover = ref(null);
 
+/* 从**组员行**拖起来的那个成员 id：拖到这一摞外面时就把这一条拆出去（用户：「不能直接拖拽出去吗」）。
+   从面子卡拖 = 整摞一起挪（老行为），所以这里要区分是从哪儿按下去的。 */
+let dragMemberId = null;
 const sorter = createPointerSort({
   name: 'exp-list',
   onStart: (id) => {
@@ -381,6 +384,14 @@ const sorter = createPointerSort({
 });
 
 function onRowDown(ev, row) {
+  // 面子卡：整摞挪
+  dragMemberId = null;
+  sorter.down(ev, row.anchor);
+}
+
+/** 组员行：默认还是整摞挪（跟以前一致），但**拖到这一摞外面**就把这一条拆出来 */
+function onMemberDown(ev, row, m) {
+  dragMemberId = Number(m.id);
   sorter.down(ev, row.anchor);
 }
 
@@ -471,6 +482,14 @@ async function dropRow(anchor, groupKey, gap) {
   const curIdx = sec.rows.findIndex((r) => r.anchor === anchor);
   if (!changing && (sec.rows[curIdx + 1] || null) === nextRow) return;
 
+  // 从组员行拖起来、而且落点在这一摞之外 → 这一条从平行组里拆出来，插到落点那里
+  const ownIdx = sec.rows.findIndex((r) => r.anchor === anchor);
+  const outsideOwnStack = !(at === ownIdx || at === ownIdx + 1);
+  if (dragMemberId && !row.one && row.members.length > 1 && outsideOwnStack) {
+    await pullOutOfStack(dragMemberId, nextCat, nextRow);
+    return;
+  }
+
   const ids = row.one ? [row.one.id] : row.members.map((m) => m.id);
   const before = nextRow ? nextRow.anchor : null;
   try {
@@ -481,6 +500,23 @@ async function dropRow(anchor, groupKey, gap) {
     if (changing) toast(`已移到「${sec.name || '未分类'}」`, 'info', 1600);
   } catch (e) {
     toast(e.message || '移动不了', 'err');
+  }
+}
+
+/** 把一条组员从平行组里拆出来，并按拖到的位置插好（服务端：组里剩不到两条会自动解散整组） */
+async function pullOutOfStack(memberId, nextCat, nextRow) {
+  dragId.value = null;
+  drop.value = null;
+  groupHover.value = null;
+  dragMemberId = null;
+  try {
+    await api.ungroupExperiment(memberId);
+    await api.moveExperiment(memberId, { category_id: nextCat, before_id: nextRow ? nextRow.anchor : null });
+    await loadList();
+    await loadBoot();
+    toast('已从平行组里拖出来（这条变回普通卡片）');
+  } catch (e) {
+    toast(e.message || '拖不出来', 'err');
   }
 }
 
@@ -689,6 +725,7 @@ function onStackFace(row) {
                 :key="m.id"
                 class="exp-card is-member"
                 :aria-current="m.id === activeId() ? 'true' : 'false'"
+                @mousedown="onMemberDown($event, row, m)"
                 @click="router.push(`/e/${m.id}`)"
                 @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length, onRenameGroup: () => renameGroup(row) })"
               >
