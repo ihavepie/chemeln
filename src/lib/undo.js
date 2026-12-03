@@ -44,6 +44,7 @@ export async function undoLast() {
  * @param {number|null} o.categoryId 原来的分类（null = 未分类）
  * @param {number|null} o.beforeId   原来插在谁前面（null = 最后）
  * @param {Function} o.reload   重新拉列表（组件自己的 loadList + loadBoot 之类）
+ * @param {string} [o.label]    提示里显示的名字（`pushUndo` 用）
  */
 export function moveRecordsBack({ ids, categoryId, beforeId, reload, label }) {
   return async () => {

@@ -404,7 +404,17 @@ function normalizeReagents(list) {
       note: str(r.note),
       variable: str(r.variable).slice(0, 12),   // 非空 = 这一行是「变量」，箭头上写成 [L]
     }))
-    .filter((r) => r.name || r.role || r.variable || r.mw !== null || r.eq !== null);
+    // 完全空着的行不留（点一下「添加试剂」又切走，不该在库里留一条空行）
+    .filter(
+      (r) =>
+        str(r.name).trim() ||
+        r.variable ||
+        r.mw !== null ||
+        r.eq !== null ||
+        r.mass_mg !== null ||
+        r.volume_ul !== null ||
+        str(r.note).trim()
+    );
 }
 
 /** 把这一版投料行登记到试剂库：名字进 reagent_lib（只补最新值），
@@ -449,6 +459,15 @@ function insertReagents(expId, reagents) {
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
   );
   for (const r of reagents) {
+    // 兜底：完全空的行不落库（前端已经滤过一遍，老客户端 / 手改的 body 也会走到这里）
+    const blank =
+      !str(r.name).trim() &&
+      !str(r.eq).trim() &&
+      r.mass_mg == null &&
+      r.volume_ul == null &&
+      r.mw == null &&
+      !str(r.note).trim();
+    if (blank) continue;
     stmt.run(
       expId, r.position, r.step, r.compound_id, r.role, r.name, r.mw, r.conc, r.density,
       r.eq, r.mmol, r.mass_mg, r.volume_ul, r.note, r.variable || ''

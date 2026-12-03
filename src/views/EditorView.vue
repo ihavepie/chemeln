@@ -611,7 +611,9 @@ function fill(e) {
   }
   const rows = (e.reagents || []).map(toRow);
   // 一条试剂都还没有时，第一步给一行空行当起点；其余步骤不再自动补空行
-  if (!rows.length) rows.push({ step: 1, role: '底物', eq: 1, mwText: '', amountText: '', name: '', note: '' });
+  // **当量不预填 1**：这行只是给个落笔的格子，填了名字才算一行试剂；
+  // 预填 1 会被自动保存当成「1 当量的空试剂」落库（用户：「添加试剂一进去还是先显示 1 当量，我可能要改的时候已经存进去了」）
+  if (!rows.length) rows.push({ step: 1, role: '底物', eq: '', mwText: '', amountText: '', name: '', note: '' });
   // 有名字/挂了化合物库的行，只有填了当量却没填 mmol 的，按规模补算一份显示值
   // （只补空着的，手写过的数字不动；补完再 markLoaded，所以不会因此触发一次保存）
   const scale = num(e.base_mmol);
@@ -1152,7 +1154,16 @@ function payload() {
   for (const k of FIELD_KEYS) body[k] = fields[k];
   body.base_mmol = reagent.base;
   body.steps = reagent.steps.map((s) => ({ ...s }));
-  body.reagents = reagent.rows.map(({ mwText, amountText, ...r }) => r);
+  // 完全空着的行（没名字、没当量、没用量、没分子量）不落库：点一下「添加试剂」又切走，
+  // 不该在记录里留一条 1 当量的空行（用户报过这个）
+  body.reagents = reagent.rows
+    .filter((r) => {
+      const hasName = String(r.name || '').trim() !== '';
+      if (hasName) return true;
+      const eq = String(r.eq ?? '').trim();
+      return eq !== '' || r.mass_mg != null || r.volume_ul != null || r.mw != null || String(r.note || '').trim() !== '';
+    })
+    .map(({ mwText, amountText, ...r }) => r);
   body.field_vars = fieldVars.value.map((v) => ({ key: v.key, label: v.label }));
   const activeSlots = new Set(condVars.value.map((v) => v.ph));
   body.conds = conds.value

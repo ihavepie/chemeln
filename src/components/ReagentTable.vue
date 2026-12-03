@@ -471,7 +471,12 @@ function recomputeAll() {
   const b = num(props.model.base) || 0;
   rows.value.forEach((r, i) => {
     if (isSolvent(r)) return;
-    if (i === 0) {
+    // 「第一行 = 底物，按反应规模倒推 mmol / 当量」只对**底物行**成立：
+    // 以前只看 i === 0，于是新加的第一行会被硬塞成 1 当量、直接写进库（用户报的就是这个）
+    if (i === 0 && String(r.role || '').trim() === '底物') {
+      // 还没写名字 / 没挂库的行只是一格空白：别替它填「1 当量 + 规模 mmol」，
+      // 否则只改一下反应规模，一行空试剂就被自动保存落库了
+      if (!String(r.name || '').trim() && !r.compound_id) return;
       if (!b || num(r.mmol) === b) return;
       r.mmol = b;
       if (!eqNum(r.eq)) r.eq = 1;
@@ -1082,8 +1087,10 @@ function pickFromLib(it, v) {
 
 function addRow(step) {
   const role = '试剂';
+  // **当量不预填 1**：以前一加行就是 1 eq，自动保存又很快，人还没改就已经落库了一条「1 当量」的假数据
+  // （用户：「添加试剂一进去还是先显示 1 当量，我可能要改的时候已经存进去了」）。现在空着，填了才算。
   const row = {
-    step: step || steps.value.length, role, eq: 1, mwText: '', amountText: '', name: '', note: '',
+    step: step || steps.value.length, role, eq: '', mwText: '', amountText: '', name: '', note: '',
     variable: inheritedVar(role, null),   // 同角色已经是变量的，新行默认也当变量
   };
   healRow(row);
