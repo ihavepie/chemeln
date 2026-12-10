@@ -1233,11 +1233,12 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   color: var(--ink-4);
 }
 
-/* 组员行之间：一条**两头渐隐的细线**（不是贯穿的实线，也不是居中的记号）。
-   三版都试过：铺满实线 = 表格行线，抢注意力；居中「—·—」 = 放大到 40px 后成了装饰花纹
-   （每摞里重复 4 次就是 4 个花点）。现在这版是两端渐隐：中间 72% 看得见是一条分界，
-   两头淡掉，所以没有「线扎到卡片边」的硬口，也不会被读成一条表格线。
-   行本身一点不动：线还是画在行间 6px 缝的正中（`top: -3px`），左右跟文字一样缩进 9px。 */
+/* 组员行之间：一条**粗细均匀的 1px 细线**（用户：「这个为什么有粗有细」）。
+   走过三版弯路，记一下为什么：①铺满的点划线 = 表格行线；②居中「—·—」= 一段粗（15px 划）
+   带一颗细的（2px 点），天然就是「有粗有细」；③两头渐隐 = 中间实、两头淡，看着同样粗细不匀。
+   1px 的线只要颜色/透明度一变，人就当成「渲染没对齐」。所以这版不渐变、不用划点，
+   就是一条同色的线：`#d6d1c5`（比 --line-2 #dcdcd7 略深、比原来的 #c9c2b2 淡一档）。
+   行本身一点不动：线画在行间 6px 缝的正中（`top: -3px`），左右跟文字一样缩进 9px。 */
 .stack-members > .exp-card.is-member + .exp-card.is-member {
   position: relative;
   border-top: none;
@@ -1249,13 +1250,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   right: 9px;
   top: -3px;      /* 容器 gap 6px 的正中（行本身没动） */
   height: 1px;
-  background-image: linear-gradient(
-    90deg,
-    rgba(201, 194, 178, 0) 0%,
-    #c9c2b2 14%,
-    #c9c2b2 86%,
-    rgba(201, 194, 178, 0) 100%
-  );
+  background: #d6d1c5;
   pointer-events: none;
 }
 
