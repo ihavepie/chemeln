@@ -461,6 +461,53 @@ ensureColumn('experiments', 'prev_exp_id', 'prev_exp_id INTEGER');
 // 反应式要不要连上一步一起画（0 = 只画这一段，1 = A→B→C 一张图）
 ensureColumn('experiments', 'chain_draw', 'chain_draw INTEGER NOT NULL DEFAULT 0');
 
+// **实验编号不再唯一**：编号只是「我在纸本上写的那个号」，允许两条写同一个号；
+// 真正区分记录的是 id。老表的 UNIQUE 写在列上，SQLite 改不了列约束，只能
+// 建新表 → 拷数据 → 换名 来一次（只在这个约束还在的时候跑）。
+(function dropCodeUnique() {
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='experiments'").get();
+  if (!row || !/code\s+TEXT\s+NOT NULL\s+UNIQUE/i.test(String(row.sql))) return;
+  const cols = db.prepare('PRAGMA table_info(experiments)').all().map((c) => c.name).join(', ');
+  const indexes = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='experiments' AND sql IS NOT NULL")
+    .all()
+    .map((r) => r.sql);
+  const ddl = String(row.sql)
+    .replace(/^CREATE TABLE (?:IF NOT EXISTS )?["`]?experiments["`]?/i, 'CREATE TABLE experiments_new')
+    .replace(/code\s+TEXT\s+NOT NULL\s+UNIQUE/i, 'code TEXT NOT NULL');
+  // **必须先关外键**：`reagents` / `attachments` 指着 experiments 且是 ON DELETE CASCADE，
+  // 开着外键 DROP TABLE 会把它们的行一起级联删掉。这个 PRAGMA 不能在事务里改。
+  // AUTOINCREMENT 的「已经用到几号」比现存最大的 id 高（删过记录就是这种情况），
+  // 拷数据只会把它压回 max(id)，所以先记下来、建完再写回去。id 绝不能被删掉的号重新用上：
+  // 回收站 / 留痕表里都还按 id 记着那些记录。
+  const oldSeq = Number(
+    (db.prepare("SELECT seq FROM sqlite_sequence WHERE name='experiments'").get() || {}).seq || 0
+  );
+  db.exec('PRAGMA foreign_keys = OFF');
+  db.exec('BEGIN');
+  try {
+    db.exec(ddl);
+    db.exec(`INSERT INTO experiments_new (${cols}) SELECT ${cols} FROM experiments`);
+    db.exec('DROP TABLE experiments');
+    db.exec('ALTER TABLE experiments_new RENAME TO experiments');
+    for (const sql of indexes) db.exec(sql);
+    db.exec('COMMIT');
+    const maxId = Number((db.prepare('SELECT MAX(id) AS m FROM experiments').get() || {}).m || 0);
+    const seq = Math.max(oldSeq, maxId);
+    db.prepare("UPDATE sqlite_sequence SET seq = ? WHERE name = 'experiments'").run(seq);
+    db.prepare("INSERT INTO sqlite_sequence(name, seq) SELECT 'experiments', ? WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'experiments')").run(seq);
+  } catch (e) {
+    db.exec('ROLLBACK');
+    db.exec('PRAGMA foreign_keys = ON');
+    throw e;
+  }
+  db.exec('PRAGMA foreign_keys = ON');
+})();
+
+// 平行组里组员行的先后：`order_json` 是一个 id 数组（`[311,183,318]`），空 = 按创建先后。
+// 组员行可以拖着换位置（用户要的），跟日期无关——日期只是卡片角上的一个数。
+ensureColumn('exp_groups', 'order_json', "order_json TEXT NOT NULL DEFAULT ''");
+
 // 分类挂在课题下：'' = 共用（每个课题都看得到），否则只在该课题里出现。
 // 老数据全是 ''，等于先都当共用，新建的分类才跟当前课题走。
 ensureColumn('categories', 'project', "project TEXT NOT NULL DEFAULT ''");

@@ -236,6 +236,8 @@ export const api = {
   // 移出一条 / 解散整组（子实验不想再算平行的时候用）
   ungroupExperiment: (id) => request(`/api/experiments/${id}/ungroup`, { method: 'POST' }),
   dissolveGroup: (gid) => request(`/api/groups/${encodeURIComponent(gid)}/dissolve`, { method: 'POST' }),
+  /** 组员行的先后（id 数组；卡片里第一条 = 基准那条） */
+  orderGroup: (gid, ids) => request(`/api/groups/${encodeURIComponent(gid)}/order`, { method: 'POST', body: { ids } }),
   groups: (project = '') =>
     request(`/api/groups${project ? `?project=${encodeURIComponent(project)}` : ''}`).then((d) => d),
   /** 核对一个试剂：服务端拿名字重查 PubChem / OPSIN / Wikidata，把 MW / 密度写回试剂库 */

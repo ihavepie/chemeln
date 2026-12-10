@@ -1,3 +1,30 @@
+## 2026-12-10 组员行手排 + 编号可改可重复 + 几处卡片上的措辞
+
+- **空行不再被填成「1 当量」**。新建记录第一行那颗「落笔格子」原来带 `eq: 1`，`recomputeAll()` 里
+  「第 0 行是底物 → mmol = 规模、当量 = 1」也不问这行有没有名字；结果只点一下「添加试剂」或只改反应规模，
+  一行空试剂就被自动保存落库（用户：「添加试剂一进去还是先显示 1 当量，我可能要改的时候已经存进去了」）。
+  现在：起笔行 `eq: ''`，`recomputeAll` 那条分支要求**有名字或挂了化合物库**才生效。
+- **编号可以手改**：`⋯` 菜单 / 卡片右键「改编号…」（服务端 `PUT /api/experiments/:id {code}` 早就支持）。
+  只影响显示 / 导出，附件名是上传时定死的。
+- **编号不再唯一**：用户「只要实验有唯一 id 不重复就行了」。老表 `code TEXT NOT NULL UNIQUE` 是列约束，
+  SQLite 改不了 → `server/db.js` 里做了一次「建新表 → 拷数据 → 换名」（`dropCodeUnique`）。
+  **两个坑**：①`reagents` / `attachments` 对 experiments 是 `ON DELETE CASCADE`，必须先
+  `PRAGMA foreign_keys = OFF` 再 `DROP TABLE`，否则整张投料表跟着被级联删掉；②`AUTOINCREMENT` 的
+  `sqlite_sequence` 会比 `max(id)` 高（删过记录就是这种情况），拷完要按**旧的 seq** 写回去，id 不能被重用
+  （回收站 / `events` 都还按 id 记着）。
+- **组员行可以手排**（跟日期无关，纯手排）：`exp_groups.order_json` 存 id 数组，`POST /api/groups/:id/order`；
+  组员行拖着在本摞里换位置，**排第一的那条就是基准**。落点判定用 `elementsFromPoint` 跳过手上那张
+  `.drag-ghost`（`elementFromPoint` 只会摸到虚影，踩过）。pointdrag 松手顺序是
+  `cleanup() → onCancel() → onDrop()`，落点要抄到 `pendingMemberDrop` 才不会被 onCancel 清掉。
+- **底物胶囊去掉**：组员行原来并排两颗「底物」+「苄基氨基环丁酮 → OH-sub」，说的是同一件事；
+  现在只留后者（`listDiff` 不再单独 push 一个「底物」）。
+- **一摞里底物 / 产物不止一种**就亮提醒色写「多种底物 · N 种」，hover 看每种几条——以前只取第一个值当整组底物，
+  有一条写错也看不出来。
+- **组名当标题不再加粗**（`600 → 400`），只留字号 15px + 衬线跟普通卡（13px 无衬线）区分。
+- 验证：临时记录逐条验完即删（`reagents` / `reagent_uses` / `reagent_lib` / `events` / `exp_snapshots` 一并清）；
+  编号重复实测能存两条 `SJ-2-23`；拖拽用合成 MouseEvent 走通（353 → 354 上方 → `order_json = [353,354,352]`）；
+  迁移在 `/tmp` 的库副本上先跑一遍（15 条 / 73 行投料 / 34 个附件都在、`foreign_key_check` 干净）再上真库。`check` 78 绿。
+
 ## 2026-12-03 复查逻辑：熔点解析两个坑 + 液体碱 + 拖拽误并组
 
 - 用户：「再检查一下这些逻辑…第二就是拖拽排序可能和移入平行组容易误操作，然后再检查一下全局」。

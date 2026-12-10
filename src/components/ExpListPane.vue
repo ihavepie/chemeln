@@ -11,6 +11,7 @@ import { moveRecordsBack, pushUndo, restoreGroups } from '../lib/undo.js';
 import { confirm, prompt, toast } from '../lib/feedback.js';
 import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
 import { createPointerSort } from '../lib/pointdrag.js';
+import { logDrag } from '../lib/draglog.js';
 import { persistOpenStacks } from '../store.js';
 import { withFlip } from '../lib/flip.js';
 import { experimentMenu, groupMenu } from '../lib/rowmenu.js';
@@ -164,7 +165,8 @@ const rows = computed(() => {
       out.push({ key: `e${it.id}`, one: it, anchor: it.id });
       continue;
     }
-    const ordered = [...members].sort((a, b) => a.id - b.id);   // 最早那条当「面子」
+    // 组员行的先后：组里存了 order_json（拖过位置）就按它，没存过就按创建先后（最早那条当「面子」）
+    const ordered = sortMembers(members);
     const base = ordered[0];
     // 列表接口没带 variant（那是编辑页用完整投料表算的），这里用列表里有的条件字段自己比
     const withVariant = ordered.map((m) => {
@@ -351,6 +353,29 @@ const groupHover = ref(null);
 /* 从**组员行**拖起来的那个成员 id：拖到这一摞外面时就把这一条拆出去（用户：「不能直接拖拽出去吗」）。
    从面子卡拖 = 整摞一起挪（老行为），所以这里要区分是从哪儿按下去的。 */
 let dragMemberId = null;
+let dragMemberGid = '';
+/* 拖组员行时鼠标底下压着哪一条组员：压在同一摞的另一条上就是「换位置」（跟日期无关，纯手排）。
+   `after` = 落在那一行的下半截（放到它下面）。 */
+const memberDrop = ref(null);
+/* 松手时 pointdrag 先 `onCancel()` 再 `onDrop()`：取消那一刻把落点抄下来，onDrop 才有得用 */
+let pendingMemberDrop = null;
+function hitMember(x, y) {
+  // 拖动时手上那张虚影卡（`.drag-ghost`）正压在光标底下，`elementFromPoint` 只会摸到它；
+  // 所以用 `elementsFromPoint` 把这一串元素都拿出来，跳过虚影，找第一个真的组员行。
+  const list = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [document.elementFromPoint(x, y)];
+  for (const el of list) {
+    if (!el || !el.closest || el.closest('.drag-ghost')) continue;
+    const row = el.closest('[data-member-id]');
+    if (!row) continue;
+    const r = row.getBoundingClientRect();
+    return {
+      id: Number(row.getAttribute('data-member-id')),
+      gid: row.getAttribute('data-member-gid') || '',
+      after: y > r.top + r.height / 2,
+    };
+  }
+  return null;
+}
 const sorter = createPointerSort({
   name: 'exp-list',
   onStart: (id) => {
@@ -367,6 +392,13 @@ const sorter = createPointerSort({
       return;
     }
     if (groupHover.value) groupHover.value = null;
+    if (dragMemberId) {
+      // 拖着组员行在**自己那一摞**里挪：只换位置，别去动列表的落点格
+      const t = memberDrop.value;
+      if (t && t.gid === dragMemberGid) return;
+      memberDrop.value = null;
+      return;
+    }
     const sec = sections.value.find((s) => s.key === groupKey);
     if (!sec) return;
     const at = Math.min(gap, sec.rows.length);
@@ -377,23 +409,68 @@ const sorter = createPointerSort({
     });
   },
   onDrop: (id, groupKey, gap, ontoId) => {
+    // 组员行在同一摞里换位置：别的什么都不做（不并组、不拆出去）
+    // 注意 pointdrag 的松手顺序是 `cleanup(); onCancel(); onDrop();`——
+    // 落点要是在 onCancel 里清掉就没了，所以取消时先把它抄到 `pendingMemberDrop`。
+    const md = memberDrop.value || pendingMemberDrop;
+    const memberId = dragMemberId;
+    pendingMemberDrop = null;
+    logDrag({ surface: 'exp-list', phase: 'member-drop', id: memberId, hit: md, gid: dragMemberGid });
+    memberDrop.value = null;
+    if (memberId && md && md.gid === dragMemberGid && md.id !== memberId) {
+      void reorderMember(memberId, md.id, md.after);
+      return;
+    }
     const onto = ontoId && ontoId !== id ? ontoId : null;
     if (onto) mergeRows(id, onto);
     else dropRow(id, groupKey, gap);
   },
-  onCancel: () => { dragId.value = null; drop.value = null; groupHover.value = null; },
+  onCancel: () => {
+    pendingMemberDrop = memberDrop.value;
+    dragId.value = null; drop.value = null; groupHover.value = null; memberDrop.value = null;
+  },
 });
 
 function onRowDown(ev, row) {
   // 面子卡：整摞挪
   dragMemberId = null;
+  dragMemberGid = '';
   sorter.down(ev, row.anchor);
 }
 
-/** 组员行：默认还是整摞挪（跟以前一致），但**拖到这一摞外面**就把这一条拆出来 */
+/** 组员行：**在同一摞里挪 = 换位置**；拖到这一摞外面才把这一条拆出去 */
 function onMemberDown(ev, row, m) {
   dragMemberId = Number(m.id);
+  dragMemberGid = row.gid;
+  memberDrop.value = null;
+  pendingMemberDrop = null;
+  const track = (e) => { memberDrop.value = hitMember(e.clientX, e.clientY); };
+  const off = () => {
+    window.removeEventListener('mousemove', track, true);
+    window.removeEventListener('mouseup', off, true);
+  };
+  window.addEventListener('mousemove', track, true);
+  window.addEventListener('mouseup', off, true);
   sorter.down(ev, row.anchor);
+}
+
+/**
+ * 组员行换位置：存到组里（`exp_groups.order_json`），**排第一的那条就是基准**。
+ * 只是顺序，不动任何记录内容。
+ */
+async function reorderMember(fromId, toId, after) {
+  const row = rows.value.find((r) => (r.members || []).some((m) => Number(m.id) === fromId));
+  if (!row) return;
+  const ids = row.members.map((m) => Number(m.id)).filter((id) => id !== fromId);
+  const at = ids.indexOf(toId);
+  if (at < 0) return;
+  ids.splice(after ? at + 1 : at, 0, fromId);
+  try {
+    await api.orderGroup(row.gid, ids);
+    await loadList();
+  } catch (e) {
+    toast(e.message || '调不了顺序', 'err');
+  }
 }
 
 /** 点卡片：拖完那一下的 click 不要跳页面 */
@@ -408,6 +485,26 @@ function goRow(id) {
  */
 function shortDate(d) {
   return String(d || '').replace(/^\d{4}-/, '');
+}
+
+/**
+ * 组员行的先后：组里存了 `order_json`（手动拖过）就按它，没存过 / 里面的 id 已经不在组里
+ * 就退回「创建先后」。**跟日期无关**——日期只是卡片角上的数，排法由人定。
+ */
+function sortMembers(ms) {
+  let ord = [];
+  const raw = String((ms[0] || {}).group_order || '').trim();
+  if (raw) {
+    try {
+      const a = JSON.parse(raw);
+      if (Array.isArray(a)) ord = a.map(Number);
+    } catch { /* 坏 JSON 当没存过 */ }
+  }
+  const rank = (m) => {
+    const i = ord.indexOf(Number(m.id));
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  return [...ms].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
 }
 function groupInfo(row) {
   const ms = row.members || [];
@@ -779,7 +876,14 @@ function onStackFace(row) {
                 v-for="m in row.members"
                 :key="m.id"
                 class="exp-card is-member"
+                :class="{
+                  'drop-before': memberDrop && memberDrop.gid === row.gid && memberDrop.id === m.id && !memberDrop.after,
+                  'drop-after': memberDrop && memberDrop.gid === row.gid && memberDrop.id === m.id && memberDrop.after,
+                  'is-dragged-member': dragMemberId === Number(m.id) && dragId === row.anchor,
+                }"
                 :aria-current="m.id === activeId() ? 'true' : 'false'"
+                :data-member-id="m.id"
+                :data-member-gid="row.gid"
                 @mousedown="onMemberDown($event, row, m)"
                 @click="router.push(`/e/${m.id}`)"
                 @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length, onRenameGroup: () => renameGroup(row) })"

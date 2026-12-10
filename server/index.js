@@ -764,6 +764,7 @@ function listExperiments(query) {
            e.group_id, e.kind,
            (SELECT kind FROM exp_groups eg WHERE eg.id = e.group_id) AS group_kind,
            (SELECT title FROM exp_groups eg WHERE eg.id = e.group_id) AS group_title,
+           (SELECT order_json FROM exp_groups eg WHERE eg.id = e.group_id) AS group_order,
            (SELECT COUNT(*) FROM experiments g WHERE g.group_id = e.group_id AND e.group_id <> '') AS group_size,
            (SELECT group_concat(x.sig, '|') FROM (
               -- 变量行（配体 [L]）用占位符进签名：卡片上才写得出「[L]」，而不是拿第一个值冒充改动
@@ -3077,9 +3078,9 @@ route('PUT', '/api/experiments/:id', async (req, res, params) => {
 
   if (body.code !== undefined) {
     const code = str(body.code).trim();
+    // 编号允许重复（用户：「只要实验有唯一 id 不重复就行了」）——它只是纸上那个号，
+    // 两条写同一个号不算错，所以这里只改、不查重。
     if (code && code !== db.prepare('SELECT code FROM experiments WHERE id = ?').get(id).code) {
-      const clash = db.prepare('SELECT 1 AS x FROM experiments WHERE code = ? AND id <> ?').get(code, id);
-      if (clash) return fail(res, 409, `编号 ${code} 已被占用`);
       sets.push('code = ?');
       values.push(code);
     }
@@ -3763,6 +3764,28 @@ route('POST', '/api/groups/adopt', async (req, res) => {
     throw err;
   }
   ok(res, { group_id: groupId, count: ids.length });
+});
+
+/**
+ * 组员行的顺序：卡片里那几条谁排第一（第一行 = 基准那条）。
+ * 存一个 id 数组就行——组员换组、删记录时按「还在组里的」过滤，失效的号自然掉出去。
+ */
+route('POST', '/api/groups/:id/order', async (req, res, params) => {
+  const gid = str(params.id);
+  const g = db.prepare('SELECT id FROM exp_groups WHERE id = ?').get(gid);
+  if (!g) return fail(res, 404, '这个平行组不在了');
+  const members = db.prepare('SELECT id FROM experiments WHERE group_id = ? ORDER BY id').all(gid).map((r) => r.id);
+  const body = await readJson(req);
+  const want = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter((n) => Number.isFinite(n));
+  const live = new Set(members);
+  const ordered = want.filter((id) => live.has(id));
+  for (const id of members) if (!ordered.includes(id)) ordered.push(id);   // 没点到的按创建先后垫在后面
+  db.prepare('UPDATE exp_groups SET order_json = ?, updated_at = ? WHERE id = ?').run(
+    JSON.stringify(ordered),
+    nowISO(),
+    gid
+  );
+  ok(res, { group_id: gid, order: ordered });
 });
 
 /* --- screenings --- */

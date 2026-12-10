@@ -68,8 +68,9 @@ function listDiff(base, m) {
   // 基准那条的投料表要是压根没填（老记录只剩空行 / 只有溶剂），拿它比会把整张表都标成「加」——
   // 那不是改动，跳过；用户要的只是「改动部分」。
   const baseFilled = Object.values(a).some((r) => String(r.role || '') !== '溶剂' && String(r.name || '').trim());
-  const baseSub = String(base.substrates || '').trim();
-  if (baseSub && baseSub !== String(m.substrates || '').trim()) diffs.push('底物');
+  // 底物换了**不单独报一颗「底物」**：底物本来就是投料表里的一行，下面那段会写成
+  // 「苄基氨基环丁酮 → OH-sub」，比一个光秃秃的「底物」说得清楚，两颗并排纯属重复
+  // （用户圈出来要求去掉那颗「底物」）。
   // 投料表：签名一样就跳过；不一样就点出「加 / 去 / 当量」哪种变化
   if (baseFilled && String(base.reagent_sig || '') !== String(m.reagent_sig || '')) {
     const nm = (r) => r.name || '（未命名）';
