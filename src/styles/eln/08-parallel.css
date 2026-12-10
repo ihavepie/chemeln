@@ -1287,7 +1287,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
    已完成是常态，用中性灰底，反而让异常更快跳出来。 */
 /* 「已完成」用**冷石板**（青灰），不是绿：`--ok` 那套冷绿在暖米色纸上就是"中毒"感，
    但纯灰又太糊。青灰既跟暖调拉开、也不抢眼。 */
-.tag.ok { background: #e2e7ec; color: #3d4d59; }
+.tag.ok { background: #e3dbcb; color: #4e4838; }
 
 /* 组员行里只留两枚胶囊（状态 · 改了什么），**分类和反应类型降成纯文字**：
    一行挂四个胶囊时形状和底色几乎一样，扫起来是一串色块；而且胶囊在 UI 里暗示"能点"，
@@ -1298,7 +1298,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 .exp-card.is-member .cat-tag,
 .exp-card.is-member .stack-rxn,
 .exp-card.is-member .tag.is-rxn {
-  background: #eae5d9;
+  background: #f0ebdf;
   border-radius: 3px;
   padding: 0 5px;
   font-family: var(--sans);
@@ -1306,7 +1306,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   line-height: 15px;
   letter-spacing: 0;
   text-transform: none;
-  color: #59544a;
+  color: #6b6455;
 }
 
 /* 组员行的「题目 —— 描述」：**只把那段空白收短**，不取消稿纸的排法。

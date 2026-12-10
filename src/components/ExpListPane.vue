@@ -938,7 +938,9 @@ onBeforeUnmount(() => {
                   <!-- 面子卡瘦身以后，分类这种「每条也能看」的信息就落在组员行上 -->
                   <span v-if="!grouping && catName(m)" class="cat-tag">{{ catName(m) }}</span>
                   <span class="tag" :class="STATUS_TONE[m.status]" style="font-size: 9px; padding: 1px 6px">{{ m.status }}</span>
-                  <span v-if="rxnDesc(m)" class="stack-rxn">{{ rxnDesc(m) }}</span>
+                  <!-- 组员行不再显示「记录类型」（条件筛选 / 试反应）：它跟分类、组头的信息重复，
+                       而且跟状态 / 反应类型 / 改动并排时永远挤成两行（「移除组分」孤零零掉到下一行）。
+                       类型在记录页抬头和面子卡上都有。 -->
                   <span v-if="rxnType(m)" class="tag is-rxn">{{ rxnType(m) }}</span>
                   <span
                   v-if="(!m.diffs || !m.diffs.length) && m.variant !== '改：规模'"
