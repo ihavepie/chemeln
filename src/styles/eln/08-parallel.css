@@ -1233,34 +1233,28 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   color: var(--ink-4);
 }
 
-/* 组员行之间放一个**居中的「—·—」记号**（不是一条贯穿的横线）：
-   用户：「所以就 -·- 这样呢，类似这样」。整行铺满的点划线还是一道「表格分隔线」，
-   而组员行本来就是一张纸里的几条——只需要在缝里点一下「这里是两条」，不需要划线。
-   一个记号 = 40px 宽：15 划 + 4 空 + 2 点 + 4 空 + 15 划，居中（行本身一点不动，
-   行间距还是 6px，记号画在缝的正中 = `top: -3px`）。颜色回到 #c9c2b2：
-   26px 那版在真机上（行高 ~56px）看着就是一个小点，得给到 40px + 深一档才像「—·—」。
-   第一条上面不加（它紧贴面子卡的小签行），最后一条下面不加。 */
+/* 组员行之间：一条**两头渐隐的细线**（不是贯穿的实线，也不是居中的记号）。
+   三版都试过：铺满实线 = 表格行线，抢注意力；居中「—·—」 = 放大到 40px 后成了装饰花纹
+   （每摞里重复 4 次就是 4 个花点）。现在这版是两端渐隐：中间 72% 看得见是一条分界，
+   两头淡掉，所以没有「线扎到卡片边」的硬口，也不会被读成一条表格线。
+   行本身一点不动：线还是画在行间 6px 缝的正中（`top: -3px`），左右跟文字一样缩进 9px。 */
 .stack-members > .exp-card.is-member + .exp-card.is-member {
   position: relative;
-  /* **行自己的 padding / margin 一点不动**（用户：别为了线条去改内边距）。 */
   border-top: none;
 }
 .stack-members > .exp-card.is-member + .exp-card.is-member::before {
   content: '';
   position: absolute;
-  left: 50%;
-  right: auto;
-  width: 40px;
-  margin-left: -20px;
+  left: 9px;
+  right: 9px;
   top: -3px;      /* 容器 gap 6px 的正中（行本身没动） */
   height: 1px;
   background-image: linear-gradient(
     90deg,
-    #c9c2b2 0 15px,
-    transparent 15px 19px,
-    #c9c2b2 19px 21px,
-    transparent 21px 25px,
-    #c9c2b2 25px 40px
+    rgba(201, 194, 178, 0) 0%,
+    #c9c2b2 14%,
+    #c9c2b2 86%,
+    rgba(201, 194, 178, 0) 100%
   );
   pointer-events: none;
 }
