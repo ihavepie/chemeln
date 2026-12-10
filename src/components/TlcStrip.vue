@@ -15,6 +15,8 @@ const props = defineProps({
   /** 图片下面给不给写一行说明（实验照片 / 文献图用；TLC 不写） */
   captions: Boolean,
   capPlaceholder: { type: String, default: '图注，如：滴加 10 min 后' },
+  /** 这一类允不允许混进 PDF（只有文献那块要：文献原文常常就是一份 PDF，跟图一起排在那儿） */
+  pdf: Boolean,
   onCaption: Function,
 });
 
@@ -33,17 +35,28 @@ function onCaptionCommit(s, ev) {
   if (props.onCaption) props.onCaption(s.id, v);
 }
 
+const nameOf = (s) => String(s.original_name || s.filename || '');
+const IMG_RE = /\.(png|jpe?g|gif|webp)$/i;
+const isPdf = (s) => /\.pdf$/i.test(nameOf(s));
+
 const shots = computed(() =>
   props.attachments.filter(
-    (a) => a.category === props.category && /\.(png|jpe?g|gif|webp)$/i.test(a.original_name || a.filename)
+    (a) => a.category === props.category && (IMG_RE.test(nameOf(a)) || (props.pdf && isPdf(a)))
   )
 );
 </script>
 
 <template>
   <div class="tlc-strip" :data-state="shots.length ? 'has' : 'empty'" @mouseenter="onHover && onHover(category)" @mouseleave="onHover && onHover('')">
-    <figure v-for="s in shots" :key="s.id" class="tlc-shot" :class="{ 'has-cap': captions }">
-      <img :src="`/api/files/${s.id}`" alt="" @click="onOpen(s.id)" />
+    <figure v-for="s in shots" :key="s.id" class="tlc-shot" :class="{ 'has-cap': captions, 'is-pdf': isPdf(s) }">
+      <img v-if="!isPdf(s)" :src="`/api/files/${s.id}`" alt="" @click="onOpen(s.id)" />
+      <!-- PDF 没法当图画，也给不了缩略图（不想为一张缩略图引 pdf.js）：给一张纸片卡，
+           点开走附件预览（Safari 自带的阅读器，能翻页 / 搜字），打印时只留文件名 -->
+      <button v-else type="button" class="pdf-card" :title="nameOf(s)" @click="onOpen(s.id)">
+        <Icon name="file" :size="17" />
+        <span class="pdf-name">{{ nameOf(s) }}</span>
+        <span class="pdf-open">打开</span>
+      </button>
       <button v-if="!locked" class="tlc-x" title="删除" @click.stop="onDelete(s.id)"><Icon name="x" :size="11" /></button>
       <input
         v-if="captions"

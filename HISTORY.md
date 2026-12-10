@@ -1,3 +1,21 @@
+## 2026-12-10 文献页能贴 PDF + 组员顺序只认一处
+
+- **组员顺序铺开**：`order_json` 原来只有中栏卡片堆认，卡片墙（`ExpGrid`）、记录页平行书签
+  （`groupMembers`）、条件筛选的基准行（`listGroupTables`）都还按 id 最小排，拖完顺序两边对不上。
+  现在前端 `src/lib/groupsort.js`、服务端 `sortGroupRows()` 各一份，**排第一的那条就是基准**；
+  组里没排过 / 存的号已失效（换组、删记录）退回创建先后。`test/groupsort.test.js` 6 条钉住这几种情况。
+- **文献页能贴 PDF**：文献那块原来只认 png/jpg（`TlcStrip` 按扩展名滤），PDF 传上去等于看不见。
+  现在 `TlcStrip` 多了个 `pdf` 开关：`literature` 类里的 PDF 渲染成一张纸片卡（文件名 + 打开），
+  点开仍走 `FilePreview`（Safari 自带阅读器翻页 / 搜字），打印只留文件名、藏掉「打开」。
+  **不给 PDF 缩略图是有意的**——为一张首页图引 pdf.js 不值当（11 MB 的 Indigo 是前车之鉴）。
+- 选择文件的 `accept` 按类别给：文献那块 `image/*,application/pdf`，其余仍只给图片。
+- **第 3 页存不存在也认条件对照表**：以前只认 `lit_note` 和文献图，只填了「文献里的标准条件」
+  反而打印不出这一页。`litHasContent` 现在读 `litCond`，**所以它必须排在 `litCond` 声明之后**
+  （写前面就是 TDZ 白屏，跟 `sheetFx` 那个坑同一类）。
+- 验证：临时记录传一张 551 B 的 PDF（存成 `EXP-1_…_Lit.pdf`，`/api/files/:id` 回 `application/pdf`）→
+  验完彻底删除、`data/attachments/357` 已清；`/api/groups` 和 `/api/experiments/:id` 的 siblings
+  都按 `[183,311,328,318]` 排了；`check` 84 绿、`check:types` 0 错、`check:data` 干净。
+
 ## 2026-12-10 组员行手排 + 编号可改可重复 + 几处卡片上的措辞
 
 - **空行不再被填成「1 当量」**。新建记录第一行那颗「落笔格子」原来带 `eq: 1`，`recomputeAll()` 里

@@ -77,6 +77,8 @@
   .tlc-shot { break-inside: avoid; }
   .tlc-strip { min-height: 0; }
   .tlc-strip[data-state="has"] .tlc-empty { display: none !important; }
+  /* 文献 PDF 那张纸片卡打印时只留文件名：「打开」是屏幕上的操作，印在纸上没意义 */
+  .pdf-open { display: none !important; }
   .sheet .scheme-slot { height: 120px; min-height: 120px; }
   .sheet .rtable .rtable-add { display: none !important; }
   .sheet #rtable colgroup col:last-child { width: 0 !important; }

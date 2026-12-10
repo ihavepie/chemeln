@@ -419,6 +419,39 @@
 .sec-shots.is-lit .tlc-shot img { width: 200px; height: 140px; }
 .sec-shots.is-lit .tlc-cap { width: 200px; }
 .sec-shots.is-lit .tlc-empty { width: 200px; height: 140px; }
+/* 文献那块也能放文献原文（PDF）：纸片卡一张，文件名 + 「打开」，点开走附件预览。
+   不给缩略图是有意的——为一张首页缩略图引 pdf.js 不值当（11 MB 的 Indigo 前车之鉴）。 */
+.pdf-card {
+  width: 100%;
+  height: 132px;
+  border: none;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  cursor: pointer;
+  color: var(--ink-4);
+}
+.pdf-card:hover { color: var(--accent); }
+.pdf-name {
+  max-width: 100%;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--ink-2);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.pdf-card:hover .pdf-name { color: var(--ink); }
+.pdf-open { font-size: 9px; letter-spacing: 0.1em; color: var(--ink-4); }
+.sec-shots.is-lit .tlc-shot.is-pdf .pdf-card { width: 200px; height: 140px; }
 .tlc-cap {
   width: 100%; margin-top: 3px; border: none; border-bottom: 1px dashed var(--line-2);
   background: transparent; font-size: 10px; color: var(--ink-2); padding: 1px 2px; text-align: center;

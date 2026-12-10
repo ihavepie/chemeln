@@ -65,12 +65,6 @@ onUiMerged(() => {
 function pageExists(p) {
   return pageTabs.value.includes(Number(p));
 }
-/* 第 3 页（文献）有没有内容：没内容时打印 / 存 PDF 不带这一页，不留一张白纸 */
-const litHasContent = computed(
-  () =>
-    String(fields.lit_note || '').trim() !== '' ||
-    (exp.value?.attachments || []).some((a) => a.category === 'literature')
-);
 const hovered = ref('');
 const statusMenu = ref(false);
 const rxnMenu = ref(false);   // 抬头「反应类型」那格的候选菜单
@@ -149,6 +143,15 @@ const litOurs = computed(() => {
     yield: fields.yield_pct == null || fields.yield_pct === '' ? '' : `${fields.yield_pct}%`,
   };
 });
+
+/* 第 3 页（文献）有没有内容：没内容时打印 / 存 PDF 不带这一页，不留一张白纸。
+   条件对照表填了、图 / PDF 传了、差别写了，都算有内容（只填「出处」不算——那在第 1 页抬头也有）。 */
+const litHasContent = computed(
+  () =>
+    String(fields.lit_note || '').trim() !== '' ||
+    Object.values(litCond).some((v) => String(v || '').trim() !== '') ||
+    (exp.value?.attachments || []).some((a) => a.category === 'literature')
+);
 
 /**
  * 条件组：一次筛选批次里的 N 个条件（本记录内的「小筛选表」）。
@@ -1513,6 +1516,8 @@ function pickFile(category) {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
+  // 文献那块要能选文献原文（PDF）；其余几块只要图，别让选择器里冒出一堆 .dx / .mnova
+  input.accept = category === 'literature' ? 'image/*,application/pdf' : 'image/*';
   input.onchange = async () => {
     const files = Array.from(input.files || []);
     if (!files.length) return;
@@ -3353,10 +3358,11 @@ const previewMeta = computed(() => ({
                 />
               </label>
               <div class="op-shots">
-                <span class="op-cap">文献图</span>
+                <span class="op-cap">文献图 / PDF</span>
                 <div class="sec-shots is-lit" @mouseenter="onHover('literature')" @mouseleave="onHover('')">
                   <TlcStrip
                     category="literature"
+                    pdf
                     captions
                     cap-placeholder="图注，如：文献 Table 2 / Scheme 1"
                     :attachments="exp.attachments || []"
@@ -3372,7 +3378,7 @@ const previewMeta = computed(() => ({
               </div>
             </section>
             <div class="sheet-foot noprint">
-              <span class="hint">文献那一列手填；右边「我们这条」是从本记录的投料表和条件自动算的，改记录它就跟着变。</span>
+              <span class="hint">图直接 ⌘V 贴进来；PDF 和图片都点「＋」选。文献那列手填，右边「我们这条」是自动算的。</span>
             </div>
           </article>
 
