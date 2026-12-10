@@ -2342,9 +2342,9 @@ async function leaveGroup() {
     const r = await api.ungroupExperiment(exp.value.id);
     exp.value = { ...exp.value, group_id: '' };
     await Promise.all([loadList(), loadBoot()]);
-    toast(r && r.dissolved ? '已移出平行组（这组剩不到两条，一起解散了）' : '已移出平行组，这条现在是普通卡片');
+    toast(r && r.dissolved ? '已移出平行组（本组不足两条，整组一并解散）' : '已移出平行组');
   } catch (e) {
-    toast(e.message || '移不出来', 'err');
+    toast(e.message || '未能移出平行组', 'err');
   }
 }
 
@@ -2824,11 +2824,13 @@ const previewMeta = computed(() => ({
                 <button @click="snapshotBundle(); closeMore()"><Icon name="folder" :size="13" /> 打包 ZIP</button>
               </div>
             </div>
-            <button @click="duplicate(); moreMenu = false"><Icon name="copy" :size="13" /> 复制</button>
-            <button @click="editCode()"><Icon name="hash" :size="13" /> 改编号…</button>
+            <button @click="duplicate(); moreMenu = false"><Icon name="copy" :size="13" /> 创建副本</button>
+            <button :disabled="exp.locked" title="锁定的记录不能改编号" @click="editCode()"><Icon name="hash" :size="13" /> 修改编号…</button>
             <button @click="undoSave()"><Icon name="undo" :size="13" /> 撤销上次保存</button>
             <button @click="newParallel()"><Icon name="plus" :size="13" /> 新建平行实验</button>
-            <button v-if="exp.group_id" @click="leaveGroup()"><Icon name="arrow-left" :size="13" /> 移出平行组</button>
+            <button v-if="exp.group_id" :disabled="exp.locked" title="锁定的记录不能移出平行组" @click="leaveGroup()">
+              <Icon name="arrow-left" :size="13" /> 移出平行组
+            </button>
             <button @click="openProductBind()"><Icon name="molecule" :size="13" /> 绑定产物…</button>
             <button @click="openPrevPick()"><Icon name="arrow-left" :size="13" /> 接上一步…</button>
             <button v-if="prevExp" @click="unlinkPrev(); moreMenu = false"><Icon name="x" :size="13" /> 断开上一步（{{ prevExp.code }}）</button>
@@ -2836,7 +2838,7 @@ const previewMeta = computed(() => ({
               <Icon name="molecule" :size="13" /> {{ fields.chain_draw ? '只画这一段（不连起来）' : '反应式连上一步一起画' }}
             </button>
             <div class="menu-sep" />
-            <button class="menu-danger" @click="removeExperiment(); moreMenu = false">
+            <button class="menu-danger" :disabled="exp.locked" title="锁定的记录不能删除" @click="removeExperiment(); moreMenu = false">
               <Icon name="trash" :size="13" /> 移入回收站
             </button>
           </div>

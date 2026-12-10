@@ -7,7 +7,8 @@ import { reactive } from 'vue';
  */
 export const ctxMenu = reactive({ open: false, x: 0, y: 0, items: [], pick: null });
 
-/** 菜单项：{ key, label, icon, hint, danger }；分隔线用 CTX_SEP */
+/** 菜单项：{ key, label, icon, hint, danger, disabled }；分隔线用 CTX_SEP
+ *  `disabled` = 现在做不了（比如记录锁定了），画淡、点了不动作——比让人点完吃一个报错清楚。 */
 export const CTX_SEP = { sep: true };
 
 export function openCtxMenu(ev, items, pick) {

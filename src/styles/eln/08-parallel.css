@@ -863,6 +863,12 @@
 .ctx-opt.is-danger { color: var(--bad); }
 .ctx-opt.is-danger .ctx-icon { color: #c58b8a; }
 .ctx-opt.is-danger:hover { background: var(--bad-soft); color: var(--bad); }
+/* 现在做不了的那项（记录锁定了之类）：淡下去、点了不反应，别让人点完才吃一个 423 */
+.ctx-opt.is-disabled,
+.ctx-opt.is-disabled:hover { background: none; color: var(--ink-4); cursor: default; }
+.ctx-opt.is-disabled .ctx-icon,
+.ctx-opt.is-disabled:hover .ctx-icon { color: #c9c7c0; }
+.ctx-opt.is-disabled .ctx-hint { color: #c2c0b9; }
 .ctx-sep { height: 1px; margin: 2px 2px; background: #f1f0ec; }
 
 /* 锁定的记录：编号后面一枚小锁（原来 meta 里那句「已锁定」改用图标，不占那行地方） */

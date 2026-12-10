@@ -3356,6 +3356,8 @@ route('POST', '/api/experiments/:id/parallel', async (req, res, params) => {
   const src = getExperiment(Number(params.id));
   if (!src) return fail(res, 404, '实验不存在');
   if (src.locked) return fail(res, 423, '实验已锁定');
+  // 新建的平行实验会并进源记录那个组：组里有锁定的记录就不动（组锁 = 整组只读）
+  if (src.group_id && !assertGroupUnlocked(res, src.group_id)) return;
   const body = await readJson(req);
   const prefix = projectPrefix(src.project);
   const ts = nowISO();
@@ -3716,11 +3718,31 @@ route('GET', '/api/groups', async (req, res, params, url) => {
   ok(res, { items, auto, total: items.length });
 });
 
+/**
+ * 锁定的记录 = 只读。**改组也算改记录**：解散 / 移出 / 起名 / 并组 / 重排都会动到组员的
+ * `group_id` 或「谁是基准」，锁着的那条等于被绕过。所以组里只要有一条锁着，整组的
+ * 结构操作一律拦下来，让用户先解锁——别偷偷解锁再干活（用户：「锁定之后就没法删、没法改」）。
+ */
+function lockedMemberCodes(gid) {
+  return db
+    .prepare('SELECT code FROM experiments WHERE group_id = ? AND locked = 1 ORDER BY id')
+    .all(str(gid))
+    .map((r) => r.code);
+}
+function assertGroupUnlocked(res, gid) {
+  const codes = lockedMemberCodes(gid);
+  if (!codes.length) return true;
+  const who = codes.slice(0, 3).join('、') + (codes.length > 3 ? ' 等' : '');
+  fail(res, 423, `这一组有 ${codes.length} 条记录已锁定（${who}），先解除锁定`);
+  return false;
+}
+
 /* 平行组的「总题目」：`exp_groups.title`（一摞卡片顶上的那个名字）。空串 = 清掉。
    自动匹配的组（`auto:`）还没 group_id，得先「收成平行组」。 */
 route('PUT', '/api/groups/:id', async (req, res, params) => {
   const id = str(params.id);
   if (!id || id.startsWith('auto:')) return fail(res, 400, '自动匹配的那几摞要先「收成平行组」才能起名字');
+  if (!assertGroupUnlocked(res, id)) return;
   const body = await readJson(req);
   const title = str(body.title).trim().slice(0, 80);
   const exists = db.prepare('SELECT 1 AS x FROM experiments WHERE group_id = ? LIMIT 1').get(id);
@@ -3747,6 +3769,7 @@ route('POST', '/api/experiments/:id/ungroup', async (req, res, params) => {
   if (!row) return fail(res, 404, '实验不存在');
   const gid = str(row.group_id);
   if (!gid) return ok(res, { group_id: '', dissolved: false });
+  if (!assertGroupUnlocked(res, gid)) return;
   const ts = nowISO();
   db.prepare("UPDATE experiments SET group_id = '', updated_at = ? WHERE id = ?").run(ts, id);
   const rest = db.prepare('SELECT id FROM experiments WHERE group_id = ?').all(gid);
@@ -3766,6 +3789,7 @@ route('POST', '/api/experiments/:id/ungroup', async (req, res, params) => {
 route('POST', '/api/groups/:id/dissolve', async (req, res, params) => {
   const gid = str(params.id);
   if (!gid || gid.startsWith('auto:')) return fail(res, 400, '自动匹配的那几摞本来就不是正式的组');
+  if (!assertGroupUnlocked(res, gid)) return;
   const rows = db.prepare('SELECT id FROM experiments WHERE group_id = ?').all(gid);
   if (!rows.length) return ok(res, { count: 0 });
   const ts = nowISO();
@@ -3792,6 +3816,14 @@ route('POST', '/api/groups/adopt', async (req, res) => {
   const joined = into ? db.prepare('SELECT 1 AS x FROM experiments WHERE group_id = ? LIMIT 1').get(into) : null;
   if (into && !joined) return fail(res, 404, '要并进去的那个平行组已经没有了');
   if (!into && ids.length < 2) return fail(res, 400, '至少要两条才能成一组');
+  // 并进哪个组、以及要挪的那几条，只要有一方锁着就不动（并组会改 group_id 和「谁是基准」）
+  if (into && !assertGroupUnlocked(res, into)) return;
+  const lockedRows = db
+    .prepare(`SELECT code FROM experiments WHERE id IN (${ids.map(() => '?').join(',')}) AND locked = 1`)
+    .all(...ids);
+  if (lockedRows.length) {
+    return fail(res, 423, `有 ${lockedRows.length} 条记录已锁定（${lockedRows.map((r) => r.code).join('、')}），先解除锁定`);
+  }
   const groupId = joined ? into : `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const ts = nowISO();
   db.exec('BEGIN');
@@ -3819,6 +3851,8 @@ route('POST', '/api/groups/:id/order', async (req, res, params) => {
   const gid = str(params.id);
   const g = db.prepare('SELECT id FROM exp_groups WHERE id = ?').get(gid);
   if (!g) return fail(res, 404, '这个平行组不在了');
+  // 顺序决定「谁是基准」，锁着的时候动它等于改那条记录的条件对比
+  if (!assertGroupUnlocked(res, gid)) return;
   const members = db.prepare('SELECT id FROM experiments WHERE group_id = ? ORDER BY id').all(gid).map((r) => r.id);
   const body = await readJson(req);
   const want = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter((n) => Number.isFinite(n));

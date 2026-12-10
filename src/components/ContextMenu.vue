@@ -65,6 +65,7 @@ async function place() {
 
 function choose(it) {
   if (it.sub) return;      // 带子菜单的那一行：点一下不动作，靠悬停展开
+  if (it.disabled) return; // 灰掉的那项：连菜单都不收，让人看清为什么不能点
   const run = ctxMenu.pick;
   hideSub();
   closeCtxMenu();
@@ -139,7 +140,8 @@ onBeforeUnmount(() => {
           v-else
           type="button"
           class="ctx-opt"
-          :class="{ 'is-danger': it.danger }"
+          :class="{ 'is-danger': it.danger, 'is-disabled': it.disabled }"
+          :disabled="!!it.disabled"
           role="menuitem"
           @click="choose(it)"
           @pointerenter="showSub(it, $event)"
@@ -169,7 +171,8 @@ onBeforeUnmount(() => {
           v-else
           type="button"
           class="ctx-opt"
-          :class="{ 'is-danger': it.danger }"
+          :class="{ 'is-danger': it.danger, 'is-disabled': it.disabled }"
+          :disabled="!!it.disabled"
           role="menuitem"
           @click="choose(it)"
         >

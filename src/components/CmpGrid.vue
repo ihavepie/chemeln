@@ -131,8 +131,8 @@ function groupMenu(ev, g) {
   openCtxMenu(
     ev,
     [
-      { key: 'only', label: `只看「${g.name}」`, icon: 'search' },
-      { key: 'add', label: '在这里新建化合物', icon: 'plus' },
+      { key: 'only', label: `筛选「${g.name}」`, icon: 'search' },
+      { key: 'add', label: '在此分类新建化合物', icon: 'plus' },
       CTX_SEP,
       { key: 'rename', label: '重命名分类', icon: 'edit' },
       { key: 'delete', label: '删除分类', icon: 'trash', danger: true },

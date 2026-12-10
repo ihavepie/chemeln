@@ -28,10 +28,10 @@ async function copyText(text, label) {
 async function editCode(it) {
   const cur = it.code || '';
   const v = await prompt({
-    title: `编号 ${cur} 改成：`,
+    title: `修改编号（当前 ${cur}）`,
     placeholder: '照纸本上写的填，比如 SJ-2-24',
     value: cur,
-    confirmText: '改编号',
+    confirmText: '保存',
   });
   if (!v || v === cur) return;
   try {
@@ -137,26 +137,45 @@ export function experimentMenu(ev, it, router, opts = {}) {
   items.push(
     { key: 'open', label: '打开记录', icon: 'file' },
     { key: 'parallel', label: '新建平行实验', icon: 'plus' },
-    { key: 'duplicate', label: '复制这条实验', icon: 'copy' },
-    { key: 'lock', label: it.locked ? '解锁（恢复可编辑）' : '锁定（此后只读）', icon: it.locked ? 'unlock' : 'lock' },
+    { key: 'duplicate', label: '创建副本', icon: 'copy' },
+    {
+      key: 'lock',
+      label: it.locked ? '解除锁定' : '锁定记录',
+      icon: it.locked ? 'unlock' : 'lock',
+      hint: it.locked ? '之后可编辑' : '只读 · 不能删改',
+    },
     { key: 'copycode', label: '复制编号', icon: 'hash', hint: it.code },
-    { key: 'newcode', label: '改编号…', icon: 'edit', hint: '对上纸本上的号' },
+    { key: 'newcode', label: '修改编号…', icon: 'edit', hint: '对上纸本编号' },
     CTX_SEP,
-    { key: 'delete', label: size > 1 ? '只删这条' : '移入回收站', icon: 'trash', danger: true }
+    {
+      key: 'delete',
+      label: '移入回收站',
+      icon: 'trash',
+      danger: true,
+      // 锁定 = 只读，删除也拦住（服务端同样 423）；菜单里直接灰掉，别让人点完才吃报错
+      hint: it.locked ? '已锁定' : size > 1 ? '仅本条' : '可恢复',
+      disabled: !!it.locked,
+    }
   );
   // 一摞里：给这一组起个名字（存 exp_groups.title）；起了名字的卡片只显示名字、不再显示子实验标题
   if (size > 1 && typeof opts.onRenameGroup === 'function') {
-    items.push({ key: 'groupname', label: '给这一组起名 / 改名', icon: 'edit', hint: it.group_title || '' });
+    items.push({ key: 'groupname', label: '设置组名', icon: 'edit', hint: it.group_title || '' });
   }
   // 一摞里的某一条：不想再算平行就把这条拿出来（剩下不足两条会自动解散整组）
   if (size > 1 || it.group_id) {
-    items.push({ key: 'ungroup', label: '移出平行组（这条变回普通卡片）', icon: 'arrow-left' });
+    items.push({
+      key: 'ungroup',
+      label: '移出平行组',
+      icon: 'arrow-left',
+      hint: it.locked ? '已锁定' : '',
+      disabled: !!it.locked,
+    });
   }
   if (cat && cat.id != null) {
     items.push(
       CTX_SEP,
-      { key: 'here', label: `在「${cat.name}」里新建实验`, icon: 'plus' },
-      { key: 'onlyhere', label: `只看「${cat.name}」`, icon: 'search' }
+      { key: 'here', label: `在「${cat.name}」中新建实验`, icon: 'plus' },
+      { key: 'onlyhere', label: `筛选「${cat.name}」`, icon: 'search' }
     );
   }
   openCtxMenu(ev, items, (key) => {
@@ -181,11 +200,11 @@ export function experimentMenu(ev, it, router, opts = {}) {
 async function ungroupOne(it) {
   try {
     const r = await api.ungroupExperiment(it.id);
-    toast(r && r.dissolved ? '已移出平行组（这组剩不到两条，一起解散了）' : '已移出平行组');
+    toast(r && r.dissolved ? '已移出平行组（本组不足两条，整组一并解散）' : '已移出平行组');
     await loadList();
     await loadBoot();
   } catch (e) {
-    toast(e.message || '移不出来', 'err');
+    toast(e.message || '未能移出平行组', 'err');
   }
 }
 
@@ -193,18 +212,18 @@ async function ungroupOne(it) {
 async function dissolveGroup(row) {
   const n = (row.members || []).length;
   const yes = await confirm({
-    title: `解散这一组（${n} 条）？`,
+    title: `解散这个平行组（${n} 条）？`,
     body: '记录本身都保留，只是不再算平行组，会变成普通卡片。',
     confirmText: '解散',
   });
   if (!yes) return;
   try {
     await api.dissolveGroup(row.gid);
-    toast(`已解散这一组（${n} 条变回普通卡片）`);
+    toast(`已解散该平行组（${n} 条恢复为独立记录）`);
     await loadList();
     await loadBoot();
   } catch (e) {
-    toast(e.message || '解散不了', 'err');
+    toast(e.message || '未能解散平行组', 'err');
   }
 }
 
@@ -239,8 +258,8 @@ export function compoundMenu(ev, c, router, opts = {}) {
   if (cat && cat.id != null) {
     items.push(
       CTX_SEP,
-      { key: 'here', label: `在「${cat.name}」里新建化合物`, icon: 'plus' },
-      { key: 'onlyhere', label: `只看「${cat.name}」`, icon: 'search' }
+      { key: 'here', label: `在「${cat.name}」中新建化合物`, icon: 'plus' },
+      { key: 'onlyhere', label: `筛选「${cat.name}」`, icon: 'search' }
     );
   }
   openCtxMenu(ev, items, (key) => {
@@ -275,43 +294,67 @@ async function toggleGroupLock(row, router) {
   }
 }
 
-/** 整组移入回收站：锁着的先解锁（不然 DELETE 会被 423 拦掉） */
+/** 整组移入回收站：**锁着的不能删**（锁定=只读，连删除一起拦；以前这里是先解锁再删，等于锁没锁一样） */
 async function removeGroup(row, router) {
   const locked = row.members.filter((m) => m.locked);
+  if (locked.length) {
+    toast(`组里有 ${locked.length} 条记录已锁定（${locked.map((m) => m.code).join('、')}），先解除锁定`, 'warn');
+    return;
+  }
   const ok = await confirm({
-    title: `这一组 ${row.members.length} 条都移入回收站？`,
-    body: `${locked.length ? `其中 ${locked.length} 条是锁定的，会先解锁再删。` : ''}移入回收站后可以逐条恢复；彻底删除时才动磁盘上的附件。`,
+    title: `将这一组 ${row.members.length} 条记录移入回收站？`,
+    body: '记录移入回收站后可以逐条恢复；彻底删除时才动磁盘上的附件。',
     confirmText: `移入回收站（${row.members.length} 条）`,
     danger: true,
   });
   if (!ok) return;
   try {
     for (const m of row.members) await leaveIfOpen(router, 'editor', m.id);
-    for (const m of locked) await api.lock(m.id, false);
     for (const m of row.members) await api.deleteExperiment(m.id);
     await Promise.all([loadBoot(), loadList()]);
     toast(`这一组 ${row.members.length} 条已移入回收站`);
   } catch (e) {
-    toast(e.message || '删不掉这一组', 'err');
+    toast(e.message || '这一组没能移入回收站', 'err');
   }
 }
 
-/**
- * 卡片堆（那一摞的面子卡）上右键：只给**整组**的动作，不再列子实验——
- * 子实验的单独操作走它自己：右键组员小签 / 展开后的组员行（都走 experimentMenu）。
- * 破坏性动作排最后（用户点名要的）。
- */
 export function groupMenu(ev, row, router, opts = {}) {
   const n = row.members.length;
   const allLocked = row.members.every((m) => m.locked);
+  const anyLocked = row.members.some((m) => m.locked);
+  const why = '有锁定记录';
   const items = [
-    { key: 'groupname', label: '给这一组起名 / 改名', icon: 'edit', hint: row.face?.group_title || '' },
-    { key: 'parallel', label: '新建平行实验', icon: 'plus', hint: '加进这一组' },
-    { key: 'lockgroup', label: allLocked ? '解锁整组' : '锁定整组', icon: allLocked ? 'unlock' : 'lock', hint: `${n} 条` },
-    { key: 'copycodes', label: '复制整组编号', icon: 'hash' },
-    { key: 'dissolve', label: '解散这一组（都变回普通卡片）', icon: 'arrow-left', hint: `${n} 条` },
+    {
+      key: 'groupname',
+      label: '设置组名',
+      icon: 'edit',
+      hint: anyLocked ? why : row.face?.group_title || '',
+      disabled: anyLocked,
+    },
+    { key: 'parallel', label: '新建平行实验', icon: 'plus', hint: '归入本组' },
+    {
+      key: 'lockgroup',
+      label: allLocked ? '解除锁定（整组）' : '锁定整组',
+      icon: allLocked ? 'unlock' : 'lock',
+      hint: `${n} 条`,
+    },
+    { key: 'copycodes', label: '复制全部编号', icon: 'hash' },
+    {
+      key: 'dissolve',
+      label: '解散平行组',
+      icon: 'arrow-left',
+      hint: anyLocked ? why : `${n} 条`,
+      disabled: anyLocked,
+    },
     CTX_SEP,
-    { key: 'delgroup', label: '移入回收站（整组）', icon: 'trash', danger: true, hint: `${n} 条` },
+    {
+      key: 'delgroup',
+      label: '移入回收站',
+      icon: 'trash',
+      danger: true,
+      hint: anyLocked ? why : `${n} 条`,
+      disabled: anyLocked,
+    },
   ];
   openCtxMenu(ev, items, (key) => {
     if (key === 'groupname') return void opts.onRenameGroup?.();

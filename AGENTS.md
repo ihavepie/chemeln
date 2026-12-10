@@ -116,7 +116,7 @@
 - **代码风格**：Vue `<script setup>`；不引入 TypeScript；注释用中文、一两句话说明「为什么」；组件逻辑就地写，别为复用而过度抽象。
 - **样式放哪**：规则在 `src/styles/eln/<分片>.css`（01-base / 02-sheet / 03-sheet-2p / 04-print / 05-compounds / 06-v2 / 07-mobile / 08-parallel / 09-screening / 10-tail），`eln.css` 只剩 `@import` 清单、**顺序不能动**。新规则进所属分片，别都堆 10-tail。
 - **新功能往哪写**：交互在组件内、纯逻辑进 `src/lib/*`、数据字段走 `server/db.js` 的 `ensureColumn` 迁移 + `server/index.js` 路由 + `api.js` + `store.js`。
-- **交互底线**：弹窗点背景可关、点内容绝不可关；输入框不触发文字拖选；破坏性操作先弹确认并写清后果。
+- **交互底线**：弹窗点背景可关、点内容绝不可关；输入框不触发文字拖选；破坏性操作先弹确认并写清后果；**锁定 = 只读**——删除、改编号、附件上传都算改，**改组也算**（解散 / 移出 / 起名 / 并组 / 重排一律 423，`assertGroupUnlocked()` 一处收口）；菜单里做不了的项灰掉（`disabled`），别让人点完才吃报错。
 
 ## 6. 当前进度
 

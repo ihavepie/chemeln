@@ -227,12 +227,12 @@ async function mergeCards(id, targetId) {
   // 并进已有组只报拖的那张就够了。
   try {
     await api.adoptGroup(into ? ids : [...ids, ...dstIds], '', into);
-    pushUndo(into ? '并进那一组' : '并成一组', restoreGroups({ prev: prevGroups, reload: async () => { await loadList(); await loadBoot(); } }));
-    toast(into ? '已并进那一组' : `已把 ${ids.length + 1} 条并成一组`);
+    pushUndo(into ? '并入平行组' : '并成平行组', restoreGroups({ prev: prevGroups, reload: async () => { await loadList(); await loadBoot(); } }));
+    toast(into ? '已并入该平行组' : `已将 ${ids.length + 1} 条并为一个平行组`);
     await loadList();
     await loadBoot();
   } catch (e) {
-    toast(e.message || '并不到一起', 'err');
+    toast(e.message || '未能并组', 'err');
   }
 }
 
@@ -244,7 +244,7 @@ async function renameGroup(card) {
     return;
   }
   const next = await prompt({
-    title: '这一组的名字（留空 = 恢复显示子实验标题）',
+    title: '设置组名（留空 = 显示各条记录的标题）',
     value: card.it.group_title || '',
     placeholder: '例如：配体筛选（P(Cy)₃ → RuPhos）',
     allowEmpty: true,
@@ -307,8 +307,8 @@ function groupMenu(ev, g) {
   openCtxMenu(
     ev,
     [
-      { key: 'only', label: `只看「${g.name}」`, icon: 'search' },
-      { key: 'add', label: '在这里新建实验', icon: 'plus' },
+      { key: 'only', label: `筛选「${g.name}」`, icon: 'search' },
+      { key: 'add', label: '在此分类新建实验', icon: 'plus' },
       CTX_SEP,
       { key: 'rename', label: '重命名分类', icon: 'edit' },
       { key: 'delete', label: '删除分类', icon: 'trash', danger: true },

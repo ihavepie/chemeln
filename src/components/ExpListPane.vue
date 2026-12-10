@@ -254,8 +254,8 @@ const grouping = computed(() => !store.filters.category);
  */
 function catMenu(ev, sec) {
   const items = [
-    { key: 'only', label: `只看「${sec.name}」`, icon: 'search' },
-    { key: 'add', label: '在这里新建实验', icon: 'plus' },
+    { key: 'only', label: `筛选「${sec.name}」`, icon: 'search' },
+    { key: 'add', label: '在此分类新建实验', icon: 'plus' },
   ];
   if (sec.catId != null) {
     items.push(
@@ -556,12 +556,12 @@ async function mergeRows(anchor, targetAnchor) {
   // 新建一组时两张卡都要报上去（只报拖的那张会被服务端拒）
   try {
     await api.adoptGroup(into ? ids : [...ids, ...dstIds], '', into);
-    pushUndo(into ? '并进那一组' : '并成一组', restoreGroups({ prev: prevGroups, reload: async () => { await loadList(); await loadBoot(); } }));
-    toast(into ? '已并进那一组' : `已把 ${ids.length + dstIds.length} 条并成一组`);
+    pushUndo(into ? '并入平行组' : '并成平行组', restoreGroups({ prev: prevGroups, reload: async () => { await loadList(); await loadBoot(); } }));
+    toast(into ? '已并入该平行组' : `已将 ${ids.length + dstIds.length} 条并为一个平行组`);
     await loadList();
     await loadBoot();
   } catch (e) {
-    toast(e.message || '并不到一起', 'err');
+    toast(e.message || '未能并组', 'err');
   }
 }
 
@@ -679,7 +679,7 @@ async function renameGroup(row) {
     return;
   }
   const next = await prompt({
-    title: '这一组的名字（留空 = 恢复显示子实验标题）',
+    title: '设置组名（留空 = 显示各条记录的标题）',
     value: row.face?.group_title || '',
     placeholder: '例如：配体筛选（P(Cy)₃ → RuPhos）',
     allowEmpty: true,
