@@ -29,6 +29,8 @@ final class Shot: NSObject, WKNavigationDelegate {
         return v
     }()
 
+    var extraWait: Double = 0
+
     init(out: String, width: CGFloat, snapWidth: CGFloat, urls: [URL]) {
         self.out = out
         self.width = width
@@ -48,6 +50,14 @@ final class Shot: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         // 等图：轮询「图都加载完了没」，比死等 0.8 秒快得多（一块表格从 1.7s 降到 ~0.4s）
+        // 还要再多等一会儿的（先 boot 再 hydrate 的列表页：`openStacks` 要等接口回来才展开，
+        // 图早就 complete 了、组员行还没画出来），用 `--wait 秒数` 多等一会儿再拍
+        if extraWait > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + extraWait) {
+                self.waitImages(webView, tries: 0)
+            }
+            return
+        }
         waitImages(webView, tries: 0)
     }
 
@@ -135,14 +145,21 @@ final class Shot: NSObject, WKNavigationDelegate {
     }
 }
 
-let a = CommandLine.arguments
+var a = CommandLine.arguments
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+// 可选：`--wait 秒数`（放在 url 前面）。列表页要等 boot + openStacks 回来才展开，图早就 complete 了
+var extraWait: Double = 0
+if a.count > 5, a[4] == "--wait" {
+    extraWait = Double(a[5]) ?? 0
+    a.removeSubrange(4...5)
+}
 let shot = Shot(
     out: a[1],
     width: CGFloat(Double(a[2]) ?? 794),
     snapWidth: a.count > 3 ? CGFloat(Double(a[3]) ?? 0) : 0,
     urls: a.dropFirst(4).compactMap { URL(string: $0) }
 )
+shot.extraWait = extraWait
 shot.start()
 app.run()

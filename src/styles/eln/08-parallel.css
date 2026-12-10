@@ -442,37 +442,37 @@
 /* 平行组展开后的组员行：只靠留白分行，不加框线；标题单独一行。
    行与行之间 6px + 行内 9px 内边距（用户嫌 2px 太挤）；再散就成了「薄薄几行漂在大空隙里」。 */
 .stack-members {
-  /* 贴着自己的面子卡片近一点（8px < 卡片之间 12px），看得出组员在「这一摞里面」；
+  /* 贴着自己的面子卡片近一点（6px < 卡片之间 12px），看得出组员在「这一摞里面」；
      组员整体对这一摞外面不吃自己的下边距，下面那条 12px 由 .exp-stack 给 */
-  margin-top: 8px;
-  /* 不再缩进、不再画左边那条 2px 竖线：组员行现在是**浮起来的白卡**（见下条），
-     有投影就已经在说「这几条是分开的几张纸」，再配一条竖线反而像表格的列线 */
+  margin-top: 6px;
   display: flex;
   flex-direction: column;
-  /* 卡片之间 8px（列表里整条记录之间是 12px）：比记录之间紧一点，还读得成「一摞」 */
-  gap: 8px;
+  /* 4px：组员是同一张纸里的几条，缝要比「记录之间」紧得多 —— 层级靠这个也算一次 */
+  gap: 4px;
 }
 .exp-card.is-member {
   /* 定位基准：拖拽落点线（`::before` / `::after`）是 absolute，挂在行上才对得准 */
   position: relative;
-  padding: 9px 9px;
-  /* 组员行＝浮在 --bone 上的一沓白卡（用户：「或者弄一点阴影卡片什么的？」）。
-     投影比中栏列表整条记录那档浅一半：它们是「同一摞里的几张纸」，不是独立记录。
-     这条路也顺手解决了横线的问题——卡片的边是投影，不存在 1px 线的亚像素差。 */
-  background: var(--paper);
+  padding: 8px 9px;
+  /**
+   * 三级要分得开（用户：「子卡片和卡片组以及卡片就没区分度了」）：
+   *   记录卡   = 白卡 + 投影（浮在 --bone 上）
+   *   卡片组   = 白卡 + 后面两张垫纸 + 更强的投影（最「浮」）
+   *   组员行   = **浅米色带子**：没有白底、没有投影，颜色比 --bone 深一档 → 视觉上「沉下去」
+   * 用**面**来分级别，不用线：横线在 Retina 上必然 1px/2px 两种粗细（用户截图数过），
+   * 而色块的边只是很低对比度的一次过渡，看不出粗细。
+   */
+  background: #f4f0e6;
   border: none;
-  border-radius: 6px;
+  border-radius: 4px;
   margin-bottom: 0;
-  box-shadow: 0 1px 2px rgba(20, 18, 14, 0.05), 0 4px 10px -7px rgba(20, 18, 14, 0.18);
+  box-shadow: none;
 }
 /* 点过的行会留下浏览器默认焦点环（一圈黑框），这里按掉；键盘走 tab 时用底部细线提示 */
 .exp-card.is-member:focus { outline: none; }
 .exp-card.is-member:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--line-2); }
 /* hover 用中间那档暖色（--hov-bg，跟着「设置 › 配色」走）：不要中性灰、也不要绿 */
-.exp-card.is-member:hover {
-  background: var(--hov-bg, #f9f1ec);
-  box-shadow: 0 1px 3px rgba(20, 18, 14, 0.07), 0 6px 14px -8px rgba(20, 18, 14, 0.24);
-}
+.exp-card.is-member:hover { background: #ece5d6; }
 /* 组员行换位置：拖动中那一行淡下去，底下的目标行在上 / 下沿画一道强调色线。
    选择器带上 `.stack-members >` 是有原因的：以前行间还有一条点划线，它的选择器更长
    (0,5,1)，短一点的那条会输、强调色线被打成「红底点划线」。点划线撤了以后这里本来可以
