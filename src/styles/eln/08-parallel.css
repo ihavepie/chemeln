@@ -283,6 +283,9 @@
   min-width: 0;
 }
 .stack-face-sub { color: var(--ink-2); }
+/* 一摞里底物 / 产物不止一种：用提醒色写「多种底物 · N 种」，hover 看每种几条 */
+.stack-face-sub.is-mixed,
+.stack-face-prod.is-mixed { color: var(--warn); }
 .stack-face-prod { color: var(--accent-ink); }
 .stack-face-line .stack-arrow { color: var(--ink-4); font-size: 11px; flex: 0 0 auto; }
 

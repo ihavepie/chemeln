@@ -411,7 +411,16 @@ function shortDate(d) {
 }
 function groupInfo(row) {
   const ms = row.members || [];
-  const first = (f) => [...new Set(ms.map((m) => String(m[f] || '').trim()).filter(Boolean))][0] || '';
+  // 同一个字段在一摞里可能有几种值（底物换过没统一 / 有一条写错）：按值计数，
+  // 多于一种就把它亮出来，别只闷头取第一个当成整组的底物
+  const kinds = (f) => {
+    const m = new Map();
+    for (const x of ms) {
+      const v = String(x[f] || '').trim();
+      if (v) m.set(v, (m.get(v) || 0) + 1);
+    }
+    return m;
+  };
   const dates = ms.map((m) => String(m.date || '')).filter(Boolean).sort();
   const range = dates.length
     ? dates[0] === dates[dates.length - 1]
@@ -420,11 +429,21 @@ function groupInfo(row) {
     : '';
   const counts = new Map();
   for (const m of ms) counts.set(m.status, (counts.get(m.status) || 0) + 1);
-  const sub = first('substrates');
-  const prod = first('product_name');
+  const subs = kinds('substrates');
+  const prods = kinds('product_name');
+  const sub = [...subs.keys()][0] || '';
+  const prod = [...prods.keys()][0] || '';
   return {
     sub,
     prod,
+    // 一摞里有几种底物：>1 时卡片上写「多种底物 · N 种」，hover 看每种几条
+    subKinds: subs.size,
+    subMixed: subs.size > 1,
+    subTip: [...subs].map(([k, v]) => `${k} ×${v}`).join(' / '),
+    // 产物同理：底物都不一样了，再拿第一条的产物当整组产物就是错的
+    prodKinds: prods.size,
+    prodMixed: prods.size > 1,
+    prodTip: [...prods].map(([k, v]) => `${k} ×${v}`).join(' / '),
     // 底物和产物同名时不写「A → A」，只留一次（脱羰这类反应常常同名，看着像写错了）
     same: Boolean(sub && prod && sub === prod),
     range,
@@ -735,10 +754,22 @@ function onStackFace(row) {
                 <span class="exp-name is-group-name">{{ row.face.group_title }}</span>
               </div>
               <div v-if="groupInfo(row).sub || groupInfo(row).prod" class="stack-face-line">
-                <span class="stack-face-sub" :title="groupInfo(row).sub">{{ groupInfo(row).sub }}</span>
+                <span
+                  class="stack-face-sub"
+                  :class="{ 'is-mixed': groupInfo(row).subMixed }"
+                  :title="groupInfo(row).subMixed
+                    ? `这一组不是同一个底物：\n${groupInfo(row).subTip}`
+                    : groupInfo(row).sub"
+                >{{ groupInfo(row).subMixed ? `多种底物 · ${groupInfo(row).subKinds} 种` : groupInfo(row).sub }}</span>
                 <template v-if="groupInfo(row).prod && !groupInfo(row).same">
                   <span class="stack-arrow">→</span>
-                  <span class="stack-face-prod" :title="groupInfo(row).prod">{{ groupInfo(row).prod }}</span>
+                  <span
+                    class="stack-face-prod"
+                    :class="{ 'is-mixed': groupInfo(row).prodMixed }"
+                    :title="groupInfo(row).prodMixed
+                      ? `这一组产物不止一种：\n${groupInfo(row).prodTip}`
+                      : groupInfo(row).prod"
+                  >{{ groupInfo(row).prodMixed ? `多种产物 · ${groupInfo(row).prodKinds} 种` : groupInfo(row).prod }}</span>
                 </template>
               </div>
             </div>
