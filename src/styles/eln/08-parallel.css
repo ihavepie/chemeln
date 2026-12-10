@@ -1233,33 +1233,33 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   color: var(--ink-4);
 }
 
-/* 组员行之间来一条「-·-·-·」的点划线做隔离（用户要的：稍深一点、像 -·-·- 那样）。
-   `border: dashed` 只能画等长短划，做不出「划-点-划」，所以用重复渐变画 1px 的线：
-   7px 划线 + 4px 空 + 1px 点 + 4px 空（一整格 16px）。
-   **颜色 #d2cfc4、左右各缩 9px**：以前是 #c9c2b2 全宽——比 --line(#eaeaea)/--line-2(#dcdcd7)
-   都深，成了整页最响的一条 1px；而且从行的左边缘一直顶到右边缘，比文字宽出近 20px，
-   两头「扎」到卡片外面。缩到 9px 正好跟行内文字的左边界对齐（行 padding 9px），
-   颜色退一档：还是一眼看得见「划-点-划」，但不再抢编号和「改了什么」的注意力。
+/* 组员行之间放一个**居中的「—·—」记号**（不是一条贯穿的横线）：
+   用户：「所以就 -·- 这样呢，类似这样」。整行铺满的点划线还是一道「表格分隔线」，
+   而组员行本来就是一张纸里的几条——只需要在缝里点一下「这里是两条」，不需要划线。
+   一个记号 = 26px 宽：9 划 + 3 空 + 2 点 + 3 空 + 9 划，居中（行本身一点不动，
+   行间距还是 6px，记号画在缝的正中 = `top: -3px`）。颜色 #d2cfc4，比 --line-2 深一档。
    第一条上面不加（它紧贴面子卡的小签行），最后一条下面不加。 */
 .stack-members > .exp-card.is-member + .exp-card.is-member {
   position: relative;
-  /* **行自己的 padding / margin 一点不动**（用户：别为了线条去改内边距）。
-     行与行之间只有容器的 `gap: 6px`，点划线画在这 6px 的正中 = `top: -3px`。 */
+  /* **行自己的 padding / margin 一点不动**（用户：别为了线条去改内边距）。 */
   border-top: none;
 }
 .stack-members > .exp-card.is-member + .exp-card.is-member::before {
   content: '';
   position: absolute;
-  left: 9px;
-  right: 9px;
+  left: 50%;
+  right: auto;
+  width: 26px;
+  margin-left: -13px;
   top: -3px;      /* 容器 gap 6px 的正中（行本身没动） */
   height: 1px;
-  background-image: repeating-linear-gradient(
+  background-image: linear-gradient(
     90deg,
-    #d2cfc4 0 7px,
-    transparent 7px 11px,
-    #d2cfc4 11px 12px,
-    transparent 12px 16px
+    #d2cfc4 0 9px,
+    transparent 9px 12px,
+    #d2cfc4 12px 14px,
+    transparent 14px 17px,
+    #d2cfc4 17px 26px
   );
   pointer-events: none;
 }
