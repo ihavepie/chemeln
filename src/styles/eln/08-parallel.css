@@ -1281,6 +1281,12 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 .exp-card .exp-name.is-group-name { font-size: 14px; }
 .grid-card .exp-title.is-group-name { font-weight: 500; }
 
+/* 「已完成」不再用绿底绿字：`--ok: #346538` + `--ok-soft: #edf3ec` 落在暖米色的纸上
+   就是用户说的「有点像中毒」—— 暖调底子上的冷绿永远是异类。
+   状态色只留给**例外**：进行中=warn(赭黄)、失败=bad(红)、部分完成=info(蓝)；
+   已完成是常态，用中性灰底，反而让异常更快跳出来。 */
+.tag.ok { background: #f2f0ea; color: var(--ink-2); }
+
 /* 组员行里只留两枚胶囊（状态 · 改了什么），**分类和反应类型降成纯文字**：
    一行挂四个胶囊时形状和底色几乎一样，扫起来是一串色块；而且胶囊在 UI 里暗示"能点"，
    这四个全不可点。降成 10px 的 ink-4 文字后，一行只剩一个状态色块，视线先落在编号和改动上。 */
