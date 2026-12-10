@@ -545,12 +545,37 @@ function groupDiff(base, other) {
 }
 
 /**
+ * 组员行的先后：组里手排过（`exp_groups.order_json`）就按它，没存过 / 号已经不在组里
+ * （换组、删记录）就按创建先后。**排第一的那条就是基准**——记录页书签、条件筛选的基准行
+ * 都认这一个顺序，跟中栏卡片堆（`lib/groupsort.js`）是同一套规矩。
+ */
+function sortGroupRows(rows, orderJson) {
+  let ord = [];
+  try {
+    const a = JSON.parse(str(orderJson) || '');
+    if (Array.isArray(a)) ord = a.map(Number);
+  } catch { /* 坏 JSON 当没存过 */ }
+  const rank = (r) => {
+    const i = ord.indexOf(Number(r.id));
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  return [...rows].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+}
+function groupOrderOf(groupId) {
+  const row = db.prepare('SELECT order_json FROM exp_groups WHERE id = ?').get(str(groupId));
+  return row ? row.order_json : '';
+}
+
+/**
  * 一个平行组里的成员（含基准那条）。每条多带 `diffs`（跟基准比改了哪几项）和 `variant`：
  * 一点没改 = 「重复」，改一项 = 「改：溶剂」这种，改多项 = 「改 N 项」。
  * 书签、悬停预览、中栏卡片堆都靠这两个字段说明「它跟别人差在哪」。
  */
 function groupMembers(groupId) {
-  const rows = db.prepare('SELECT * FROM experiments WHERE group_id = ? ORDER BY id').all(groupId);
+  const rows = sortGroupRows(
+    db.prepare('SELECT * FROM experiments WHERE group_id = ? ORDER BY id').all(groupId),
+    groupOrderOf(groupId)
+  );
   if (!rows.length) return [];
   const reagentsOf = (expId) =>
     db.prepare('SELECT role, name, eq, mmol FROM reagents WHERE exp_id = ? ORDER BY position, id').all(expId);
@@ -3601,7 +3626,7 @@ function listGroupTables(project) {
                       WHERE e.group_id = ?
                       ORDER BY e.id`;
   const reagentSql = "SELECT role, name, variable, eq, mmol FROM reagents WHERE exp_id = ? AND trim(name) <> '' ORDER BY position, id";
-  const eg = db.prepare('SELECT kind, title FROM exp_groups WHERE id = ?');
+  const eg = db.prepare('SELECT kind, title, order_json FROM exp_groups WHERE id = ?');
 
   // 变量行用占位符（`[L]`）当名字，跟 `reagentMap()` 一套——不然卡片上会写出「换成 RuPhos」那种假改动
   const mapOf = (m) =>
@@ -3623,13 +3648,14 @@ function listGroupTables(project) {
 
   const items = heads
     .map((h) => {
+      const meta = eg.get(h.id) || {};
+      // 组里手排过顺序就按它：基准行 = 排第一的那条，跟中栏卡片堆 / 记录页书签一致
       const members = annotate(
-        db.prepare(memberSql).all(h.id).map((m) => ({
+        sortGroupRows(db.prepare(memberSql).all(h.id), meta.order_json).map((m) => ({
           ...m,
           reagents: db.prepare(reagentSql).all(m.id),
         }))
       );
-      const meta = eg.get(h.id) || {};
       return { id: h.id, kind: meta.kind || '', title: meta.title || '', count: members.length, members };
     })
     .filter((g) => worthShowing(g.members));

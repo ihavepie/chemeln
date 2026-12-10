@@ -12,6 +12,7 @@ import { confirm, prompt, toast } from '../lib/feedback.js';
 import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
 import { createPointerSort } from '../lib/pointdrag.js';
 import { logDrag } from '../lib/draglog.js';
+import { sortMembers } from '../lib/groupsort.js';
 import { persistOpenStacks } from '../store.js';
 import { withFlip } from '../lib/flip.js';
 import { experimentMenu, groupMenu } from '../lib/rowmenu.js';
@@ -487,25 +488,6 @@ function shortDate(d) {
   return String(d || '').replace(/^\d{4}-/, '');
 }
 
-/**
- * 组员行的先后：组里存了 `order_json`（手动拖过）就按它，没存过 / 里面的 id 已经不在组里
- * 就退回「创建先后」。**跟日期无关**——日期只是卡片角上的数，排法由人定。
- */
-function sortMembers(ms) {
-  let ord = [];
-  const raw = String((ms[0] || {}).group_order || '').trim();
-  if (raw) {
-    try {
-      const a = JSON.parse(raw);
-      if (Array.isArray(a)) ord = a.map(Number);
-    } catch { /* 坏 JSON 当没存过 */ }
-  }
-  const rank = (m) => {
-    const i = ord.indexOf(Number(m.id));
-    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
-  };
-  return [...ms].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
-}
 function groupInfo(row) {
   const ms = row.members || [];
   // 同一个字段在一摞里可能有几种值（底物换过没统一 / 有一条写错）：按值计数，

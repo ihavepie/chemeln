@@ -6,6 +6,7 @@ import { api } from '../api.js';
 import { moveRecordsBack, pushUndo, restoreGroups } from '../lib/undo.js';
 import { store, loadBoot, loadList, recordCategories, createExperiment } from '../store.js';
 import { createPointerSort } from '../lib/pointdrag.js';
+import { sortMembers } from '../lib/groupsort.js';
 import { withFlip } from '../lib/flip.js';
 import { STATUS_TONE } from '../lib/ui.js';
 import { confirm, prompt, toast } from '../lib/feedback.js';
@@ -109,9 +110,9 @@ function stackOf(items) {
   }
   for (const c of out) {
     if (c.members.length < 2) continue;
-    c.members.sort((a, b) => a.id - b.id);
+    c.members = sortMembers(c.members);   // 组里手排过顺序就按它（跟中栏卡片堆、记录页书签同一套）
     c.it = c.members.find((m) => m.id === activeId()) || c.members[0];
-    c.anchor = c.members[0].id;      // 位置永远按最早那条算
+    c.anchor = c.members[0].id;      // 位置按「基准那条」（手排过的话就是排第一的那条）算
   }
   // 按「基准那条」在列表里的位置排：新建一条平行实验会排到最前面，
   // 但那一摞不该跟着跳到最上面去
