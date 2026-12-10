@@ -346,13 +346,12 @@
 /* 平行组：卡片堆上的「重复 ×N / N 种条件」，组员行上的「改：溶剂」 */
 .stack-kind { color: var(--ink-4); font-size: 9px; }
 .stack-variant {
-  /* 「基准 / 改：溶剂」用**暖赭**（强调色系）：它是这一行真正的信息（跟基准比差在哪），
-     之前为了不抢眼改成中性灰，结果整行全是灰的、扫不出重点。现在改回暖色，
-     但比 `--accent-soft` 浅一档、字也用 `--accent-ink` 的淡版，不会压过编号。 */
+  /* 「基准 / 改：溶剂」= 强调色（暖橘底 + accent-ink），**这是最初那版，用户点名要回来**。
+     中间试过中性灰 / 石板 / 全暖三版，最后结论是这套最好。别再自己改。 */
   font-family: var(--mono);
   font-size: 9px;
-  color: #7c3315;
-  background: #f7e8db;
+  color: var(--accent-ink);
+  background: #f8f0e9;
   border-radius: 999px;
   padding: 0 5px;
 }
@@ -380,13 +379,12 @@
   margin-top: 6px;
 }
 .member-diff-item {
-  /* 跟「基准 / 改：xxx」同一套暖赭：改动是这一行要看的东西，但用浅底淡字，
-     不抢编号和状态（之前试过全灰 → 整行没重点，全暖橘 → 太吵，这是中间那档） */
+  /* 跟「基准 / 改：xxx」同一套暖橘强调色（最初那版） */
   font-family: var(--mono);
   font-size: 9.5px;
   line-height: 16px;
-  color: #7c3315;
-  background: #f7e8db;
+  color: var(--accent-ink);
+  background: #f8f0e9;
   border-radius: 999px;
   padding: 0 6px;
   white-space: nowrap;
@@ -1285,29 +1283,10 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
    就是用户说的「有点像中毒」—— 暖调底子上的冷绿永远是异类。
    状态色只留给**例外**：进行中=warn(赭黄)、失败=bad(红)、部分完成=info(蓝)；
    已完成是常态，用中性灰底，反而让异常更快跳出来。 */
-/* 「已完成」用**冷石板**（青灰），不是绿：`--ok` 那套冷绿在暖米色纸上就是"中毒"感，
-   但纯灰又太糊。青灰既跟暖调拉开、也不抢眼。 */
-.tag.ok { background: #e2e7ec; color: #3d4d59; }
 
 /* 组员行里只留两枚胶囊（状态 · 改了什么），**分类和反应类型降成纯文字**：
    一行挂四个胶囊时形状和底色几乎一样，扫起来是一串色块；而且胶囊在 UI 里暗示"能点"，
    这四个全不可点。降成 10px 的 ink-4 文字后，一行只剩一个状态色块，视线先落在编号和改动上。 */
-/* 组员行上的**元信息**（分类、反应类型）：淡暖灰底的小标签。
-   之前把它们降成 `ink-4` 的纯文字，实测在纸面上几乎看不见（rgb(180,178,170)），
-   而用户要的是"稍微鲜明一点"——所以给回底色，但不用强调色，别跟"状态"和"改动"抢。 */
-.exp-card.is-member .cat-tag,
-.exp-card.is-member .stack-rxn,
-.exp-card.is-member .tag.is-rxn {
-  background: #eae5d9;
-  border-radius: 3px;
-  padding: 0 5px;
-  font-family: var(--sans);
-  font-size: 9.5px;
-  line-height: 15px;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #59544a;
-}
 
 /* 组员行的「题目 —— 描述」：**只把那段空白收短**，不取消稿纸的排法。
    原来 `.exp-rule` 是 `flex: 1`，窄行里能撑出 200+px 空白，标题和描述隔着一整行远，
