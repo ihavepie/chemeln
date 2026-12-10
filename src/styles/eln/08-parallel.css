@@ -458,13 +458,13 @@
    * 三级要分得开（用户：「子卡片和卡片组以及卡片就没区分度了」）：
    *   记录卡   = 白卡 + 投影（浮在 --bone 上）
    *   卡片组   = 白卡 + 后面两张垫纸 + 更强的投影（最「浮」）
-   *   组员行   = **浅米色带子**：没有白底、没有投影，颜色比 --bone 深一档 → 视觉上「沉下去」
-   * 用**面**来分级别，不用线：横线在 Retina 上必然 1px/2px 两种粗细（用户截图数过），
-   * 而色块的边只是很低对比度的一次过渡，看不出粗细。
+   *   组员行   = **白底 + 一圈极淡描边**（用户：「底色白色但是稍微加一点点边框」）
+   * 组员行没有投影、圆角更小、缝更紧，所以「贴在同一张纸上」；描边是闭合的一圈，
+   * 不像横线那样孤零零浮在空白里，亚像素那点粗细差看不出来（记录卡之间的空隙仍是留白）。
    */
-  background: #f4f0e6;
-  border: none;
-  border-radius: 4px;
+  background: var(--paper);
+  border: 1px solid #efede6;
+  border-radius: 5px;
   margin-bottom: 0;
   box-shadow: none;
 }
@@ -472,7 +472,10 @@
 .exp-card.is-member:focus { outline: none; }
 .exp-card.is-member:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--line-2); }
 /* hover 用中间那档暖色（--hov-bg，跟着「设置 › 配色」走）：不要中性灰、也不要绿 */
-.exp-card.is-member:hover { background: #ece5d6; }
+.exp-card.is-member:hover {
+  background: var(--hov-bg, #f9f1ec);
+  border-color: #e8e4d9;
+}
 /* 组员行换位置：拖动中那一行淡下去，底下的目标行在上 / 下沿画一道强调色线。
    选择器带上 `.stack-members >` 是有原因的：以前行间还有一条点划线，它的选择器更长
    (0,5,1)，短一点的那条会输、强调色线被打成「红底点划线」。点划线撤了以后这里本来可以
@@ -503,6 +506,7 @@
 .exp-card.is-member[aria-current="true"] {
   /* 选中用最浓的那档浅色：颜色从「设置 › 界面 › 配色」来（CSS 变量 --sel-bg） */
   background: var(--sel-bg, #f7ece5);
+  border-color: #e6d8cb;
   box-shadow: none;
 }
 .exp-card.is-member[aria-current="true"] .exp-code { color: var(--ink-2, var(--ink)); }
