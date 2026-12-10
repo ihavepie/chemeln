@@ -338,10 +338,13 @@
 /* 平行组：卡片堆上的「重复 ×N / N 种条件」，组员行上的「改：溶剂」 */
 .stack-kind { color: var(--ink-4); font-size: 9px; }
 .stack-variant {
+  /* 「基准 / 改：溶剂」这颗原来用强调色（暖橘底），在全列表里比编号和状态还抢眼 ——
+     它只是「和基准比差在哪」的注脚。改成中性淡底 + 次级墨色，一行里只留状态一个彩色块。
+     真需要突出的是「基准」那一行，靠行首的编号和位置已经够了。 */
   font-family: var(--mono);
   font-size: 9px;
-  color: var(--accent-ink);
-  background: #f8f0e9;
+  color: var(--ink-2);
+  background: #f2f0ea;
   border-radius: 999px;
   padding: 0 5px;
 }
@@ -1237,8 +1240,11 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   animation: stack-members-in 120ms var(--ease, ease-out);
 }
 @keyframes stack-members-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: none; }
+  /* **不碰 opacity**：以前从 0 淡入，动画一旦被暂停（后台标签、省电模式、离屏 WebKit）
+     组员行就停在 opacity:0——布局占着位置、内容是空的（截图工具里就是这样，量到 9 行、
+     每行 54/76px，拍出来一片白）。只做 4px 的位移，最坏情况也只是位置差一点，不会看不见。 */
+  from { transform: translateY(-4px); }
+  to { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .stack-members { animation: none; }

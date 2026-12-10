@@ -231,7 +231,7 @@ async function adopt(g) {
             <b><span class="sct-cap-no">Table {{ i + 1 }}</span>{{ t.title }}</b>
             <span class="cx-meta">{{ t.rows.length }} 条 · {{ (t.vars || []).length }} 列</span>
             <span class="spacer" />
-            <button class="btn btn-sm btn-ghost" @click="router.push(`/s/${t.id}`)">
+            <button class="btn btn-sm" @click="router.push(`/s/${t.id}`)">
               <Icon name="edit" :size="12" /> 打开编辑
             </button>
           </div>
