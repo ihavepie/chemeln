@@ -323,8 +323,8 @@
   flex: 0 0 auto;
   /* 只留一个 ▾ 的方按钮（18×18）：以前写「收起 ▴」，跟旁边的「平行 ×4」徽标视觉同权，
      看着像第二颗标签，而它其实是这一摞唯一的开关 */
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -351,8 +351,8 @@
      但比 `--accent-soft` 浅一档、字也用 `--accent-ink` 的淡版，不会压过编号。 */
   font-family: var(--mono);
   font-size: 9px;
-  color: #8a3d1c;
-  background: #f8eee6;
+  color: #7c3315;
+  background: #f7e8db;
   border-radius: 999px;
   padding: 0 5px;
 }
@@ -385,8 +385,8 @@
   font-family: var(--mono);
   font-size: 9.5px;
   line-height: 16px;
-  color: #8a3d1c;
-  background: #f8eee6;
+  color: #7c3315;
+  background: #f7e8db;
   border-radius: 999px;
   padding: 0 6px;
   white-space: nowrap;
@@ -1287,7 +1287,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
    已完成是常态，用中性灰底，反而让异常更快跳出来。 */
 /* 「已完成」用**冷石板**（青灰），不是绿：`--ok` 那套冷绿在暖米色纸上就是"中毒"感，
    但纯灰又太糊。青灰既跟暖调拉开、也不抢眼。 */
-.tag.ok { background: #e8ebee; color: #4c5960; }
+.tag.ok { background: #e2e7ec; color: #3d4d59; }
 
 /* 组员行里只留两枚胶囊（状态 · 改了什么），**分类和反应类型降成纯文字**：
    一行挂四个胶囊时形状和底色几乎一样，扫起来是一串色块；而且胶囊在 UI 里暗示"能点"，
@@ -1298,7 +1298,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 .exp-card.is-member .cat-tag,
 .exp-card.is-member .stack-rxn,
 .exp-card.is-member .tag.is-rxn {
-  background: #efece3;
+  background: #eae5d9;
   border-radius: 3px;
   padding: 0 5px;
   font-family: var(--sans);
@@ -1306,7 +1306,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   line-height: 15px;
   letter-spacing: 0;
   text-transform: none;
-  color: #6a655a;
+  color: #59544a;
 }
 
 /* 组员行的「题目 —— 描述」：**只把那段空白收短**，不取消稿纸的排法。

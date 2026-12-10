@@ -720,8 +720,11 @@ async function renameGroup(row) {
 
 function onStackFace(row) {
   if (sorter.clickIsDrag()) return;
-  if (isGroupActive(row)) return toggleGroup(row.gid);
-  router.push(`/e/${row.face.id}`);
+  // **整张面子卡就是这一摞的开关**（用户：「子卡片展开的点击区域更大一点吧，
+  // 干脆就是第二次点击被点的卡片就放大好了」）。以前只有那个 18×18 的 ▾ 能开合，
+  // 点卡片别处是「进那条记录」——想展开整摞得瞄准那个小三角。
+  // 进记录改走组员行（基线和每一条都在里面，列表上本来也看得见）。
+  toggleGroup(row.gid);
 }
 </script>
 
