@@ -510,6 +510,11 @@ function hideDiffTip() {
   clearTimeout(diffTipTimer);
   diffTipTimer = window.setTimeout(() => { diffTip.value = null; }, 200);
 }
+/** 鼠标移进浮层就取消「待会儿收起来」（Vue 模板里不能直接调全局 clearTimeout，
+    必须包一层方法，否则每次 mouseenter 都是一条 TypeError: clearTimeout is not a function） */
+function keepDiffTip() {
+  clearTimeout(diffTipTimer);
+}
 onBeforeUnmount(() => clearTimeout(diffTipTimer));
 
 /** 点卡片：拖完那一下的 click 不要跳页面 */
@@ -1014,7 +1019,7 @@ onBeforeUnmount(() => {
         v-if="diffTip"
         class="diff-tip"
         :style="{ left: `${diffTip.left}px`, top: `${diffTip.top}px` }"
-        @mouseenter="clearTimeout(diffTipTimer)"
+        @mouseenter="keepDiffTip"
         @mouseleave="hideDiffTip"
       >
         <span v-for="d in diffTip.items" :key="d" class="member-diff-item">{{ d }}</span>
