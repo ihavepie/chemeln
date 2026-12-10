@@ -387,19 +387,22 @@ const sorter = createPointerSort({
   // 每一段（一个分类）自己是一个落区：gap = 插到这一段的第几行前面
   onTarget: (id, groupKey, gap, ontoId) => {
     const onto = ontoId && ontoId !== id ? ontoId : null;
+    // 拖着组员行在**自己那一摞**里挪：只换位置，别去动列表的落点格（也别亮「并组」提示）
+    if (dragMemberId) {
+      const t = memberDrop.value;
+      if (t && t.gid === dragMemberGid) return;
+      memberDrop.value = null;
+      groupHover.value = null;
+      return;
+    }
     if (onto) {
+      // 要并组就别再摆占位格：占位格一插，整摞被顶下去，看着像「没接住」
+      if (drop.value) drop.value = null;
       if (groupHover.value === onto) return;
       groupHover.value = onto;
       return;
     }
     if (groupHover.value) groupHover.value = null;
-    if (dragMemberId) {
-      // 拖着组员行在**自己那一摞**里挪：只换位置，别去动列表的落点格
-      const t = memberDrop.value;
-      if (t && t.gid === dragMemberGid) return;
-      memberDrop.value = null;
-      return;
-    }
     const sec = sections.value.find((s) => s.key === groupKey);
     if (!sec) return;
     const at = Math.min(gap, sec.rows.length);
@@ -539,7 +542,10 @@ function rowCategory(row) {
 /** 拖到另一行/另一摞上：并成一组（目标本来就是一组就并进去） */
 async function mergeRows(anchor, targetAnchor) {
   const row = rows.value.find((r) => r.anchor === anchor);
-  const dst = rows.value.find((r) => r.anchor === targetAnchor);
+  // 落点可能报上来的是**某一摞里某条组员**的 id（拖到子卡片上时），所以除了 anchor 也要认组员
+  const dst = rows.value.find(
+    (r) => r.anchor === targetAnchor || (r.members || []).some((m) => Number(m.id) === Number(targetAnchor))
+  );
   dragId.value = null;
   drop.value = null;
   groupHover.value = null;
@@ -795,6 +801,9 @@ function onStackFace(row) {
           :class="{ 'is-active': isGroupActive(row) }"
           :data-drag-group="sec.key"
           :data-drag-count="ri + 1"
+          :data-drop-onto="row.anchor"
+          :data-onto-group="sec.key"
+          :data-onto-index="ri"
         >
           <!-- 两张垫纸挂在 stack-top 上，只跟着面子那张卡片，不跟着展开出来的组员行 -->
           <div class="stack-top">

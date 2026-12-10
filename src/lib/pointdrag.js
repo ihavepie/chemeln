@@ -154,6 +154,21 @@ export function createPointerSort(opts = {}) {
 
   function considerHit(hit) {
     if (!hit || hit.groupKey === undefined) return;
+    /**
+     * 显式落区（`data-drop-onto`：整摞 + 展开的组员行）：松手就并，不用停在正中熬 380ms。
+     * 用手去找「面子卡正中间那一小片」太难瞄准（用户：「放到子卡片这边拖不进去」），
+     * 而这块区域本身就声明了「我是一摞，落到我身上就是并进来」，不存在误判。
+     */
+    if (hit.ontoId && hit.explicit) {
+      clearTimeout(ontoTimer);
+      ontoTimer = 0;
+      pendingOnto = null;
+      if (!sameHit(hit, st.last)) {
+        st.last = hit;
+        onTarget?.(st.id, hit.groupKey, hit.gapAt, hit.ontoId);
+      }
+      return;
+    }
     if (hit.ontoId) {
       // 先把「排序」这一层立刻给出来（占位格照常显示），停够时间再升级成「并进组」
       const plain = { ...hit, ontoId: undefined };
@@ -254,7 +269,27 @@ export function createPointerSort(opts = {}) {
     });
     // 小的先试：`.exp-stack` 比整个列表容器小，落在组员行上要算「这一摞的后面」
     groups.sort((a, b) => a.w * a.h - b.w * b.h);
-    return { cards, groups };
+    /**
+     * 「并进这一摞」的落区（`data-drop-onto`）：整摞 + 展开出来的**组员行**都算。
+     * 组员行原来没有 `data-drag-card`，手落在子卡片上只能被判成「排序」，
+     * 于是看着像「放到子卡片这边拖不进去」（用户原话）。整块都当并组目标就顺手了。
+     */
+    const ontos = [];
+    document.querySelectorAll('[data-drop-onto]').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const o = /** @type {HTMLElement} */ (el);
+      if (!(r.width > 0 && r.height > 0)) return;
+      ontos.push({
+        id: Number(o.dataset.dropOnto),
+        groupKey: o.dataset.ontoGroup,
+        idx: Number(o.dataset.ontoIndex),
+        l: r.left,
+        t: r.top,
+        w: r.width,
+        h: r.height,
+      });
+    });
+    return { cards, groups, ontos };
   }
 
   /** 落在卡片哪一半：横向网格看左右、竖向列表看上下（取离中心更远的那个轴当主轴） */
@@ -291,6 +326,13 @@ export function createPointerSort(opts = {}) {
     if (!snap) return null;
     const adj = st.sp ? st.sp.scrollTop - st.snapScroll : 0;
     const yy = y + adj;
+    // 整摞 / 组员行这一块优先：卡片也在它里面，先判卡片就又要停在正中间等半天
+    for (const o of snap.ontos || []) {
+      if (x >= o.l && x <= o.l + o.w && yy >= o.t && yy <= o.t + o.h) {
+        // `explicit` = 这块区域**就是**「并进这一摞」的落点，不用瞄准正中、松手即并
+        return { groupKey: o.groupKey, gapAt: o.idx + (yy > o.t + o.h / 2 ? 1 : 0), ontoId: o.id, explicit: true };
+      }
+    }
     for (const c of snap.cards) {
       if (x >= c.l && x <= c.l + c.w && yy >= c.t && yy <= c.t + c.h) {
         // **必须有这一条**：拖动过程中走的是快照路径（不是 elementFromPoint），
@@ -301,6 +343,8 @@ export function createPointerSort(opts = {}) {
         return { groupKey: c.groupKey, gapAt: gapOf(c, x, yy), ...(inner && Number.isFinite(c.id) ? { ontoId: c.id } : {}) };
       }
     }
+    // 「并进这一摞」的整块落区（含展开出来的组员行）：这里不要求落在正中，
+    // 指哪算哪——整块都是这一摞的地盘，别让人对着子卡片瞄准半天
     for (const g of snap.groups) {
       if (x >= g.l && x <= g.l + g.w && yy >= g.t && yy <= g.t + g.h) {
         return { groupKey: g.groupKey, gapAt: gapInGroup(snap.cards, g.groupKey, x, yy) };
@@ -315,6 +359,16 @@ export function createPointerSort(opts = {}) {
     if (st && st.snap) return null;   // 有快照就以快照为准，别混着 elementFromPoint
     const el = document.elementFromPoint(x, y);
     if (!el) return null;
+    const ontoHit = /** @type {HTMLElement} */ (el.closest('[data-drop-onto]'));
+    if (ontoHit) {
+      const r = ontoHit.getBoundingClientRect();
+      return {
+        groupKey: ontoHit.dataset.ontoGroup,
+        gapAt: Number(ontoHit.dataset.ontoIndex) + (y > r.top + r.height / 2 ? 1 : 0),
+        ontoId: Number(ontoHit.dataset.dropOnto),
+        explicit: true,
+      };
+    }
     const card = /** @type {HTMLElement} */ (el.closest('[data-drag-card]'));
     if (card && card.dataset.dragGroup !== undefined) {
       const groupKey = card.dataset.dragGroup;

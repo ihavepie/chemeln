@@ -155,7 +155,10 @@ const gapAt = ref(-1);         // 落在该组第几张卡片前面（等于数�
 /** 拖起来的那张卡片在哪一组（卡片身份按 card.it.id 认） */
 function cardOf(id) {
   for (const g of groups.value) {
-    const card = g.cards.find((c) => c.it.id === id);
+    // 卡片的 `data-drag-card` 是面子那条的 id，但落点也可能来自组员 —— 两种都认
+    const card =
+      g.cards.find((c) => c.it.id === id) ||
+      g.cards.find((c) => (c.members || []).some((m) => Number(m.id) === Number(id)));
     if (card) return { g, card };
   }
   return null;
@@ -407,6 +410,9 @@ function groupMenu(ev, g) {
               class="grid-stack"
               :class="{
                 'is-dragging': card.members.some((m) => m.id === dragId) }"
+              :data-drop-onto="card.it.id"
+              :data-onto-group="g.key"
+              :data-onto-index="ci"
             >
               <button
                 class="grid-card"
