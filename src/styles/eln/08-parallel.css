@@ -1235,6 +1235,10 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 .exp-card.is-member .member-diff { min-width: 0; }
 .member-diff-item { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .member-diff-more { font-family: var(--mono); font-size: 9px; color: var(--ink-4); align-self: center; }
+/* 第 4 项起默认藏着，鼠标移到这一行改动上就全露（纯 CSS，没有定时器/没有弹层） */
+.member-diff-item.is-extra { display: none; }
+.member-diff:hover .member-diff-item.is-extra { display: inline; }
+.member-diff:hover .member-diff-more { display: none; }
 
 /* 组员行**不显示题目和备注**（用户：展开一摞时那两行字是重复信息，只留编号 / 状态 / 改了什么）。
    标题块整块藏掉，行就只剩「编号 · 状态 · 小签 · 改了什么」，一眼扫得完。 */

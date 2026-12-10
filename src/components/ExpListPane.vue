@@ -491,16 +491,6 @@ async function reorderMember(fromId, toId, after) {
   }
 }
 
-/** 组员行的改动太多时只摆 3 项；点「+N」展开这一行的全部（按行记，切走不串行） */
-const openDiffs = reactive(new Set());
-function diffsOf(m) {
-  return openDiffs.has(m.id) ? m.diffs : m.diffs.slice(0, 3);
-}
-function toggleDiffs(id) {
-  if (openDiffs.has(id)) openDiffs.delete(id);
-  else openDiffs.add(id);
-}
-
 /** 点卡片：拖完那一下的 click 不要跳页面 */
 function goRow(id) {
   if (sorter.clickIsDrag()) return;
@@ -971,19 +961,17 @@ onBeforeUnmount(() => {
                      以前一条改 10 项的记录（温度/时长/光照/气氛/装置 + 5 个投料增减）
                      会把组员行撑到 136px（正常 54–76），一摞里就它一个特别高。
                      行高一致比"一眼看全改动"更重要 —— 全量在 title 里。 -->
+                <!-- 改了什么：默认只露前 3 项，**鼠标移上来就全露**（用户：「那个 hover 显示全部变化
+                     那个不行吗」）。用 CSS 的 :hover 而不是原生 title —— 原生 tooltip 在 WebKit 里
+                     要悬停一秒多才弹，而且卡片是 <button>，里面嵌不了按钮。 -->
                 <div v-if="m.diffs && m.diffs.length" class="member-diff" :title="m.diffs.join('；')">
-                  <span v-for="d in diffsOf(m)" :key="d" class="member-diff-item">{{ d }}</span>
-                  <!-- 「+N」可以点开看全部（原生 title 的 tooltip 在 WebKit 里要悬停很久才弹，
-                       而且卡片是 button，里面不能再嵌 button → 用 span + role -->
                   <span
-                    v-if="m.diffs.length > 3"
-                    class="member-diff-more"
-                    role="button"
-                    tabindex="0"
-                    :aria-expanded="openDiffs.has(m.id) ? 'true' : 'false'"
-                    @click.stop="toggleDiffs(m.id)"
-                    @keydown.enter.stop="toggleDiffs(m.id)"
-                  >{{ openDiffs.has(m.id) ? '收起' : `+${m.diffs.length - 3}` }}</span>
+                    v-for="(d, di) in m.diffs"
+                    :key="d"
+                    class="member-diff-item"
+                    :class="{ 'is-extra': di >= 3 }"
+                  >{{ d }}</span>
+                  <span v-if="m.diffs.length > 3" class="member-diff-more">+{{ m.diffs.length - 3 }}</span>
                 </div>
               </button>
             </div>
