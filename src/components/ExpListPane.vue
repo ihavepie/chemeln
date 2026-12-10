@@ -837,10 +837,11 @@ function onStackFace(row) {
                   type="button"
                   class="stack-more"
                   :title="isGroupOpen(row.gid) ? '收起组员' : '展开组员'"
+                  :aria-label="isGroupOpen(row.gid) ? '收起组员' : '展开组员'"
                   :aria-expanded="isGroupOpen(row.gid) ? 'true' : 'false'"
                   @click.stop="toggleGroup(row.gid)"
                 >
-                  {{ isGroupOpen(row.gid) ? '收起 ▴' : '展开 ▾' }}
+                  {{ isGroupOpen(row.gid) ? '▴' : '▾' }}
                 </button>
               </div>
               <div v-if="row.face.group_title" class="exp-title is-group">

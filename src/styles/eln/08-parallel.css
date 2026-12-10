@@ -321,6 +321,14 @@
 .stack-more {
   margin-left: 6px;
   flex: 0 0 auto;
+  /* 只留一个 ▾ 的方按钮（18×18）：以前写「收起 ▴」，跟旁边的「平行 ×4」徽标视觉同权，
+     看着像第二颗标签，而它其实是这一摞唯一的开关 */
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   background: none;
   border: 1px solid transparent;
   border-radius: 3px;
@@ -474,6 +482,13 @@
   margin-bottom: 0;
   box-shadow: none;
 }
+/* 组员行隔行铺一层极淡的米色底（斑马）：行边界靠「面」而不是线 ——
+   0.5px 的内嵌线在实机上几乎看不见，而色块不可能出现 1px / 2px 的粗细差。
+   **这条必须夹在「基础规则」和「hover / 选中」之间，而且选择器不能再长**：
+   写成 `.stack-members > .exp-card.is-member:nth-child(even)` 是 (0,4,0)，
+   会把 (0,3,0) 的 hover 和选中态一起盖掉（第一次就是这么写的）。
+   现在 (0,3,0)、源码顺序在 hover 之前 → 后写的 hover / 选中照常赢。 */
+.exp-card.is-member:nth-child(even) { background: #f8f6f0; }
 /* 点过的行会留下浏览器默认焦点环（一圈黑框），这里按掉；键盘走 tab 时用底部细线提示 */
 .exp-card.is-member:focus { outline: none; }
 .exp-card.is-member:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--line-2); }
@@ -1296,6 +1311,18 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   text-align: left;
   max-width: 62%;
 }
+
+/* 卡片墙的 meta 行只留一行（软截断）：
+   「方法学 · 氨基环丁酮类 · 改 催化剂+Pd(OPiv)2 10 mol%、配体+P(Cy)3… · 6 投料」这种东西
+   一折行，同一排的卡片高度就差 17–47px（实测 SJ-2-7 meta 47px / SJ-2-15 30px），
+   一排卡的底部就对不齐了。截断用渐变淡出，不是硬切。 */
+.grid-card .exp-meta {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
+}
+.grid-card .exp-meta > * { flex: 0 0 auto; white-space: nowrap; }
 
 /* 组员行上「附件数」这种小字（逐条信息都落在组员行上） */
 .exp-card.is-member .member-attach {
