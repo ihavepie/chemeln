@@ -1276,6 +1276,21 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   color: var(--ink-4);
 }
 
+/* 组员行的「题目 —— 描述」：**只把那段空白收短**，不取消稿纸的排法。
+   原来 `.exp-rule` 是 `flex: 1`，窄行里能撑出 200+px 空白，标题和描述隔着一整行远，
+   视线要横跳；收紧到它自己画的那 18px 短横线宽度，读起来还是「题目 —— 副题」，
+   但两段挨着了。整条记录卡（不是组员行）保持原来的排版不动。 */
+.exp-card.is-member .exp-title .exp-rule {
+  flex: 0 0 18px;
+  min-width: 18px;
+}
+/* 描述原来靠 `margin-left: auto` 顶到右边 —— 窄行里这才是那 200+px 空白的真正来源 */
+.exp-card.is-member .exp-desc-inline {
+  margin-left: 0;
+  text-align: left;
+  max-width: 62%;
+}
+
 /* 组员行上「附件数」这种小字（逐条信息都落在组员行上） */
 .exp-card.is-member .member-attach {
   font-family: var(--mono);
