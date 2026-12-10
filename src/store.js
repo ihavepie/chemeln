@@ -14,7 +14,10 @@ import { setAmountDecimals, setVolumeDecimals } from './lib/reagent.js';
 export function hydrateOpenStacks() {
   const ids = uiGet('openStacks', []);
   if (!Array.isArray(ids)) return;
-  for (const id of ids) if (id) store.openStacks[id] = true;
+  // **一次只展开一摞**（跟 `ExpListPane.toggleGroup` 的手风琴一致）：
+  // 老版本存的是「多摞都开着」的数组，照单全收的话刷新后整页会铺开好几摞 —— 只认最后一个。
+  const last = ids.filter(Boolean).slice(-1);
+  for (const id of last) store.openStacks[id] = true;
 }
 export function persistOpenStacks() {
   const ids = Object.keys(store.openStacks).filter((k) => store.openStacks[k]).slice(-40);
