@@ -1245,13 +1245,19 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 /* 一摞起了名字之后：名字就是这张卡的标题（子实验的标题 / 备注 / 「分类 · 条件数」那行都省掉，
    信息少一点、一眼先看到组的名字）。
    **只用字号 + 衬线跟普通卡区分，不加粗**（600 的时候用户说「有点粗」）。 */
+/* 组名（面子卡上那个名字）**用 sans，不用 serif**：
+   名字多半是代号（`[PhC3C-sub][PdOPiv]`），括号和连字符在衬线里会读成"引文"，
+   而且它跟组员行的记录标题（serif 12.5px）撞族 —— 只剩字号差，层级不明显。
+   全站排字按三族分工：mono = 编号 / 数字，sans = 标签·状态·组头，serif = 记录标题和正文。
+   组头进 sans、加半档字重（500），就比正文高一层而不用靠字号硬撑。 */
 .exp-card .exp-title.is-group-name,
 .exp-card .exp-name.is-group-name {
-  font-family: var(--serif, "Iowan Old Style", Georgia, serif);
-  font-weight: 400;
+  font-family: var(--sans);
+  font-weight: 500;
+  letter-spacing: 0.01em;
 }
-.exp-card .exp-name.is-group-name { font-size: 15px; }
-.grid-card .exp-title.is-group-name { font-weight: 400; }
+.exp-card .exp-name.is-group-name { font-size: 14px; }
+.grid-card .exp-title.is-group-name { font-weight: 500; }
 
 /* 组员行上「附件数」这种小字（逐条信息都落在组员行上） */
 .exp-card.is-member .member-attach {
