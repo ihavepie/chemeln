@@ -380,11 +380,13 @@
   margin-top: 6px;
 }
 .member-diff-item {
+  /* 跟「基准 / 改：xxx」一样降到中性淡底：一行里十几个暖橘胶囊会让"改了什么"
+     比编号和状态还抢眼，而它只是注脚（真正的结论在产率 / 选择性那一列） */
   font-family: var(--mono);
   font-size: 9.5px;
   line-height: 16px;
-  color: var(--accent-ink);
-  background: #f8f0e9;
+  color: var(--ink-2);
+  background: #f2f0ea;
   border-radius: 999px;
   padding: 0 6px;
   white-space: nowrap;
@@ -1234,6 +1236,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 .exp-card.is-member .top { flex-wrap: wrap; row-gap: 3px; min-width: 0; }
 .exp-card.is-member .member-diff { min-width: 0; }
 .member-diff-item { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.member-diff-more { font-family: var(--mono); font-size: 9px; color: var(--ink-4); align-self: center; }
 
 /* 组员行**不显示题目和备注**（用户：展开一摞时那两行字是重复信息，只留编号 / 状态 / 改了什么）。
    标题块整块藏掉，行就只剩「编号 · 状态 · 小签 · 改了什么」，一眼扫得完。 */

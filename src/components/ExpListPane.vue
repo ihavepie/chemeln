@@ -923,9 +923,13 @@ function onStackFace(row) {
                     <span class="exp-desc-inline">{{ m.objective }}</span>
                   </template>
                 </div>
-                <!-- 改了什么：一条一项，各自一颗小标签，不折成「投料（… 等）」也不让它断行 -->
-                <div v-if="m.diffs && m.diffs.length" class="member-diff">
-                  <span v-for="d in m.diffs" :key="d" class="member-diff-item">{{ d }}</span>
+                <!-- 改了什么：**最多摆 3 项**，其余收成「+N」，hover 给全量。
+                     以前一条改 10 项的记录（温度/时长/光照/气氛/装置 + 5 个投料增减）
+                     会把组员行撑到 136px（正常 54–76），一摞里就它一个特别高。
+                     行高一致比"一眼看全改动"更重要 —— 全量在 title 里。 -->
+                <div v-if="m.diffs && m.diffs.length" class="member-diff" :title="m.diffs.join('；')">
+                  <span v-for="d in m.diffs.slice(0, 3)" :key="d" class="member-diff-item">{{ d }}</span>
+                  <span v-if="m.diffs.length > 3" class="member-diff-more">+{{ m.diffs.length - 3 }}</span>
                 </div>
               </button>
             </div>
