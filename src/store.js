@@ -14,13 +14,17 @@ import { setAmountDecimals, setVolumeDecimals } from './lib/reagent.js';
 export function hydrateOpenStacks() {
   const ids = uiGet('openStacks', []);
   if (!Array.isArray(ids)) return;
-  // **一次只展开一摞**（跟 `ExpListPane.toggleGroup` 的手风琴一致）：
-  // 老版本存的是「多摞都开着」的数组，照单全收的话刷新后整页会铺开好几摞 —— 只认最后一个。
-  const last = ids.filter(Boolean).slice(-1);
-  for (const id of last) store.openStacks[id] = true;
+  for (const id of ids) if (id) store.openStacks[id] = true;
 }
 export function persistOpenStacks() {
-  const ids = Object.keys(store.openStacks).filter((k) => store.openStacks[k]).slice(-40);
+  // **顺手把「已经不存在的组」清出去**（用户说的那个隐患）：这份数组以前只增不减 ——
+  // 记录删了、组解散了，id 还留在里面，越攒越长（已经见过 7 条里 5 条是废的）。
+  // 只在列表已经加载过的时候清理（`store.items` 空时不知道哪些组还活着，清了会把真的也删掉）。
+  const live = store.items.length ? new Set(store.items.map((it) => it.group_id).filter(Boolean)) : null;
+  const ids = Object.keys(store.openStacks)
+    .filter((k) => store.openStacks[k] && (!live || live.has(k)))
+    .slice(-40);
+  for (const k of Object.keys(store.openStacks)) if (!ids.includes(k)) delete store.openStacks[k];
   uiSetIfChanged('openStacks', ids);
 }
 
