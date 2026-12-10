@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from './Icon.vue';
 import CatPick from './CatPick.vue';
@@ -730,14 +730,30 @@ async function renameGroup(row) {
   }
 }
 
+/**
+ * 面子卡：**单击进记录，双击开合**（用户：「双击是展开卡片，然后单击就还是跳转到对应的记录」）。
+ * 两次点击之间要等一小会儿才知道是不是双击：单击先挂 260ms 的定时器，
+ * 第二下到了就撤掉跳转、改成开合。代价是单击进记录会慢 0.26s——
+ * 这是"同一个元素上既要单击又要双击"绕不开的。
+ */
+let stackClickTimer = 0;
 function onStackFace(row) {
   if (sorter.clickIsDrag()) return;
-  // **整张面子卡就是这一摞的开关**（用户：「子卡片展开的点击区域更大一点吧，
-  // 干脆就是第二次点击被点的卡片就放大好了」）。以前只有那个 18×18 的 ▾ 能开合，
-  // 点卡片别处是「进那条记录」——想展开整摞得瞄准那个小三角。
-  // 进记录改走组员行（基线和每一条都在里面，列表上本来也看得见）。
-  toggleGroup(row.gid);
+  if (stackClickTimer) {
+    clearTimeout(stackClickTimer);
+    stackClickTimer = 0;
+    toggleGroup(row.gid);
+    return;
+  }
+  stackClickTimer = window.setTimeout(() => {
+    stackClickTimer = 0;
+    router.push(`/e/${row.face.id}`);
+  }, 260);
 }
+onBeforeUnmount(() => {
+  if (stackClickTimer) clearTimeout(stackClickTimer);
+  stackClickTimer = 0;
+});
 </script>
 
 <template>
@@ -848,6 +864,7 @@ function onStackFace(row) {
               :data-drag-card="row.anchor"
               :data-drag-group="sec.key"
               :data-drag-index="ri"
+              :title="`单击打开 ${row.face.code} · 双击${isGroupOpen(row.gid) ? '收起' : '展开'}组员`"
               @mousedown="onRowDown($event, row)"
               @click="onStackFace(row)"
               @keydown.enter="onStackFace(row)"
