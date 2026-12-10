@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { createCompound, createExperiment, loadBoot, loadCompounds, loadList, store } from '../store.js';
-import { confirm, toast } from './feedback.js';
+import { confirm, prompt, toast } from './feedback.js';
 import { CTX_SEP, openCtxMenu } from './ctxmenu.js';
 import { printCompoundLabel } from './label.js';
 
@@ -17,6 +17,29 @@ async function copyText(text, label) {
     toast(`${label} 已复制`);
   } catch {
     toast('剪贴板没写进去，手动选中复制吧', 'err');
+  }
+}
+
+/**
+ * 改编号：自动编号是「课题前缀-序号」，想对上纸本上自己写的号就手改一次
+ * （只改显示 / 导出，不动记录内容；撞号服务端 409）。
+ * 附件名里的编号是上传当时定的，不会跟着改。
+ */
+async function editCode(it) {
+  const cur = it.code || '';
+  const v = await prompt({
+    title: `编号 ${cur} 改成：`,
+    placeholder: '照纸本上写的填，比如 SJ-2-24',
+    value: cur,
+    confirmText: '改编号',
+  });
+  if (!v || v === cur) return;
+  try {
+    const e = await api.saveExperiment(it.id, { code: v });
+    await loadList();
+    toast(`编号已改成 ${(e && e.code) || v}`);
+  } catch (err) {
+    toast(err.message || '改不了编号', 'err');
   }
 }
 
@@ -117,6 +140,7 @@ export function experimentMenu(ev, it, router, opts = {}) {
     { key: 'duplicate', label: '复制这条实验', icon: 'copy' },
     { key: 'lock', label: it.locked ? '解锁（恢复可编辑）' : '锁定（此后只读）', icon: it.locked ? 'unlock' : 'lock' },
     { key: 'copycode', label: '复制编号', icon: 'hash', hint: it.code },
+    { key: 'newcode', label: '改编号…', icon: 'edit', hint: '对上纸本上的号' },
     CTX_SEP,
     { key: 'delete', label: size > 1 ? '只删这条' : '移入回收站', icon: 'trash', danger: true }
   );
@@ -146,6 +170,7 @@ export function experimentMenu(ev, it, router, opts = {}) {
     if (key === 'duplicate') return void duplicateExperiment(it, router);
     if (key === 'lock') return void toggleLock(it);
     if (key === 'copycode') return void copyText(it.code, '编号');
+    if (key === 'newcode') return void editCode(it);
     if (key === 'groupname') return void opts.onRenameGroup(it);
     if (key === 'ungroup') return void ungroupOne(it);
     if (key === 'delete') return void removeExperiment(it, router);

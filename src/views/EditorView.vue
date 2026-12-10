@@ -1351,6 +1351,31 @@ async function toggleLock() {
   toast(e.locked ? '已锁定，之后只能查看' : '已解锁，可以继续修改');
 }
 
+/**
+ * 改编号：自动编号是「课题前缀-序号」，但纸质本子上写的是自己的号，
+ * 想对上就手改一次（只影响显示 / 导出，不动记录内容；撞号服务端会 409）。
+ * 附件名里的编号是上传当时定的，不会跟着改。
+ */
+async function editCode() {
+  moreMenu.value = false;
+  const cur = exp.value.code || '';
+  const v = await prompt({
+    title: `编号 ${cur} 改成：`,
+    placeholder: '照纸本上写的填，比如 SJ-2-24',
+    value: cur,
+    confirmText: '改编号',
+  });
+  if (!v || v === cur) return;
+  try {
+    const e = await api.saveExperiment(exp.value.id, { code: v });
+    exp.value = { ...exp.value, code: e.code || v };
+    await loadList();
+    toast(`编号已改成 ${e.code || v}`);
+  } catch (err) {
+    toast(err.message || '改不了编号', 'err');
+  }
+}
+
 const printPanel = ref(false);
 
 /** 打印一张实验二维码小贴纸（独立的纸片，不动记录本身的版式） */
@@ -2750,6 +2775,7 @@ const previewMeta = computed(() => ({
               </div>
             </div>
             <button @click="duplicate(); moreMenu = false"><Icon name="copy" :size="13" /> 复制</button>
+            <button @click="editCode()"><Icon name="hash" :size="13" /> 改编号…</button>
             <button @click="undoSave()"><Icon name="undo" :size="13" /> 撤销上次保存</button>
             <button @click="newParallel()"><Icon name="plus" :size="13" /> 新建平行实验</button>
             <button v-if="exp.group_id" @click="leaveGroup()"><Icon name="arrow-left" :size="13" /> 移出平行组</button>
