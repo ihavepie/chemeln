@@ -447,24 +447,25 @@
   margin-top: 6px;
   display: flex;
   flex-direction: column;
-  /* 4px：组员是同一张纸里的几条，缝要比「记录之间」紧得多 —— 层级靠这个也算一次 */
-  gap: 4px;
+  /* 6px：记录卡之间是 12px，母子之间取一半，接近法则才分得出「组员」这一层 */
+  gap: 6px;
 }
 .exp-card.is-member {
   /* 定位基准：拖拽落点线（`::before` / `::after`）是 absolute，挂在行上才对得准 */
   position: relative;
   padding: 8px 9px;
   /**
-   * 三级要分得开（用户：「子卡片和卡片组以及卡片就没区分度了」）：
-   *   记录卡   = 白卡 + 投影（浮在 --bone 上）
-   *   卡片组   = 白卡 + 后面两张垫纸 + 更强的投影（最「浮」）
-   *   组员行   = **白底 + 一圈极淡描边**（用户：「底色白色但是稍微加一点点边框」）
-   * 组员行没有投影、圆角更小、缝更紧，所以「贴在同一张纸上」；描边是闭合的一圈，
-   * 不像横线那样孤零零浮在空白里，亚像素那点粗细差看不出来（记录卡之间的空隙仍是留白）。
+   * 三级的分法（参照 vivo/优设那篇「留白/线性/卡片分割」的结论：卡片分割用在主题与主题
+   * 之间，主题**内部**的条目用内嵌分割线）：
+   *   记录卡   = 白卡 + 投影（浮在 --bone 上）＝ 卡片分割
+   *   卡片组   = 白卡 + 两张垫纸 + 更强投影
+   *   组员行   = **平的**：不白底、不描边、不投影，只比 --bone 略暖一点点
+   * 行与行之间用 Material 那档「内嵌分割线」（Inset divider）：左右缩到跟文字对齐，
+   * 颜色只给它 12% 不透明度。
    */
-  background: var(--paper);
-  border: 1px solid #efede6;
-  border-radius: 5px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
   margin-bottom: 0;
   box-shadow: none;
 }
@@ -472,10 +473,24 @@
 .exp-card.is-member:focus { outline: none; }
 .exp-card.is-member:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--line-2); }
 /* hover 用中间那档暖色（--hov-bg，跟着「设置 › 配色」走）：不要中性灰、也不要绿 */
-.exp-card.is-member:hover {
-  background: var(--hov-bg, #f9f1ec);
-  border-color: #e8e4d9;
+.exp-card.is-member:hover { background: var(--hov-bg, #f9f1ec); }
+/* 组员行之间的**内嵌分割线**：0.5px 高、左右缩 9px（跟文字对齐）、不透明度 12%。
+   为什么是 0.5px 而不是 1px：1px 在 Retina 上落在半像素时会被摊成两行、墨量翻倍，
+   于是同一条线有的看着 1px、有的看着 2px（用户截图里数出来的正是这个）。
+   0.5px 在 dpr≥2 的屏幕上恒等于 1 个物理像素，落点不整时只是变柔、不会变粗。
+   算法上跟 Material 的 Divider 一致（1dp、黑 12%），只是这里用「内嵌」不「通栏」——
+   这是主题内部的条目，不是两段互不相干的内容。 */
+.stack-members > .exp-card.is-member + .exp-card.is-member::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  top: -3px;      /* 6px 缝的正中 */
+  height: 0.5px;
+  background: rgba(20, 18, 14, 0.12);
+  pointer-events: none;
 }
+
 /* 组员行换位置：拖动中那一行淡下去，底下的目标行在上 / 下沿画一道强调色线。
    选择器带上 `.stack-members >` 是有原因的：以前行间还有一条点划线，它的选择器更长
    (0,5,1)，短一点的那条会输、强调色线被打成「红底点划线」。点划线撤了以后这里本来可以
@@ -506,7 +521,6 @@
 .exp-card.is-member[aria-current="true"] {
   /* 选中用最浓的那档浅色：颜色从「设置 › 界面 › 配色」来（CSS 变量 --sel-bg） */
   background: var(--sel-bg, #f7ece5);
-  border-color: #e6d8cb;
   box-shadow: none;
 }
 .exp-card.is-member[aria-current="true"] .exp-code { color: var(--ink-2, var(--ink)); }
