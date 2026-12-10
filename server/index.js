@@ -145,7 +145,7 @@ const EXP_COLUMNS = [
   'product_name', 'appearance', 'yield_pct', 'dr_ee', 'characterization', 'notes', 'conclusion',
   'base_mmol', 'operator', 'ambient_temp', 'ambient_humid', 'product_mass', 'product_mw', 'tlc_note', 'tlc_verdict', 'tlc_shot_id',
   'ee_pct', 'sel_method', 'sel_condition', 'sel_rt',
-  'steps_json', 'product_compound_id', 'category_id', 'group_id', 'scheme_rxn', 'scheme_smiles', 'lit_note',
+  'steps_json', 'product_compound_id', 'category_id', 'group_id', 'scheme_rxn', 'scheme_smiles', 'lit_note', 'lit_cond_json',
   'no_yield', 'apparatus', 'light', 'kind', 'conds_json', 'field_vars_json',
   'prev_exp_id', 'chain_draw',
 ];
@@ -222,6 +222,9 @@ function normalizeEntries(body) {
 }
 
 /** 能当「变量」的字段（白名单：这几个才有一致的字面语义） */
+/** 第 3 页「文献条件」那几格（顺序就是纸上的行序） */
+const LIT_COND_FIELDS = ['cat', 'ligand', 'base', 'add', 'solvent', 'temp', 'time', 'yield'];
+
 function normalizeExperiment(input) {
   const out = {};
   for (const key of EXP_COLUMNS) {
@@ -231,7 +234,16 @@ function normalizeExperiment(input) {
       else if (typeof input.field_vars_json === 'string') out.field_vars_json = input.field_vars_json;
       continue;
     }
-    if (!(key in input) && key !== 'steps_json' && key !== 'conds_json') continue;
+    if (!(key in input) && key !== 'steps_json' && key !== 'conds_json' && key !== 'lit_cond_json') continue;
+    if (key === 'lit_cond_json') {
+      const lc = input.lit_cond;
+      if (lc && typeof lc === 'object' && !Array.isArray(lc)) {
+        const out2 = {};
+        for (const f of LIT_COND_FIELDS) out2[f] = str(lc[f]).slice(0, 120);
+        out.lit_cond_json = JSON.stringify(out2);
+      } else if (typeof input.lit_cond_json === 'string') out.lit_cond_json = input.lit_cond_json;
+      continue;
+    }
     if (key === 'conds_json') {
       const conds = normalizeConds(input.conds);
       if (conds) out.conds_json = JSON.stringify(conds);
@@ -594,6 +606,13 @@ function getExperiment(id) {
   exp.steps = parseSteps(exp.steps_json);
   exp.conds = parseConds(exp.conds_json);
   exp.field_vars = parseFieldVars(exp.field_vars_json);
+  // 第 3 页「文献条件」：坏 JSON 就当空表，别让整条记录读不出来
+  try {
+    const lc = JSON.parse(exp.lit_cond_json || '{}');
+    exp.lit_cond = lc && typeof lc === 'object' && !Array.isArray(lc) ? lc : {};
+  } catch {
+    exp.lit_cond = {};
+  }
   exp.reagents = db.prepare('SELECT * FROM reagents WHERE exp_id = ? ORDER BY position, id').all(id);
   exp.attachments = db
     .prepare('SELECT * FROM attachments WHERE exp_id = ? ORDER BY category, id')

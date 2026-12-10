@@ -111,6 +111,46 @@ const fields = reactive({
 const reagent = reactive({ base: null, steps: [], rows: [] });
 
 /**
+ * 第 3 页「文献」那张对照表里 **文献那一列**（手填）；右边「我们」那列从记录里算，不存。
+ * 存的是 `lit_cond_json`，八格短字符串，不值得开八列。
+ */
+const LIT_ROWS = [
+  ['cat', '催化剂'],
+  ['ligand', '配体'],
+  ['base', '碱'],
+  ['add', '添加剂'],
+  ['solvent', '溶剂'],
+  ['temp', '温度'],
+  ['time', '时间'],
+  ['yield', '产率'],
+];
+const litCond = reactive({ cat: '', ligand: '', base: '', add: '', solvent: '', temp: '', time: '', yield: '' });
+
+/** 「我们」那一列：投料表里同角色的行拼成「名 当量」，没有就留空 */
+function ourRole(role) {
+  const parts = (reagent.rows || [])
+    .filter((r) => String(r.role || '').trim() === role && String(r.name || '').trim())
+    .map((r) => `${String(r.name).trim()}${eqLabel(r.eq) ? ` ${eqLabel(r.eq)}` : ''}`);
+  return parts.join('、');
+}
+const litOurs = computed(() => {
+  const sol = (reagent.rows || []).find((r) => r.role === '溶剂' && String(r.name || '').trim());
+  return {
+    cat: ourRole('催化剂'),
+    ligand: ourRole('配体'),
+    base: ourRole('碱'),
+    add: ourRole('添加剂'),
+    // 溶剂那行只填体积时不带 amountText（那是显示值，不一定算过），退回 volume_ul 折一句
+    solvent: sol
+      ? [String(sol.name).trim(), sol.amountText || volText(sol.volume_ul) || ''].filter(Boolean).join(' ')
+      : '',
+    temp: fields.temperature || '',
+    time: fields.duration || '',
+    yield: fields.yield_pct == null || fields.yield_pct === '' ? '' : `${fields.yield_pct}%`,
+  };
+});
+
+/**
  * 条件组：一次筛选批次里的 N 个条件（本记录内的「小筛选表」）。
  * 投料表 / 操作 / TLC 都是整条记录共享的，这里每行只写「改了什么」+ 产率 / 选择性 / 备注。
  * 条件筛选页（`#/screenings`）会从这里拆行，不用为每个条件再建一条实验记录。
@@ -564,6 +604,9 @@ function fill(e) {
   chainStep.value = Number(e.chain_step) || 1;
 
   applyKindBlocks(String(e.kind || ''));
+
+  const lc = e.lit_cond && typeof e.lit_cond === 'object' ? e.lit_cond : {};
+  for (const [k] of LIT_ROWS) litCond[k] = lc[k] || '';
 
   fieldVars.value = (Array.isArray(e.field_vars) ? e.field_vars : []).map((v) => ({ key: v.key, label: v.label || v.key }));
   conds.value = (Array.isArray(e.conds) ? e.conds : []).map((c) => ({
@@ -1165,6 +1208,8 @@ function payload() {
     })
     .map(({ mwText, amountText, ...r }) => r);
   body.field_vars = fieldVars.value.map((v) => ({ key: v.key, label: v.label }));
+  // 第 3 页那张文献对照表只存文献那一列
+  body.lit_cond = { ...litCond };
   const activeSlots = new Set(condVars.value.map((v) => v.ph));
   body.conds = conds.value
     .filter(
@@ -3274,14 +3319,39 @@ const previewMeta = computed(() => ({
             </div>
             <section class="sec">
               <h2 class="sec-title">文献</h2>
-              <textarea
-                class="sheet-text"
-                rows="2"
-                v-autogrow
-                v-model="fields.lit_note"
-                :disabled="exp.locked"
-                placeholder="文献里的标准条件 / 产率 / 跟我们做法的差别"
-              />
+              <!-- 出处：跟第 1 页抬头那格是同一个字段（打印只带这一页时也看得见出处） -->
+              <div class="lit-ref">
+                <span class="lit-ref-lbl">出处</span>
+                <input v-model="fields.literature" placeholder="作者, 期刊 年, 卷, 页 / DOI" :disabled="exp.locked" />
+              </div>
+              <!-- 条件对照：左边是文献里怎么写，右边是我们这条记录实际怎么做（右边自动，不存） -->
+              <table class="lit-table">
+                <thead>
+                  <tr>
+                    <th />
+                    <th>文献里的标准条件</th>
+                    <th class="is-ours">我们这条</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="[key, label] in LIT_ROWS" :key="key">
+                    <th>{{ label }}</th>
+                    <td><input v-model="litCond[key]" :disabled="exp.locked" :placeholder="label" /></td>
+                    <td class="is-ours" :title="litOurs[key]">{{ litOurs[key] || '—' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <label class="lit-diff">
+                <span class="lit-ref-lbl">跟我们做法的差别</span>
+                <textarea
+                  class="sheet-text"
+                  rows="2"
+                  v-autogrow
+                  v-model="fields.lit_note"
+                  :disabled="exp.locked"
+                  placeholder="文献没做到的 / 我们改了哪一步 / 为什么这么改"
+                />
+              </label>
               <div class="op-shots">
                 <span class="op-cap">文献图</span>
                 <div class="sec-shots is-lit" @mouseenter="onHover('literature')" @mouseleave="onHover('')">
@@ -3302,7 +3372,7 @@ const previewMeta = computed(() => ({
               </div>
             </section>
             <div class="sheet-foot noprint">
-              <span class="hint">文献里的标准条件 / 产率写在这一页；出处仍写第 1 页抬头那格「文献」。</span>
+              <span class="hint">文献那一列手填；右边「我们这条」是从本记录的投料表和条件自动算的，改记录它就跟着变。</span>
             </div>
           </article>
 

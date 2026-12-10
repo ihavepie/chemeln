@@ -461,6 +461,10 @@ ensureColumn('experiments', 'prev_exp_id', 'prev_exp_id INTEGER');
 // 反应式要不要连上一步一起画（0 = 只画这一段，1 = A→B→C 一张图）
 ensureColumn('experiments', 'chain_draw', 'chain_draw INTEGER NOT NULL DEFAULT 0');
 
+// 记录页第 3 页「文献」：文献里的标准条件（催化剂/配体/碱/溶剂/温度/时间/产率），
+// 存成一个小 JSON —— 全是手填的短字符串，不值得开七列。
+ensureColumn('experiments', 'lit_cond_json', "lit_cond_json TEXT NOT NULL DEFAULT '{}'");
+
 // **实验编号不再唯一**：编号只是「我在纸本上写的那个号」，允许两条写同一个号；
 // 真正区分记录的是 id。老表的 UNIQUE 写在列上，SQLite 改不了列约束，只能
 // 建新表 → 拷数据 → 换名 来一次（只在这个约束还在的时候跑）。
