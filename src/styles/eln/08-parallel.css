@@ -449,9 +449,14 @@
   border-left: 2px solid #eceae2;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  /* 行间靠 10px 空白分开（不画线，见下面组员行那段注释）。
+     列表里卡片之间的缝是 12px，这里 10px：比卡片之间紧一点，还读得成「一摞」。 */
+  gap: 10px;
 }
 .exp-card.is-member {
+  /* 定位基准：拖拽落点线（`::before` / `::after`）是 absolute，挂在行上才对得准。
+     以前这条靠 `+ .exp-card.is-member` 那条分隔线规则给，第一行反而没有（落点线会飘到整摞上） */
+  position: relative;
   padding: 9px 9px;
   background: none;
   border: none;
@@ -465,9 +470,9 @@
 /* hover 用中间那档暖色（--hov-bg，跟着「设置 › 配色」走）：不要中性灰、也不要绿 */
 .exp-card.is-member:hover { background: var(--hov-bg, #f9f1ec); }
 /* 组员行换位置：拖动中那一行淡下去，底下的目标行在上 / 下沿画一道强调色线。
-   **选择器要跟「点划线」那条一样长**（`.stack-members > .exp-card.is-member + ...`）：
-   点划线是 (0,5,1)，这里原来只有 (0,3,1)，第 2 行往后那条点划线会赢、把强调色线打成
-   「红底点划线」，看着像画歪了（踩过）。 */
+   选择器带上 `.stack-members >` 是有原因的：以前行间还有一条点划线，它的选择器更长
+   (0,5,1)，短一点的那条会输、强调色线被打成「红底点划线」。点划线撤了以后这里本来可以
+   缩短，但保持原样省得以后再加行间装饰时又踩一遍。 */
 .stack-members > .exp-card.is-member.is-dragged-member { opacity: .45; }
 .stack-members > .exp-card.is-member.drop-before::before,
 .stack-members > .exp-card.is-member.drop-after::after {
@@ -1233,28 +1238,12 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
   color: var(--ink-4);
 }
 
-/* 组员行之间：一条**2px 半透明**的细线——不是「更粗」，是治「有粗有细」。
-   1px 的线在 Retina（dpr 2）上，只要 y 落在半个 CSS 像素上，它就会摊成两条各 50% 的
-   像素行：于是同一条 1px 线，有的看着 1px、有的看着 2px 糊一条 —— 这就是用户说的
-   「有粗有细」（不是颜色、不是缩放开关的问题，是行高不整 + 亚像素插值）。
-   改成 2px 高、半透明 rgba(201,194,178,.5)：不管落在哪，覆盖的都是一条 2px 的带，
-   粗细感知稳定；视觉重量跟原来的 1px 实色几乎一样（2px×50% ≈ 1px×100%）。
-   位置仍是 6px 缝的正中：`top: -4px`（(6+2)/2）。行内边距 / 行间距都没动。 */
-.stack-members > .exp-card.is-member + .exp-card.is-member {
-  position: relative;
-  border-top: none;
-}
-.stack-members > .exp-card.is-member + .exp-card.is-member::before {
-  content: '';
-  position: absolute;
-  left: 9px;
-  right: 9px;
-  top: -4px;      /* 6px 缝的正中（线自己 2px 高） */
-  height: 2px;
-  border-radius: 1px;
-  background: rgba(201, 194, 178, 0.5);
-  pointer-events: none;
-}
+/* 组员行之间**不画线**，靠间距分开（用户：「还有什么比较好的能显示分隔的方式吗」）。
+   试过四版线：铺满点划线（像表格行线）、居中「—·—」（像装饰花纹）、两头渐隐（粗细不匀）、
+   1px/2px 半透明（仍被说「有粗有细」）。**共同点就是「线」**：横线只要落在半个 CSS 像素上，
+   浏览器就会把它摊成 1 行或 2 行像素——把用户截图解码出来数过，同一条线有的占 1 行、
+   有的占 2 行，颜色完全一样。所以换机制：空白。空白没有像素对齐问题，永远不会粗细不一。
+   一摞的「归属感」由左侧那条 2px 竖线 + 10px 缩进 + 面子卡承担，不需要行间再画东西。 */
 
 /* 组员行右边的「日期 · 产率 · 附件数」：整块靠右、不许被挤断行 */
 .exp-card.is-member .top-right {
