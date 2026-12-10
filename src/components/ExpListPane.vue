@@ -529,7 +529,12 @@ function groupInfo(row) {
     // 底物和产物同名时不写「A → A」，只留一次（脱羰这类反应常常同名，看着像写错了）
     same: Boolean(sub && prod && sub === prod),
     range,
-    stat: [...counts].map(([k, v]) => `${k} ${v}`).join(' · '),
+    // 统计压成一段：「2/4 完成」比「已完成 2 · 进行中 2」省一半宽度，
+    // 面子卡那一行才有地方给日期和「展开 ▾」（它们原来挤成一排五件事，视觉同权）
+    stat: (() => {
+      const done = counts.get('已完成') || 0;
+      return done === ms.length ? '全部完成' : `${done}/${ms.length} 完成`;
+    })(),
   };
 }
 

@@ -258,6 +258,7 @@
 }
 .stack-range {
   margin-left: auto;
+  /* 余量给日期，但「展开 ▾」还要贴在右边缘（它是按钮，不能和统计数字混作一排） */
   font-family: var(--mono);
   font-size: 9.5px;
   color: var(--ink-4);
@@ -319,6 +320,7 @@
 /* 展开/收起：放卡片右上角日期后面，小签那一行只留小签 */
 .stack-more {
   margin-left: 6px;
+  flex: 0 0 auto;
   background: none;
   border: 1px solid transparent;
   border-radius: 3px;
@@ -1258,6 +1260,21 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 }
 .exp-card .exp-name.is-group-name { font-size: 14px; }
 .grid-card .exp-title.is-group-name { font-weight: 500; }
+
+/* 组员行里只留两枚胶囊（状态 · 改了什么），**分类和反应类型降成纯文字**：
+   一行挂四个胶囊时形状和底色几乎一样，扫起来是一串色块；而且胶囊在 UI 里暗示"能点"，
+   这四个全不可点。降成 10px 的 ink-4 文字后，一行只剩一个状态色块，视线先落在编号和改动上。 */
+.exp-card.is-member .cat-tag,
+.exp-card.is-member .tag.is-rxn {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-4);
+}
 
 /* 组员行上「附件数」这种小字（逐条信息都落在组员行上） */
 .exp-card.is-member .member-attach {
