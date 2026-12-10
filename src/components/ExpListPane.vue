@@ -491,6 +491,27 @@ async function reorderMember(fromId, toId, after) {
   }
 }
 
+/** 改动项的悬浮条：hover 出、移开就收（不展开卡片，`.listpane` 会裁掉溢出的东西所以走 Teleport） */
+const diffTip = ref(null);
+let diffTipTimer = 0;
+function showDiffTip(ev, m) {
+  if (!m.diffs || m.diffs.length <= 3) return;
+  clearTimeout(diffTipTimer);
+  const r = ev.currentTarget.getBoundingClientRect();
+  const w = 300;
+  diffTip.value = {
+    left: Math.max(8, Math.min(r.left, window.innerWidth - w - 12)),
+    top: r.bottom + 4,
+    items: m.diffs,
+  };
+}
+/* 收的时候留 200ms：从改动行移到浮层要跨 4px 的缝，立刻收会「够不着」 */
+function hideDiffTip() {
+  clearTimeout(diffTipTimer);
+  diffTipTimer = window.setTimeout(() => { diffTip.value = null; }, 200);
+}
+onBeforeUnmount(() => clearTimeout(diffTipTimer));
+
 /** 点卡片：拖完那一下的 click 不要跳页面 */
 function goRow(id) {
   if (sorter.clickIsDrag()) return;
@@ -961,16 +982,16 @@ onBeforeUnmount(() => {
                      以前一条改 10 项的记录（温度/时长/光照/气氛/装置 + 5 个投料增减）
                      会把组员行撑到 136px（正常 54–76），一摞里就它一个特别高。
                      行高一致比"一眼看全改动"更重要 —— 全量在 title 里。 -->
-                <!-- 改了什么：默认只露前 3 项，**鼠标移上来就全露**（用户：「那个 hover 显示全部变化
-                     那个不行吗」）。用 CSS 的 :hover 而不是原生 title —— 原生 tooltip 在 WebKit 里
-                     要悬停一秒多才弹，而且卡片是 <button>，里面嵌不了按钮。 -->
-                <div v-if="m.diffs && m.diffs.length" class="member-diff" :title="m.diffs.join('；')">
-                  <span
-                    v-for="(d, di) in m.diffs"
-                    :key="d"
-                    class="member-diff-item"
-                    :class="{ 'is-extra': di >= 3 }"
-                  >{{ d }}</span>
+                <!-- 改了什么：默认只露前 3 项；鼠标移上来**弹一个悬浮条**列出全部，
+                     不撑开卡片（用户：「就是类似悬浮条呢，不展开卡片」）。
+                     浮层 Teleport 到 body：`.listpane` 是 overflow:hidden，留在里面会被裁掉。 -->
+                <div
+                  v-if="m.diffs && m.diffs.length"
+                  class="member-diff"
+                  @mouseenter="showDiffTip($event, m)"
+                  @mouseleave="hideDiffTip"
+                >
+                  <span v-for="(d, di) in m.diffs.slice(0, 3)" :key="d" class="member-diff-item">{{ d }}</span>
                   <span v-if="m.diffs.length > 3" class="member-diff-more">+{{ m.diffs.length - 3 }}</span>
                 </div>
               </button>
@@ -986,5 +1007,18 @@ onBeforeUnmount(() => {
         {{ store.filters.q ? '无匹配记录' : '暂无实验记录。' }}
       </div>
     </div>
+
+    <!-- 改动项的悬浮条：列全部的「改了什么」，不撑开卡片 -->
+    <Teleport to="body">
+      <div
+        v-if="diffTip"
+        class="diff-tip"
+        :style="{ left: `${diffTip.left}px`, top: `${diffTip.top}px` }"
+        @mouseenter="clearTimeout(diffTipTimer)"
+        @mouseleave="hideDiffTip"
+      >
+        <span v-for="d in diffTip.items" :key="d" class="member-diff-item">{{ d }}</span>
+      </div>
+    </Teleport>
   </div>
 </template>

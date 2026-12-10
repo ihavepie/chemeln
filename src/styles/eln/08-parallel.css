@@ -1235,10 +1235,21 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 .exp-card.is-member .member-diff { min-width: 0; }
 .member-diff-item { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .member-diff-more { font-family: var(--mono); font-size: 9px; color: var(--ink-4); align-self: center; }
-/* 第 4 项起默认藏着，鼠标移到这一行改动上就全露（纯 CSS，没有定时器/没有弹层） */
-.member-diff-item.is-extra { display: none; }
-.member-diff:hover .member-diff-item.is-extra { display: inline; }
-.member-diff:hover .member-diff-more { display: none; }
+/* 改动项的**悬浮条**：hover 时在改动行下方浮一层，列出全部改动。
+   不用原生 title（WebKit 要悬停一秒多），也不用就地展开（会把下面整列顶下去）。 */
+.diff-tip {
+  position: fixed;
+  z-index: 60;
+  max-width: 300px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  padding: 8px 9px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px -8px rgba(20, 18, 14, 0.24), 0 1px 3px rgba(20, 18, 14, 0.06);
+}
 
 /* 组员行**不显示题目和备注**（用户：展开一摞时那两行字是重复信息，只留编号 / 状态 / 改了什么）。
    标题块整块藏掉，行就只剩「编号 · 状态 · 小签 · 改了什么」，一眼扫得完。 */
