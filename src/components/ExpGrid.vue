@@ -239,6 +239,22 @@ async function mergeCards(id, targetId) {
   }
 }
 
+/**
+ * 卡片墙的 meta 只显示一行、超出用渐变淡出：hover 给全量，信息不丢。
+ * 用户：「1 感觉可能不太好吧，不然信息不太全了」——保留一行排版的稳定，
+ * 但把被截掉的那部分放到 title 上。
+ */
+function metaTitle(it) {
+  const bits = [];
+  if (it.category_name) bits.push(it.category_name);
+  if (it.project) bits.push(it.project);
+  if (it.group_diff && it.group_diff !== '基准') bits.push(it.group_diff);
+  else if (it.rxn_type) bits.push(it.rxn_type);
+  if (it.yield_pct != null) bits.push(`${it.yield_pct}%`);
+  if (it.reagent_count) bits.push(`${it.reagent_count} 投料`);
+  return bits.join(' · ');
+}
+
 /** 给这一摞起名 / 改名（跟中栏列表、条件筛选页共用 `exp_groups.title`） */
 async function renameGroup(card) {
   const gid = String(card.it.group_id || card.members.map((m) => m.group_id).find(Boolean) || '');
@@ -449,7 +465,7 @@ function groupMenu(ev, g) {
                   <div class="exp-title">{{ card.it.title || card.it.objective || '（未命名实验）' }}</div>
                   <div v-if="card.it.objective && card.it.objective !== card.it.title" class="exp-desc">{{ card.it.objective }}</div>
                   </template>
-                  <div class="exp-meta">
+                  <div class="exp-meta" :title="metaTitle(card.it)">
                     <span v-if="card.it.category_name" class="cat-tag">{{ card.it.category_name }}</span>
                     <span v-if="card.it.project">{{ card.it.project }}</span>
                     <template v-if="card.it.group_diff && card.it.group_diff !== '基准'">
@@ -494,7 +510,7 @@ function groupMenu(ev, g) {
                 </div>
                 <div class="exp-title">{{ card.it.title || card.it.objective || '（未命名实验）' }}</div>
                   <div v-if="card.it.objective && card.it.objective !== card.it.title" class="exp-desc">{{ card.it.objective }}</div>
-                <div class="exp-meta">
+                <div class="exp-meta" :title="metaTitle(card.it)">
                   <span v-if="card.it.category_name" class="cat-tag">{{ card.it.category_name }}</span>
                   <span v-if="card.it.project">{{ card.it.project }}</span>
                   <template v-if="card.it.group_diff && card.it.group_diff !== '基准'">

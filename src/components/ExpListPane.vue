@@ -99,6 +99,10 @@ function toggleGroup(gid) {
     delete store.openStacks[gid];
     manuallyClosed.add(gid);
   } else {
+    // **一次只展开一摞**：点开这一摞时把其它展开的收起来（用户：「点击其他卡片组不会直接收起，
+    // 是先进去再点一次才能收起，这样好吗」）。`store.openStacks` 本身是个字典、支持多开，
+    // 哪天要同时看两摞，把这两行删掉就行。
+    for (const k of Object.keys(store.openStacks)) delete store.openStacks[k];
     store.openStacks[gid] = true;
     manuallyClosed.delete(gid);
   }
