@@ -473,8 +473,8 @@
 .stack-members > .exp-card.is-member.drop-after::after {
   content: '';
   position: absolute;
-  left: 6px;
-  right: 6px;
+  left: 9px;      /* 跟组员行文字左边界、点划线同一个缩进 */
+  right: 9px;
   top: auto;
   bottom: auto;
   height: 2px;
@@ -1235,7 +1235,11 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 
 /* 组员行之间来一条「-·-·-·」的点划线做隔离（用户要的：稍深一点、像 -·-·- 那样）。
    `border: dashed` 只能画等长短划，做不出「划-点-划」，所以用重复渐变画 1px 的线：
-   7px 划线 + 4px 空 + 1px 点 + 4px 空（一整格 16px）；颜色 #c9c2b2 比 --line 深一档。
+   7px 划线 + 4px 空 + 1px 点 + 4px 空（一整格 16px）。
+   **颜色 #d2cfc4、左右各缩 9px**：以前是 #c9c2b2 全宽——比 --line(#eaeaea)/--line-2(#dcdcd7)
+   都深，成了整页最响的一条 1px；而且从行的左边缘一直顶到右边缘，比文字宽出近 20px，
+   两头「扎」到卡片外面。缩到 9px 正好跟行内文字的左边界对齐（行 padding 9px），
+   颜色退一档：还是一眼看得见「划-点-划」，但不再抢编号和「改了什么」的注意力。
    第一条上面不加（它紧贴面子卡的小签行），最后一条下面不加。 */
 .stack-members > .exp-card.is-member + .exp-card.is-member {
   position: relative;
@@ -1246,15 +1250,15 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; us
 .stack-members > .exp-card.is-member + .exp-card.is-member::before {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 9px;
+  right: 9px;
   top: -3px;      /* 容器 gap 6px 的正中（行本身没动） */
   height: 1px;
   background-image: repeating-linear-gradient(
     90deg,
-    #c9c2b2 0 7px,
+    #d2cfc4 0 7px,
     transparent 7px 11px,
-    #c9c2b2 11px 12px,
+    #d2cfc4 11px 12px,
     transparent 12px 16px
   );
   pointer-events: none;
