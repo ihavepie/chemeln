@@ -450,7 +450,19 @@ function onMemberDown(ev, row, m) {
   dragMemberGid = row.gid;
   memberDrop.value = null;
   pendingMemberDrop = null;
-  const track = (e) => { memberDrop.value = hitMember(e.clientX, e.clientY); };
+  // 按一下鼠标/触控板会抖 1–2px：**没超过点拖的 6px 阈值之前不算落点**，
+  // 否则一"点"组员行就闪出那道强调色落点线（用户：「点击子卡片的时候，可能会触发拖拽的那个线」）。
+  // 阈值跟 `pointdrag` 判"算不算拖动"用的那个一致，两边不会打架。
+  const x0 = ev.clientX;
+  const y0 = ev.clientY;
+  let armed = false;
+  const track = (e) => {
+    if (!armed) {
+      if (Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
+      armed = true;
+    }
+    memberDrop.value = hitMember(e.clientX, e.clientY);
+  };
   const off = () => {
     window.removeEventListener('mousemove', track, true);
     window.removeEventListener('mouseup', off, true);
