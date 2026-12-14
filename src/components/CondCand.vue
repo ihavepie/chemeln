@@ -194,8 +194,7 @@ onBeforeUnmount(() => {
       @input="onInput"
       @keydown="onKey"
     />
-    <!-- 候选菜单已经停用（用户：没必要）；只保留输入本身。没有候选时不渲染，别弹一个空框 -->
-    <div v-if="open && active.length" class="condc-menu" :class="{ 'is-up': up }" :style="{ maxHeight: maxH + 'px' }" @mousedown.prevent>
+        <div v-if="open" class="condc-menu" :class="{ 'is-up': up }" :style="{ maxHeight: maxH + 'px' }" @mousedown.prevent>
       <template v-for="s in sections" :key="s.title">
         <div class="condc-h">{{ s.title }}</div>
         <button
