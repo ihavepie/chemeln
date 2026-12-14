@@ -375,31 +375,6 @@ async function showStructByName(raw) {
   }
 }
 
-/**
- * 变量签上写什么：`A · 添加剂 HFIP`（组分 + 投料表里这个组分的名字）。
- * 找不到投料行就只写组分（`A · 添加剂`），再不行就只剩 `A`。
- */
-function varSlotRole(v) {
-  return String((v && v.role) || '').trim();
-}
-function varSlotBaseName(v) {
-  const role = varSlotRole(v);
-  if (!role) return '';
-  const hit = (reagent.rows || []).find((r) => String(r.role || '').trim() === role && String(r.name || '').trim());
-  return hit ? String(hit.name).trim() : '';
-}
-function varSlotLabel(v) {
-  const role = varSlotRole(v);
-  const base = varSlotBaseName(v);
-  return [role, base].filter(Boolean).join(' ');
-}
-function varSlotTitle(v) {
-  const role = varSlotRole(v);
-  const base = varSlotBaseName(v);
-  if (!role) return '';
-  return `变量 ${v.ph}：换掉投料表里「${role}」这一行${base ? `（现在是 ${base}）` : ''}`;
-}
-
 function varInfo(c) {
   const empty = { mw: null, mmol: null, amount: '—' };
   const slot = condVars.value[0] || null;
@@ -3141,13 +3116,7 @@ const previewMeta = computed(() => ({
                   <td colspan="8">
                     <div class="vars-head">
                       <span class="vars-lbl">变量</span>
-                      <!-- 变量签写全一点：`[A · 添加剂 HFIP]`。只写 `[A]` 时没人记得住 A 是哪个组分 -->
-                      <span
-                        v-for="v in condVars"
-                        :key="v.key"
-                        class="var-slot"
-                        :title="varSlotTitle(v)"
-                      >[{{ v.ph }}<template v-if="varSlotLabel(v)"> · {{ varSlotLabel(v) }}</template>]</span>
+                      <span v-for="v in condVars" :key="v.key" class="var-slot">[{{ v.ph }}]</span>
                       <span class="vars-rule" />
                       <span v-if="!conds.length" class="vars-hint">要筛条件就一行一个</span>
                       <button
