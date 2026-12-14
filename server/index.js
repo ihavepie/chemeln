@@ -5755,6 +5755,10 @@ function reagentLibRows(project, kw) {
             EXISTS (SELECT 1 FROM reagents r WHERE lower(trim(r.name)) = l.key)
             OR EXISTS (SELECT 1 FROM reagent_uses u WHERE u.key = l.key)
             OR EXISTS (SELECT 1 FROM reagent_variant_uses v WHERE v.key = l.key)
+            -- **变量候选也算关联**：Pivalic acid / Me3SiOTf 这种只出现在条件格的候选
+            -- 名字（conds_json 里存成 "Pivalic acid"），以前会被当成"没关联"滤掉，
+            -- 用户就看不到它、也没法在库里补密度。按「带引号的整词」匹配，避免 Pd 撞 Pd(OPiv)2。
+            OR EXISTS (SELECT 1 FROM experiments e2 WHERE e2.conds_json LIKE ('%"' || replace(l.name, '"', '') || '"%'))
           )
         ORDER BY live DESC, used DESC, l.name COLLATE NOCASE`
     )
