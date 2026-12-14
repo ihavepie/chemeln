@@ -397,6 +397,22 @@ function varLookLabel(name) {
  * 这种就不显示「查 MW」那颗按钮，MW / 用量那两格留「—」——
  * 用户：「一些变量有时候可能是移除或者打中文字符的，这个怎么办」。
  */
+/**
+ * 变量行手填 MW：这条名字在试剂库里没有、PubChem 也不认（缩写 / 自造名），
+ * 直接把它记进试剂库，这条和以后同名的都能算用量。
+ */
+async function setVarMw(name, raw) {
+  const v = Number(String(raw ?? '').replace(/[^\d.]/g, ''));
+  if (!v || !name) return;
+  try {
+    await api.reagentPatch(String(name).trim().toLowerCase(), { mw: v });
+    await loadBoot();
+    toast(`MW ${v} 已记进试剂库`, 'ok', 2200);
+  } catch (e) {
+    toast(e.message || '没存上', 'warn');
+  }
+}
+
 function lookupableName(name) {
   const v = String(name || '').trim();
   if (!v) return false;
@@ -3117,6 +3133,15 @@ const previewMeta = computed(() => ({
                        干脆把那五格并成一格，写清楚「变的是哪样」（一排「—」看着像挖了个洞） -->
                   <td v-if="row.isMol" class="n var-mw">
                     <template v-if="row.info.mw != null">{{ round(row.info.mw, 2) }}</template>
+                    <!-- 查不到 MW 的名字（缩写字 / 自造名）：直接手填，填了记进试剂库 -->
+                    <input
+                      v-else-if="lookupableName(row.c.vars?.[row.ph]) && !exp.locked"
+                      class="var-mw"
+                      inputmode="decimal"
+                      placeholder="填 MW"
+                      @click.stop
+                      @change="setVarMw(row.c.vars?.[row.ph], $event.target.value)"
+                    />
                     <span v-else class="var-na">—</span>
                   </td>
                   <td v-if="row.isMol" class="n var-eq">

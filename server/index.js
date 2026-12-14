@@ -454,6 +454,8 @@ function touchReagentLib(expId, reagents, ts = nowISO()) {
     const name = str(r.name).trim();
     if (!name) continue;
     const key = name.toLowerCase();
+    // 用户手动删过的词条：别再自动 upsert 回来（否则删了下次保存又长出来）
+    if (db.prepare('SELECT 1 AS x FROM reagent_tombstones WHERE key = ?').get(key)) continue;
     upLib.run(key, name, str(r.role), r.mw ?? null, r.conc ?? null, r.density ?? null, ts, ts);
     if (expId) upUse.run(key, expId, ts);
     const v = variantKey(r.role, r.eq, r.volume_ul);
@@ -6131,6 +6133,7 @@ route('DELETE', '/api/reagents/:key', async (req, res, params) => {
   db.exec('BEGIN');
   try {
     db.prepare('DELETE FROM reagent_lib WHERE key = ?').run(key);
+    db.prepare('INSERT OR REPLACE INTO reagent_tombstones(key, at) VALUES (?, ?)').run(key, nowISO());
     db.prepare('DELETE FROM reagent_uses WHERE key = ?').run(key);
     db.prepare('DELETE FROM reagent_variant_uses WHERE key = ?').run(key);
     db.exec('COMMIT');

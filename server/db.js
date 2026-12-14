@@ -113,6 +113,13 @@ CREATE TABLE IF NOT EXISTS scheme_cache (
 
 -- 记录快照：每次保存后留一版（整条记录 + 投料表 + 条件组），用来「回滚到某个时间点」。
 -- 只留最近 30 版（服务端每次保存后 prune）；除了 exp_id 之外都存 JSON，方便整份塞回编辑器。
+-- 用户手动从试剂库删掉的词条：记下 key，之后保存记录时**不要再 upsert 回去**
+-- （用户：「试剂库会出现 Me3 这种的，我之前删掉了，不要出现这种情况」）
+CREATE TABLE IF NOT EXISTS reagent_tombstones (
+  key TEXT PRIMARY KEY,
+  at  TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS exp_snapshots (
   id     INTEGER PRIMARY KEY AUTOINCREMENT,
   exp_id INTEGER NOT NULL,

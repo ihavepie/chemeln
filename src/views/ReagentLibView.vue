@@ -563,13 +563,13 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                 >{{ it.solid ? '固' : '液' }}</button>
               </td>
               <td class="n mono rl-edit" title="点一下自己填（填过就不再被核对覆盖）" @click.stop="editNumber(it, 'mw')">
-                <span v-if="it.mw == null" :class="{ 'rl-miss': it.checkState === 'miss' }">{{ it.checkState === 'miss' ? '查无' : '—' }}</span>
+                <span v-if="it.mw == null" class="rl-miss">缺 MW</span>
                 <template v-else>{{Number(it.mw).toFixed(2) }}</template>
               </td>
               <td class="n mono rl-edit" title="点一下自己填密度（g/mL）" @click.stop="editNumber(it, 'density')">
                 <template v-if="it.conc">={{ Number(it.conc).toFixed(2) }} M</template>
                 <template v-else-if="it.density">ρ {{ Number(it.density).toFixed(2) }}</template>
-                <template v-else>—</template>
+                <template v-else><span class="rl-miss">{{ it.solid ? '—' : '缺密度' }}</span></template>
               </td>
               <td class="n mono">
                 <span v-if="it.per_mmol_g" class="rl-per">{{ gPer(it) }}</span>
