@@ -366,7 +366,15 @@ function varInfo(c) {
   const base = num(reagent.base) || 0;
   const mmol = eq != null && base ? round(base * eq, 4) : null;
   let amount = '—';
-  if (mw != null && mmol != null) amount = amountText(derive({ role: '试剂', mw, mmol, density: null, conc: null })) || '—';
+  // 用量按**试剂库里这一条的密度 / 浓度**折体积：以前这里 density 写死 null，
+  // 于是变量格里凡是 liquids 的候选（Me3SiOTf 这类）永远只能显示 g，
+  // 哪怕库里已经填了 ρ 1.23（用户：「试剂库的密度已经添加了，但是还没有更改」）。
+  const lib = reagentDict().find((x) => String(x.name || '').trim().toLowerCase() === name.toLowerCase());
+  const libConc = lib && lib.conc != null ? num(lib.conc) : null;
+  const libDensity = lib && !lib.solid ? saneDensity(lib.density) : null;
+  if (mw != null && mmol != null) {
+    amount = amountText(derive({ role: '试剂', mw, mmol, density: libDensity, conc: libConc })) || '—';
+  }
   return { mw, mmol, amount };
 }
 /**
