@@ -5748,6 +5748,14 @@ function reagentLibRows(project, kw) {
                 WHERE lower(trim(r.name)) = l.key ${project ? 'AND e.project = ?' : ''} ORDER BY r.id DESC LIMIT 1) AS last_code
          FROM reagent_lib l
         WHERE trim(l.role) <> '底物'
+          -- 只列**真的和实验有过关系**的：现存记录里在用（live），或者历史上用过（used / 变体历史）。
+          -- 用户：「试剂库那边需要有关联的才会显示试剂，没有实验关联的不要」——
+          -- HO / Pd / 甲苯 这种 0 引用的不再出现（它们多是「查 MW」那个按钮顺手插进来的）。
+          AND (
+            EXISTS (SELECT 1 FROM reagents r WHERE lower(trim(r.name)) = l.key)
+            OR EXISTS (SELECT 1 FROM reagent_uses u WHERE u.key = l.key)
+            OR EXISTS (SELECT 1 FROM reagent_variant_uses v WHERE v.key = l.key)
+          )
         ORDER BY live DESC, used DESC, l.name COLLATE NOCASE`
     )
     .all(...(project ? [...projectArgs, ...projectArgs, ...projectArgs] : []));
