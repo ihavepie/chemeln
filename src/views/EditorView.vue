@@ -751,13 +751,18 @@ function fixReagentRows(rows) {
       r.mwText = Number(d.mw).toFixed(2);
       touched = true;
     }
-    // 词库里标成「固体」的（TsCl 这类）：标上行，密度就不参与折体积了
-    if (d.solid && !r.solid) {
-      r.solid = 1;
+    // 词库里标成「固体」的（TsCl 这类）：标上行，密度就不参与折体积了。
+    // **两个方向都以库为准**：库里是液体、行上却存着 solid=1（以前误标过），也要改回来。
+    if (Boolean(d.solid) !== Boolean(r.solid)) {
+      r.solid = d.solid ? 1 : 0;
       touched = true;
     }
-    if (!d.solid && num(r.density) === null && saneDensity(d.density)) {
-      r.density = saneDensity(d.density);
+    // 密度同理：**库改了就以库为准**（以前只在行上空着时才补，于是「试剂库里填了密度，
+    // 记录里还是 g」——用户报的就是这个）。手改密度走的是核对浮层，那条路会同时写库，
+    // 所以不会出现「记录自己的值被库覆盖掉」的情况。
+    const libDensity = d.solid ? null : saneDensity(d.density);
+    if (libDensity && num(r.density) !== libDensity) {
+      r.density = libDensity;
       touched = true;
     }
     if (!touched) continue;
