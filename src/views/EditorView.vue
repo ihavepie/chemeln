@@ -42,6 +42,7 @@ import { onUiMerged, uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
 import { composeChainSvg } from '../lib/scheme.js';
 import { styleSig } from '../lib/style.js';
 import { analyzeSmiles, svgToFile } from '../lib/chem.js';
+import { nameInfo } from '../lib/lookup.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -352,6 +353,26 @@ function mwOfName(name0) {
   if (cmp && cmp.mw != null) return Number(cmp.mw);
   const d = reagentDict().find((x) => String(x.name || '').trim().toLowerCase() === name);
   return d && d.mw != null ? Number(d.mw) : null;
+}
+
+/**
+ * 变量格里双击名字 → 弹一张结构卡。
+ * 名字不是化合物（没挂库），只能走 `nameInfo()`（PubChem → OPSIN → Wikidata）拿 SMILES，
+ * 再用 openchemlib 画。查不到的名字（HOPiv 这种缩写）就提示一句，不弹空卡。
+ */
+const structModal = ref(null);
+async function showStructByName(raw) {
+  const nm = String(raw || '').trim();
+  if (!nm) return;
+  try {
+    const info = await nameInfo(nm);
+    const smi = info && info.smiles;
+    if (!smi) return void toast('这个名字查不到结构（缩写 / 自造名）', 'warn');
+    const a = await analyzeSmiles(smi);
+    structModal.value = { name: nm, svg: (a && a.svg) || '', formula: (a && a.formula) || '', mw: (a && a.mw) ?? info.mw ?? null };
+  } catch {
+    toast('查结构失败（没联网 / 名字不认识）', 'warn');
+  }
 }
 
 function varInfo(c) {
@@ -3116,7 +3137,7 @@ const previewMeta = computed(() => ({
                 <tr v-for="row in varRows" :key="`v${row.i}`" class="rt-var">
                   <td class="grip-cell" />
                   <td class="var-idx-cell">Entry {{ row.i + 1 }}</td>
-                  <td class="var-name-cell" :colspan="row.isMol ? 1 : 6">
+                  <td class="var-name-cell" :colspan="row.isMol ? 1 : 6" @dblclick.stop="showStructByName(row.c.vars?.[row.ph])">
                     <!-- 只有字段变量才写这行小字；自由写法（`−40 °C / LDA…`）没有名字可写，
                          留一个空 span 会在块级输入框上面多顶出一行，整行高到 48px -->
                     <span v-if="row.fieldName" class="var-field-lbl">{{ row.fieldName }}</span>
@@ -3455,6 +3476,14 @@ const previewMeta = computed(() => ({
       </div>
     </div>
 
+    <AppModal v-if="structModal" :title="structModal.name" :show-confirm="false" @close="structModal = null">
+      <div class="struct-pop">
+        <div class="struct-pop-svg" v-html="structModal.svg" />
+        <div class="struct-pop-meta mono">
+          {{ structModal.formula || '—' }} · MW {{ structModal.mw != null ? Number(structModal.mw).toFixed(2) : '—' }}
+        </div>
+      </div>
+    </AppModal>
     <AppModal v-if="recipeModal" title="套用已有投料表" confirm-text="套用" @close="recipeModal = false" @confirm="applyRecipe">
       <div class="recipe-list">
         <button

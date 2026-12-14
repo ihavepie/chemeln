@@ -1545,3 +1545,8 @@ select,
 }
 .check-num::placeholder { color: var(--ink-4); }
 .check-num:focus { outline: none; background: #f8f7f2; box-shadow: 0 0 0 3px #f8f7f2; }
+
+/* 变量格双击出来的结构卡：结构居中、下面一行分子式 + MW */
+.struct-pop { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 4px 2px; }
+.struct-pop-svg svg { display: block; max-width: 100%; height: auto; }
+.struct-pop-meta { font-size: 11px; color: var(--ink-3); }
