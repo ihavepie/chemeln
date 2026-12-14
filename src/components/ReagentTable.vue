@@ -846,6 +846,23 @@ async function setSolid(r, solid) {
   }
 }
 
+/** 手填密度（核对浮层里那一格）：写这一行 + 记进试剂库；填完按液体重算用量 */
+async function setDensity(r, raw) {
+  const key = String(r.name || '').trim().toLowerCase();
+  const v = saneDensity(String(raw ?? '').replace(',', '.'));
+  r.density = v;
+  if (v != null) r.solid = 0;      // 有密度就按液体折体积
+  syncAmount(r);
+  props.notify();
+  if (!key || v == null) return;
+  try {
+    await api.reagentPatch(key, { density: v });
+    toast(`密度记成 ${v}，以后同名试剂自动带上`, 'ok', 2200);
+  } catch (e) {
+    toast(e.message || '没存上（只对这条记录生效）', 'warn');
+  }
+}
+
 /** 去试剂库看这个词条的完整信息（新标签页，别把当前记录顶掉） */
 function openReagentLib(r) {
   const name = String(r.name || '').trim();
@@ -1722,8 +1739,22 @@ function onDrop(ev) {
                   </div>
                   <div class="check-line">
                     <span class="check-cap">密度</span>
-                    <span class="mono">{{ saneDensity(r.density) || '—' }}</span>
-                    <span class="check-hint">{{ r.solid ? '按固体记（不折体积）' : '会按密度折成 mL / µL' }}</span>
+                    <!-- **密度可以手填**：PubChem 没有的词条（缩写字、自造名）也能量体积。
+                         填了就同时记进试剂库，下次打这个名自动带上。 -->
+                    <input
+                      class="check-num mono"
+                      inputmode="decimal"
+                      :value="r.density ?? ''"
+                      :placeholder="'缺'"
+                      :disabled="locked"
+                      @click.stop
+                      @change="setDensity(r, $event.target.value)"
+                    />
+                    <span class="check-hint">
+                      {{ r.solid ? '按固体记（不折体积）'
+                        : saneDensity(r.density) ? '会按密度折成 mL / µL'
+                          : '缺密度：填上才折体积' }}
+                    </span>
                   </div>
                   <div class="check-line">
                     <span class="check-cap">形态</span>

@@ -1532,3 +1532,16 @@ select,
 }
 .att-rule-cats .qchip { font-size: 10.5px; padding: 2px 7px; }
 .att-rule-cats .qchip.on { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
+
+/* 核对浮层里的手填密度：窄、无边框、聚焦淡底 */
+.check-num {
+  width: 62px;
+  border: none;
+  background: transparent;
+  font-size: 11.5px;
+  color: var(--ink);
+  padding: 0 2px;
+  text-align: left;
+}
+.check-num::placeholder { color: var(--ink-4); }
+.check-num:focus { outline: none; background: #f8f7f2; box-shadow: 0 0 0 3px #f8f7f2; }
