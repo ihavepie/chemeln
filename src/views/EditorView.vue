@@ -392,6 +392,19 @@ function varLookLabel(name) {
   if (st === 'err') return '重查';
   return '查 MW';
 }
+/**
+ * 变量值不一定是个试剂名：`移除 HFIP` / `不添加` / 纯中文说明 这类拿去 PubChem 只会「查不到」。
+ * 这种就不显示「查 MW」那颗按钮，MW / 用量那两格留「—」——
+ * 用户：「一些变量有时候可能是移除或者打中文字符的，这个怎么办」。
+ */
+function lookupableName(name) {
+  const v = String(name || '').trim();
+  if (!v) return false;
+  if (/^(移除|去掉|不加|不添加|无|删|none|no)/i.test(v)) return false;
+  // 没有拉丁字母（纯中文 / 纯符号）= 说明文字，不是可检索的试剂名
+  return /[A-Za-z]/.test(v);
+}
+
 function varLookTitle(name) {
   const st = varLook[String(name || '').trim().toLowerCase()];
   if (st === 'miss') return 'PubChem / OPSIN / Wikidata 都没这一条：点一下重查，或者照文献手填分子量';
@@ -3127,7 +3140,7 @@ const previewMeta = computed(() => ({
                     <!-- 变量行里的试剂名不在投料表里，本地往往没分子量：给一颗「查 MW」，
                          查到的东西会落进试剂库（下次自动带出）。有 MW 了就不显示。 -->
                     <button
-                      v-if="row.c.vars?.[row.ph] && mwOfName(row.c.vars?.[row.ph]) == null"
+                      v-if="lookupableName(row.c.vars?.[row.ph]) && mwOfName(row.c.vars?.[row.ph]) == null"
                       type="button"
                       class="var-look noprint"
                       :class="`is-${varLookState(row.c.vars?.[row.ph]) || 'idle'}`"
