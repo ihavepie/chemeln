@@ -3147,7 +3147,7 @@ const previewMeta = computed(() => ({
                         <CondCand
                           v-model="row.c.vars[v.ph]"
                           :role="v.role || ''"
-                          :cands="varCandidates[v.ph] || []"
+                          :cands="[]"
                           :disabled="exp.locked"
                           :placeholder="varPlaceholder(v)"
                           @pick="(it) => pickCondCand(row.c, v.ph, it)"
