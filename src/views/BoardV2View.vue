@@ -490,8 +490,8 @@ async function deleteScene() {
   }
 }
 
-/* ---------------- 左侧素材栏：点一下就把那块放到纸上 ----------------
-   点一个块 / 一张 TLC 就落到纸上；悬停出预览（老 HTML 画布已废弃，功能都搬到这里了）。 */
+/* ---------------- 左侧素材栏：单击选中，多选后拖到画布 ----------------
+   悬停出预览（老 HTML 画布已废弃，功能都搬到这里了）。 */
 const exps = ref([]);
 const drawerOpen = ref(localStorage.getItem('eln:bdDrawer') !== '0');
 function toggleDrawer() {
@@ -649,7 +649,7 @@ function nextPos(wPx, hPx) {
     return { x: 60, y: 40 + k * 14 };
   }
 }
-/** 拖素材到板上：中心放在松手处；单击（没有 at）仍是原来的视口正中。 */
+/** 拖素材到板上：中心放在松手处；没有 at 时放在视口正中。 */
 const placePos = (at, w, h) => (at ? { x: Math.round(at.x - w / 2), y: Math.round(at.y - h / 2) } : nextPos(w, h));
 
 const newGroupId = () => `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -1100,7 +1100,7 @@ async function addScreeningBlock(s, at = null) {
 
 /* ---------------- 素材栏拖到画布：mousedown→拖到板上松手就落在松手处 ----------------
    不依赖 HTML5 原生拖放（Safari 对 button 的 draggable 经常不起拖），走 window mouse 事件。
-   单击（没挪动 >6px）仍旧走原来的 @click → 放到视口正中；挪动了就吞掉那一下 click。 */
+   不挪动（≤6px）= 单击选中，可多选后一起拖；挪动了就吞掉那一下 click。 */
 function materialSpecFromKey(key) {
   const [kind, id, extra] = String(key || '').split(':');
   if (kind === 'block') {
