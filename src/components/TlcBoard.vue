@@ -44,7 +44,21 @@ function openBoard(shotId = null) {
     // 头一次打开先看已经圈过点的那张；都没圈过就第一张
     activeId.value = (props.shots.find((s) => marksOf(s).length > 0) || props.shots[0])?.id ?? null;
   }
+  ensureSelection(activeShot.value);
   boardOpen.value = true;
+}
+
+/** 开点板 / 换图时：有点就选第一个，编辑条从一开始就在，不会等点了框才把下面的卡片顶下去。 */
+function ensureSelection(shot) {
+  if (!shot) return;
+  const n = marksOf(shot).length;
+  if (!n) return;
+  const i = sel[shot.id];
+  if (i == null || i < 0 || i >= n) sel[shot.id] = 0;
+}
+function pickShot(shot) {
+  activeId.value = shot.id;
+  ensureSelection(shot);
 }
 
 const curMark = (shot) => {
@@ -56,6 +70,8 @@ const select = (shot, i) => { sel[shot.id] = i; };
 
 const round4 = (v) => Math.round(v * 10000) / 10000;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const MIN_MARK = { w: 0.015, h: 0.012 };
+const RESIZE_CORNERS = ['nw', 'ne', 'sw', 'se'];
 const markStyle = (m) => ({
   left: `${(Number(m.x) || 0) * 100}%`,
   top: `${(Number(m.y) || 0) * 100}%`,
@@ -135,7 +151,7 @@ function startDraw(shot, ev) {
     window.removeEventListener('mouseup', up);
     const d = drawing.value;
     drawing.value = null;
-    if (!d || d.w < 0.015 || d.h < 0.012) return; // 误点一下不算
+    if (!d || d.w < MIN_MARK.w || d.h < MIN_MARK.h) return; // 误点一下不算
     const marks = marksOf(shot);
     marks.push({
       x: round4(d.x), y: round4(d.y), w: round4(d.w), h: round4(d.h),
@@ -169,6 +185,54 @@ function startMove(shot, i, ev) {
     moved = true;
     m.x = round4(Math.max(0, Math.min(maxX, ox + (e.clientX - x0) / rect.width)));
     m.y = round4(Math.max(0, Math.min(maxY, oy + (e.clientY - y0) / rect.height)));
+  };
+  const cleanup = () => {
+    window.removeEventListener('mousemove', move);
+    window.removeEventListener('mouseup', up);
+    window.removeEventListener('blur', up);
+  };
+  const up = () => {
+    cleanup();
+    if (moved) emit('change', shot);
+  };
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+  window.addEventListener('blur', up);
+}
+
+/** 拖四角改框的大小：对边不动，夹在图内且不小于画框阈值。 */
+function startResize(shot, i, corner, ev) {
+  if (props.locked || ev.button !== 0) return;
+  const m = marksOf(shot)[i];
+  const cv = ev.currentTarget.closest?.('.tlc-board-canvas');
+  const rect = cv?.getBoundingClientRect();
+  if (!m || !rect?.width || !rect?.height) return;
+  select(shot, i);
+  ev.preventDefault();
+  const x0 = ev.clientX;
+  const y0 = ev.clientY;
+  const ox = Number(m.x) || 0;
+  const oy = Number(m.y) || 0;
+  const ow = Number(m.w) || 0;
+  const oh = Number(m.h) || 0;
+  let moved = false;
+  const move = (e) => {
+    if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 2) return;
+    moved = true;
+    const dx = (e.clientX - x0) / rect.width;
+    const dy = (e.clientY - y0) / rect.height;
+    let x1 = ox;
+    let y1 = oy;
+    let x2 = ox + ow;
+    let y2 = oy + oh;
+    if (corner.includes('w')) x1 = Math.max(0, Math.min(x2 - MIN_MARK.w, ox + dx));
+    if (corner.includes('e')) x2 = Math.min(1, Math.max(x1 + MIN_MARK.w, ox + ow + dx));
+    if (corner.includes('n')) y1 = Math.max(0, Math.min(y2 - MIN_MARK.h, oy + dy));
+    if (corner.includes('s')) y2 = Math.min(1, Math.max(y1 + MIN_MARK.h, oy + oh + dy));
+    m.x = round4(x1);
+    m.y = round4(y1);
+    m.w = round4(x2 - x1);
+    m.h = round4(y2 - y1);
   };
   const cleanup = () => {
     window.removeEventListener('mousemove', move);
@@ -282,7 +346,7 @@ defineExpose({ open: openBoard });
             :aria-selected="activeShot.id === shot.id"
             class="tlc-dlg-tab"
             :class="{ 'is-on': activeShot.id === shot.id }"
-            @click="activeId = shot.id"
+            @click="pickShot(shot)"
           >
             <span class="tlc-dlg-tab-t">{{ labelOf(shot) }}</span>
             <span class="tlc-dlg-tab-n">{{ marksOf(shot).length }} 个点</span>
@@ -301,10 +365,18 @@ defineExpose({ open: openBoard });
                 :class="{ 'is-sel': sel[activeShot.id] === i, 'is-main': m.main }"
                 :style="markStyle(m)"
                 :data-tlc-i="i"
-                title="拖动移动这个框"
+                title="拖动移动；拖角改大小"
                 @mousedown.stop="startMove(activeShot, i, $event)"
               >
                 <span class="tlc-mark-tag">{{ tagOf(m) }}</span>
+                <template v-for="corner in RESIZE_CORNERS" :key="corner">
+                  <span
+                    v-if="sel[activeShot.id] === i && !locked"
+                    class="tlc-mark-handle"
+                    :class="`is-${corner}`"
+                    @mousedown.stop.prevent="startResize(activeShot, i, corner, $event)"
+                  ></span>
+                </template>
               </div>
               <div v-if="drawing && drawing.shotId === activeShot.id" class="tlc-mark is-draw" :style="markStyle(drawing)"></div>
             </div>

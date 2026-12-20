@@ -2799,7 +2799,9 @@ body.is-board-dragging { cursor: grabbing; }
 .tlc-dlg .tlc-board-wrap { max-width: 240px; width: 100%; }
 .tlc-dlg .tlc-board-canvas { display: block; width: 100%; }
 .tlc-dlg .tlc-board-canvas > img { width: 100%; }
-.tlc-dlg .tlc-mark-edit { width: 100%; max-width: none; margin-top: 0; }
+/* 编辑条的内容（有没有结构缩略图）会让第一行换行 → 高度差 16px，选中别的框时卡就跳一下。
+   锁住最小高度，再配合打开时自动选中，选框不再改版面。 */
+.tlc-dlg .tlc-mark-edit { width: 100%; max-width: none; margin-top: 0; min-height: 150px; }
 .tlc-callouts { display: flex; flex-direction: column; gap: 6px; }
 .tlc-callout {
   display: flex; align-items: center; gap: 10px; width: 100%;
@@ -2842,6 +2844,14 @@ body.is-board-dragging { cursor: grabbing; }
 .tlc-mark.is-sel { border-color: #b91c1c; box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.2); background: rgba(168, 71, 31, 0.14); }
 .tlc-mark.is-main { border-width: 2px; }
 .tlc-mark.is-draw { border-style: dashed; background: rgba(168, 71, 31, 0.05); pointer-events: none; }
+.tlc-mark-handle {
+  position: absolute; width: 9px; height: 9px; box-sizing: border-box; z-index: 2;
+  border: 1.5px solid #b91c1c; border-radius: 2px; background: #fff;
+}
+.tlc-mark-handle.is-nw { left: -5px; top: -5px; cursor: nwse-resize; }
+.tlc-mark-handle.is-ne { right: -5px; top: -5px; cursor: nesw-resize; }
+.tlc-mark-handle.is-sw { left: -5px; bottom: -5px; cursor: nesw-resize; }
+.tlc-mark-handle.is-se { right: -5px; bottom: -5px; cursor: nwse-resize; }
 .tlc-mark-tag {
   position: absolute; left: 1px; top: 1px; max-width: 100%; box-sizing: border-box;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

@@ -1,3 +1,9 @@
+## 2026-12-20 TLC 点板：四角可改框大小，选框不再顶跳卡片
+
+- `TlcBoard` 给选中的框加四个 `.tlc-mark-handle`，`startResize(shot, i, corner, ev)` 按角拖改 `x/y/w/h`（对边不动，夹在图内，不小于画框阈值）；拖动 2px 才生效，松手才 `emit('change')`。
+- 跳动是「无选中 → 有编辑条」及有无结构缩略图让编辑条高 133→149。现在 `openBoard` / 切图会 `ensureSelection` 默认选第一个点；`.tlc-dlg .tlc-mark-edit` 设 `min-height:150px`。选中另一个框时编辑条保持 150，callout 顶部 490/550/610 不动。
+- 验证副本 `/e/129`：自动选中第 1 点，4 个手柄；拖第二个点右下角 +24/+16px：`w 0.2375→0.3234`（右边界夹在 1）、`h 0.0942→0.1237`，再拖一次 `h 0.1237→0.1532`，都写进 `spots_json`；选另一个点时 callout top 490/550/610 不变。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-20 TLC 点板：框支持拖动移动
 
 - `TlcBoard` 新增 `startMove(shot, i, ev)`；已有框的 `@mousedown.stop` 从 `select` 改走它。拖动超过 4px 才改 `x/y`，`w/h` 不变，位置夹在图片内；松手 `emit('change')` 走原来的 500ms 保存。`.tlc-mark` 光标改 grab，并加 title「拖动移动这个框」。
