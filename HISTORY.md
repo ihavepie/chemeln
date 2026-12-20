@@ -1,3 +1,8 @@
+## 2026-12-20 TLC 缩略图单击 → 对应那张的点板
+
+- `TlcBoard.openBoard(shotId)` 可带图片 id（`defineExpose({ open })`），`EditorView` 的 `tlcBoardRef` 从 TLC 缩略图点击传 id；打开后左侧标签和画布都定位到这张图。只有 TLC 的 `TlcStrip.on-open` 换了，照片 / 文献图仍是 `openAttachment` 大图预览。
+- 验证副本 `/e/129` 第 2 页：点 `/api/files/102`（反应时间 6h）→ 弹窗 active tab 是「反应时间 6h / 1 个点」，canvas img 是 `/api/files/102`，FilePreview 没有打开。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-20 TLC 区：缩略图叠出框选，工具条收成一行
 
 - `TlcStrip` 新 `marks` prop；TLC 区传入。缩略图外套 `.tlc-thumb`（宽度跟图片自身比例走，不用 104px 外盒，避免 contain 白边让百分比定位偏掉），把 `spots` 按原坐标画成橙框；主化合物框加粗。打印时沿用 104px 图高，框跟着缩。

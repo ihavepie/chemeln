@@ -1643,6 +1643,11 @@ async function saveNow() {
 const tlcShots = computed(() =>
   (exp.value?.attachments || []).filter((f) => f.category === 'tlc' && isImageName(f.original_name || f.filename))
 );
+const tlcBoardRef = ref(null);
+/** 单击某一张 TLC 缩略图 → 打开 TLC 点板，并直接停在这张图上。 */
+function openTlcBoard(id) {
+  tlcBoardRef.value?.open(id);
+}
 
 /** 附件的 TLC 点表 JSON → `spots` 数组（fill / refreshAttachments 都过一遍） */
 function decorateAttachments(list) {
@@ -3786,7 +3791,7 @@ const previewMeta = computed(() => ({
                   </div>
                 </div>
               </div>
-              <TlcBoard :shots="tlcShots" :columns="tlcEntryCols" :locked="exp.locked" @change="onTlcSpotsChange" />
+              <TlcBoard ref="tlcBoardRef" :shots="tlcShots" :columns="tlcEntryCols" :locked="exp.locked" @change="onTlcSpotsChange" />
             </div>
             <TlcStrip
               captions
@@ -3797,7 +3802,7 @@ const previewMeta = computed(() => ({
               :hovered="hovered"
               :on-hover="onHover"
               :on-pick="pickFile"
-              :on-open="openAttachment"
+              :on-open="openTlcBoard"
               :on-caption="saveCaption"
               :on-delete="async (id) => { await api.deleteAttachment(id); await refreshAttachments(); }"
             />

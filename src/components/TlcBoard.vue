@@ -34,7 +34,9 @@ const labelOf = (shot) => String(shot.note || '').trim() || String(shot.original
 const activeShot = computed(() => props.shots.find((s) => s.id === activeId.value) || props.shots[0] || null);
 const totalMarks = computed(() => props.shots.reduce((n, s) => n + marksOf(s).length, 0));
 
-function openBoard() {
+function openBoard(shotId = null) {
+  const want = shotId == null ? null : Number(shotId);
+  if (want != null && props.shots.some((s) => s.id === want)) activeId.value = want;
   if (!props.shots.some((s) => s.id === activeId.value)) {
     // 头一次打开先看已经圈过点的那张；都没圈过就第一张
     activeId.value = (props.shots.find((s) => marksOf(s).length > 0) || props.shots[0])?.id ?? null;
@@ -164,6 +166,8 @@ function delMark(shot) {
   sel[shot.id] = -1;
   emit('change', shot);
 }
+
+defineExpose({ open: openBoard });
 </script>
 
 <template>
@@ -171,7 +175,7 @@ function delMark(shot) {
     <div class="tlc-board-bar">
       <span class="lbl">TLC 点板</span>
       <span class="tlc-board-stat">{{ shots.length }} 张图 · {{ totalMarks }} 个点</span>
-      <button type="button" class="btn btn-sm tlc-board-open" @click="openBoard">打开点板</button>
+      <button type="button" class="btn btn-sm tlc-board-open" @click="openBoard()">打开点板</button>
     </div>
   </div>
 
