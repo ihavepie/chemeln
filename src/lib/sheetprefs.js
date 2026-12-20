@@ -23,10 +23,10 @@ export const SHEET_BLOCKS = {
   reagents: '投料表 + 条件',
   conds: '变量 / 各条件结果（投料表下面那几行）',
   result: '结果与选择性',
-  tlc: '三 · TLC 点板',
+  tlc: 'TLC',
   procedure: '一 · 实验操作与现象',
   workup: '二 · 后处理',
-  conclusion: '四 · 讨论与结论',
+  conclusion: '三 · 讨论与结论',
   lit: '文献（第 3 页）',
   attachments: '附件',
 };

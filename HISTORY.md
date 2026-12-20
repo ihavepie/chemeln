@@ -1,3 +1,11 @@
+## 2026-12-20 实验记录：TLC 标题改回「TLC 点板」`.sec-title`（去掉编号「三」）
+
+- 用户：「标题这边是不是被动过字体什么的」「那个标题改回来」→ 我一度把 TLC 的 h2 删掉、退回 `.block-head` 的等宽小标 → 用户纠正「不是让你把标题去掉，就是把目前这个标题的样式改到之前」。
+- 最终：`EditorView` 的 `<h2 class="sec-title">TLC 点板</h2>` 保留（去掉上一轮加的 `<span class="num">三</span>`）；「讨论与结论」编号 四 → 三；`section` 保留 `sec-tlc-board`。
+- `sheetprefs.SHEET_BLOCKS`：`tlc` 改回 `'TLC'`、`conclusion` 改回 `'三 · 讨论与结论'`。
+- `10-tail.css`：恢复 `.sec-tlc-board .tlc-board-bar .lbl{display:none}`（标题在，bar 标签不重复）。
+- AGENTS 第 2 页顺序：改回 一 操作与现象 / 二 后处理 / TLC 点板 / 三 讨论。
+
 ## 2026-12-20 实验记录：TLC 点板条挪到标题下；去掉 TLC「读图」
 
 - 用户截图红框（`1 张图·1 个点 ｜ 打开点板`）：「那个挪到上面，然后读图去掉，然后先把目前的推送上去」。
