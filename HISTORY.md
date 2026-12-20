@@ -1,3 +1,9 @@
+## 2026-12-20 TLC 区：缩略图叠出框选，工具条收成一行
+
+- `TlcStrip` 新 `marks` prop；TLC 区传入。缩略图外套 `.tlc-thumb`（宽度跟图片自身比例走，不用 104px 外盒，避免 contain 白边让百分比定位偏掉），把 `spots` 按原坐标画成橙框；主化合物框加粗。打印时沿用 104px 图高，框跟着缩。
+- `EditorView` 把 `TlcBoard` 与 `.block-head` 收进 `.tlc-toolbar`：展开剂行在左，「N 张图 · N 个点 / 打开点板」在右；`10-tail.css` 去掉那条通栏边框，打印时还原 `.block-head` 的边线。`/e/129` 第 2 页的 TLC 区从 269px 缩到 232px。
+- 验证副本 `/e/129` 第 2 页（1600×1200）：2 个 `.tlc-thumb`、2 个 `.tlc-thumb-mark` 跟保存的 x/y/w/h 一致；print 下框跟着 46.1×104 的缩略图缩放。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-20 排版板：素材单击=选中是有意交互，只改掉过时注释
 
 - 复核 2026-12-19 用户原话「单击的时候选中然后一并拖拽过去」：`onDrawerClickCapture` 的单击=选中、多选一起拖是有意设计，不改回单击落块。

@@ -3738,57 +3738,60 @@ const previewMeta = computed(() => ({
           </section>
           <section v-if="sheetPrefs.tlc" class="sec sec-tight sec-tlc sec-tlc-board">
             <h2 class="sec-title"><span class="num">{{ p2SecNo.tlc }}</span>TLC 点板</h2>
-            <TlcBoard :shots="tlcShots" :columns="tlcEntryCols" :locked="exp.locked" @change="onTlcSpotsChange" />
-            <div class="block-head">
-              <span class="lbl">TLC</span>
-              <div class="tlc-note-wrap" @mousedown.stop="onTlcDown($event)">
-                <input
-                  class="tlc-note"
-                  :class="{ 'is-editing': tlcEditing }"
-                  :style="{ width: tlcBoxW }"
-                  :ref="setTlcInput"
-                  v-model="fields.tlc_note"
-                  :placeholder="TLC_PH"
-                  title="展开剂 / 显色方式，如 PE:EA = 10:1，UV + 磷钼酸"
-                  :disabled="exp.locked"
-                  @blur="tlcEditing = false"
-                  @keydown.esc="tlcMenu = false; tlcEditing = false"
-                />
-                <span ref="tlcMirrorEl" class="tlc-mirror" aria-hidden="true">{{ tlcMirrorText }}</span>
-                <button
-                  type="button"
-                  class="tlc-caret"
-                  title="选常用展开剂（也可以双击格子直接改字）"
-                  @click.stop="openTlcMenu()"
-                >
-                  <Icon name="down" :size="12" />
-                </button>
-                <div v-if="tlcMenu && !exp.locked" class="qmenu cond-menu tlc-menu" @click.stop>
-                  <button
-                    v-for="t in tlcNotes"
-                    :key="t"
-                    type="button"
-                    class="qchip is-own"
-                    :aria-selected="tlcTyped === t"
-                    @click="pickTlc(t)"
-                  >
-                    {{ t }}
-                    <span class="qchip-x" role="button" title="从常用选项里去掉" @click.stop.prevent="delTlc(t)">×</span>
-                  </button>
+            <div class="tlc-toolbar">
+              <div class="block-head">
+                <span class="lbl">TLC</span>
+                <div class="tlc-note-wrap" @mousedown.stop="onTlcDown($event)">
+                  <input
+                    class="tlc-note"
+                    :class="{ 'is-editing': tlcEditing }"
+                    :style="{ width: tlcBoxW }"
+                    :ref="setTlcInput"
+                    v-model="fields.tlc_note"
+                    :placeholder="TLC_PH"
+                    title="展开剂 / 显色方式，如 PE:EA = 10:1，UV + 磷钼酸"
+                    :disabled="exp.locked"
+                    @blur="tlcEditing = false"
+                    @keydown.esc="tlcMenu = false; tlcEditing = false"
+                  />
+                  <span ref="tlcMirrorEl" class="tlc-mirror" aria-hidden="true">{{ tlcMirrorText }}</span>
                   <button
                     type="button"
-                    class="qchip is-add"
-                    title="把自己常用的展开剂加进来（跟着记录本一起备份）"
-                    @click.stop="addTlc()"
+                    class="tlc-caret"
+                    title="选常用展开剂（也可以双击格子直接改字）"
+                    @click.stop="openTlcMenu()"
                   >
-                    ＋ 自定义
+                    <Icon name="down" :size="12" />
                   </button>
+                  <div v-if="tlcMenu && !exp.locked" class="qmenu cond-menu tlc-menu" @click.stop>
+                    <button
+                      v-for="t in tlcNotes"
+                      :key="t"
+                      type="button"
+                      class="qchip is-own"
+                      :aria-selected="tlcTyped === t"
+                      @click="pickTlc(t)"
+                    >
+                      {{ t }}
+                      <span class="qchip-x" role="button" title="从常用选项里去掉" @click.stop.prevent="delTlc(t)">×</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="qchip is-add"
+                      title="把自己常用的展开剂加进来（跟着记录本一起备份）"
+                      @click.stop="addTlc()"
+                    >
+                      ＋ 自定义
+                    </button>
+                  </div>
                 </div>
               </div>
+              <TlcBoard :shots="tlcShots" :columns="tlcEntryCols" :locked="exp.locked" @change="onTlcSpotsChange" />
             </div>
             <TlcStrip
               captions
               cap-placeholder="图注，如 2 h / 对照"
+              marks
               :attachments="exp.attachments || []"
               :locked="exp.locked"
               :hovered="hovered"

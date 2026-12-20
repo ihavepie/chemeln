@@ -17,6 +17,8 @@ const props = defineProps({
   capPlaceholder: { type: String, default: '图注，如：滴加 10 min 后' },
   /** 这一类允不允许混进 PDF（只有文献那块要：文献原文常常就是一份 PDF，跟图一起排在那儿） */
   pdf: Boolean,
+  /** TLC 缩略图叠出点板里存的框选（只给 TLC 那块用） */
+  marks: Boolean,
   onCaption: Function,
 });
 
@@ -44,12 +46,28 @@ const shots = computed(() =>
     (a) => a.category === props.category && (IMG_RE.test(nameOf(a)) || (props.pdf && isPdf(a)))
   )
 );
+const marksOf = (s) => (Array.isArray(s.spots) ? s.spots : []);
+const markStyle = (m) => {
+  const pct = (v) => `${Math.max(0, Math.min(1, Number(v) || 0)) * 100}%`;
+  return { left: pct(m.x), top: pct(m.y), width: pct(m.w), height: pct(m.h) };
+};
 </script>
 
 <template>
   <div class="tlc-strip" :data-state="shots.length ? 'has' : 'empty'" @mouseenter="onHover && onHover(category)" @mouseleave="onHover && onHover('')">
     <figure v-for="s in shots" :key="s.id" class="tlc-shot" :class="{ 'has-cap': captions, 'is-pdf': isPdf(s) }">
-      <img v-if="!isPdf(s)" :src="`/api/files/${s.id}`" alt="" @click="onOpen(s.id)" />
+      <div v-if="!isPdf(s) && marks && marksOf(s).length" class="tlc-thumb">
+        <img :src="`/api/files/${s.id}`" alt="" @click="onOpen(s.id)" />
+        <span
+          v-for="(m, i) in marksOf(s)"
+          :key="i"
+          class="tlc-thumb-mark"
+          :class="{ 'is-main': m.main }"
+          :style="markStyle(m)"
+          aria-hidden="true"
+        ></span>
+      </div>
+      <img v-else-if="!isPdf(s)" :src="`/api/files/${s.id}`" alt="" @click="onOpen(s.id)" />
       <!-- PDF 没法当图画，也给不了缩略图（不想为一张缩略图引 pdf.js）：给一张纸片卡，
            点开走附件预览（Safari 自带的阅读器，能翻页 / 搜字），打印时只留文件名 -->
       <button v-else type="button" class="pdf-card" :title="nameOf(s)" @click="onOpen(s.id)">
