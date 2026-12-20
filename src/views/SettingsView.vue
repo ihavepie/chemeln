@@ -16,6 +16,8 @@ import {
   sheetSchemeFmt,
   setSchemeFmt,
   SCHEME_FMT_OPTS,
+  entryNameFmt,
+  setEntryNameFmt,
   useSheetBlocks,
   currentSheetKind,
   sheetFx,
@@ -24,6 +26,7 @@ import {
   SHEET_KINDS,
 } from '../lib/sheetprefs.js';
 import { amountDecimals, setAmountDecimals, setVolumeDecimals, volumeDecimals } from '../lib/reagent.js';
+import { ENTRY_FMT_HINT } from '../lib/entryname.js';
 import { onUiMerged, uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
 import { THEMES, applyTheme } from '../lib/theme.js';
 import { CARD_STYLES, CARD_RADII, cardPref, setCardStyle, resetCardStyle } from '../lib/cardstyle.js';
@@ -1502,6 +1505,23 @@ function setScrollSwitch(v) {
               </button>
             </span>
             <span class="sheet-fx-sub">只收小数部分，30 mL 不写成 30.000 mL</span>
+          </div>
+        </div>
+
+        <div id="set-entry-fmt" class="sheet-fx">
+          <div class="sheet-fx-head">
+            变量行的 Entry 默认名字
+            <span class="sheet-fx-hint">自己起过名字的行不受影响</span>
+          </div>
+          <div class="sheet-fx-row is-static">
+            <span class="sheet-fx-name">默认名格式</span>
+            <input
+              class="set-entry-fmt"
+              :value="entryNameFmt.fmt"
+              placeholder="Entry {n}"
+              @change="setEntryNameFmt($event.target.value)"
+            />
+            <span class="sheet-fx-sub">{{ ENTRY_FMT_HINT }}；清空 = Entry {n}</span>
           </div>
         </div>
       </section>

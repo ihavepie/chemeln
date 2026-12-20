@@ -284,7 +284,7 @@ onMounted(() => {
         else if (k === 'import') openImport();
       }
     );
-    return false;
+    // 已经开了自己的菜单就别再让 openPageMenu 落回通用菜单（返回 false 会被通用菜单盖掉）
   });
 });
 onBeforeUnmount(() => {

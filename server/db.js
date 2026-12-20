@@ -308,9 +308,18 @@ ensureColumn('experiments', 'kind', "kind TEXT NOT NULL DEFAULT ''");
 // 条件行补两栏：用什么装置、有没有光照（自由文本，导出/打印一起走）
 ensureColumn('experiments', 'apparatus', "apparatus TEXT NOT NULL DEFAULT ''");
 ensureColumn('experiments', 'light', "light TEXT NOT NULL DEFAULT ''");
+// TLC 点表：每张 TLC 图一张（行 = 化合物点，ys = 各 Entry 的产率 %；main = 主化合物）
+ensureColumn('attachments', 'spots_json', "spots_json TEXT NOT NULL DEFAULT ''");
 // 筛选表也归属课题（跟实验同一套规矩）：空串 = 共用课题。
 // 老表没有这列，按表里第一条实验的课题补一次（幂等，每次启动扫一遍没有 project 的）
 ensureColumn('screenings', 'project', "project TEXT NOT NULL DEFAULT ''");
+// 筛选表的「基准条件」：'{"exp_id":..,"cond":..}' 选哪一行 / '{"none":true}' 不设 / NULL = 第一行（老口径）
+ensureColumn('screenings', 'base_json', 'base_json TEXT');
+// 大表套小表：一张筛选表分多节（每节各自一个基准）——groups_json = [{id,title,base}]，
+// entries_json 的每行带 group 指向某节。空数组 / 没这列 = 老的一张表一个基准。
+ensureColumn('screenings', 'groups_json', "groups_json TEXT NOT NULL DEFAULT ''");
+// 筛选表脚注：{std:{mark:'[a]',text:'…'}, yield:{mark:'[b]',text:'…'}}；空 = 用内置文字，mark 空串 = 隐藏该角标
+ensureColumn('screenings', 'footnotes_json', "footnotes_json TEXT NOT NULL DEFAULT ''");
 {
   const rows = db.prepare("SELECT id, entries_json FROM screenings WHERE project = ''").all();
   const upd = db.prepare('UPDATE screenings SET project = ? WHERE id = ?');
@@ -381,6 +390,54 @@ if (!getSetting('migr:variant_uses')) {
     ins.run(name.toLowerCase(), v.vkey, Number(r.exp_id) || 0, v.eq, v.role, v.ul, ts);
   }
   setSetting('migr:variant_uses', '1');
+}
+
+/* 变量格（条件组）里的试剂也算「用过」（2026-12-14）：它们不进投料表，以前
+   `reagent_uses` / `reagent_variant_uses` 里根本没有它们 —— 试剂库上显示「用 0 次、最近使用 —」，
+   用户报过「这边没有显示用量」。这条迁移把老记录补一遍（幂等，OR IGNORE）。 */
+if (!getSetting('migr:condvar_uses')) {
+  const exps = db
+    .prepare("SELECT id, conds_json FROM experiments WHERE json_valid(conds_json) AND trim(conds_json) NOT IN ('', '[]')")
+    .all();
+  const insLib = db.prepare(
+    `INSERT INTO reagent_lib(key, name, role, mw, conc, density, created_at, updated_at)
+     VALUES (?,?,?,NULL,NULL,NULL,?,?)
+     ON CONFLICT(key) DO UPDATE SET
+       role = CASE WHEN reagent_lib.role = '' THEN excluded.role ELSE reagent_lib.role END`
+  );
+  const insUse = db.prepare('INSERT OR IGNORE INTO reagent_uses(key, exp_id, at) VALUES (?,?,?)');
+  const insVar = db.prepare(
+    `INSERT OR IGNORE INTO reagent_variant_uses(key, vkey, exp_id, eq, role, volume_ul, at)
+     VALUES (?,?,?,?,?,?,?)`
+  );
+  const ts = new Date().toISOString();
+  for (const e of exps) {
+    let conds = [];
+    try {
+      conds = JSON.parse(e.conds_json) || [];
+    } catch {
+      continue;
+    }
+    const roleOf = new Map(
+      db
+        .prepare("SELECT DISTINCT variable, role FROM reagents WHERE exp_id = ? AND trim(IFNULL(variable, '')) <> ''")
+        .all(e.id)
+        .map((v) => [String(v.variable), String(v.role)])
+    );
+    for (const c of conds || []) {
+      for (const [ph, raw] of Object.entries((c && c.vars) || {})) {
+        const name = String(raw || '').trim();
+        if (!name) continue;
+        const key = name.toLowerCase();
+        const role = roleOf.get(String(ph)) || '';
+        insLib.run(key, name, role, ts, ts);
+        insUse.run(key, e.id, ts);
+        const v = variantKey(role, (c.varEq || {})[ph], null);
+        insVar.run(key, v.vkey, e.id, v.eq, v.role, v.ul, ts);
+      }
+    }
+  }
+  setSetting('migr:condvar_uses', '1');
 }
 ensureColumn('reagents', 'conc', 'conc REAL');
 ensureColumn('reagents', 'step', 'step INTEGER NOT NULL DEFAULT 1');

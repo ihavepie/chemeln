@@ -750,7 +750,9 @@
 }
 /* 外部查询：左栏只有 148px，一律竖排（横排一换行就参差不齐）；上面一行小标题说明这是干什么的 */
 /* 外部查询：一行两位代号（PC / CB / NI / TC / CAS，跟试剂库同一套），别竖排五行占掉半栏 */
-.cmp-lookup-links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+/* 站点多了（2026-12 从 5 个到 7 个）之后 flex 换行会剩一个孤儿（`CAS` 单独一行），
+   改成四列网格：4 + 3 两行，码位对得齐，也不占更多高度 */
+.cmp-lookup-links { display: grid; grid-template-columns: repeat(4, max-content); align-items: center; gap: 3px 10px; }
 /* 物性（密度 / 沸点 / 闪点 / 溶解度）：贴在表头区块下面单独一行，缩略图那栏放不下 */
 .cmp-props {
   margin: -6px 0 10px;

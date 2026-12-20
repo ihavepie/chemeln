@@ -52,7 +52,35 @@ export function pubchemUrl(info = {}) {
 /** ChemicalBook 没有公开接口，只能带 CAS（没有就用名称）跳过去搜 */
 export function chemicalBookUrl(info) {
   const key = (info && info.cas && info.cas[0]) || (info && info.name);
-  return key ? `https://www.chemicalbook.com/Search_EN.aspx?keyword=${encodeURIComponent(key)}` : '';
+  if (!key) return '';
+  // 中文名走中文搜索页（`Search.aspx`），英文名 / CAS 走英文页——两个页面都实测能出结果
+  const page = /[\u4e00-\u9fa5]/.test(String(key)) ? 'Search.aspx' : 'Search_EN.aspx';
+  return `https://www.chemicalbook.com/${page}?keyword=${encodeURIComponent(key)}`;
+}
+
+/** 一个站点该拿哪个标识去查：CAS 优先，其次名称，最后 SMILES */
+const firstKey = (info = {}) =>
+  (Array.isArray(info.cas) ? info.cas[0] : info.cas) || String(info.name || '').trim() || String(info.smiles || '').trim();
+
+/**
+ * 化源网（ChemSrc）：中文的 CAS 库 + MSDS + 密度 / 沸点 + 供应商报价，国内做投料表最常用的一家。
+ * **搜索域名 `search.chemsrc.com/api/search` 是 GET 的**（首页那个搜索框是 POST 表单，做不了链接）——
+ * 实测 CAS / 中文名 / SMILES 三种都直接落到化合物页（`化源网/cas/75-98-9` → 三甲基乙酸）。
+ * @param {{cas?: string|string[]|null, name?: string|null, smiles?: string|null}} [info]
+ */
+export function chemsrcUrl(info = {}) {
+  const key = firstKey(info);
+  return key ? `https://search.chemsrc.com/api/search?keyword=${encodeURIComponent(key)}&source=chemsrc&page=1` : '';
+}
+
+/**
+ * 麦克林（国产试剂）：价格 / 规格 / 货期。它是 SPA，客户端路由就是 `/search/<关键词>`，
+ * 直接 GET 就能出「搜索结果」页（实测 CAS 75-98-9 出得来）。
+ * @param {{cas?: string|string[]|null, name?: string|null}} [info]
+ */
+export function macklinUrl(info = {}) {
+  const key = firstKey(info);
+  return key ? `https://www.macklin.cn/search/${encodeURIComponent(key)}` : '';
 }
 
 /**
@@ -90,12 +118,18 @@ export function tciUrl(info = {}) {
  *
  * **只收实测能用的**（2026-11 从这台机器逐个试过）：
  * - PubChem：CID / CAS / 名称 / SMILES 都能用；
- * - ChemicalBook：CAS → 名称，搜索结果里确实带出 CAS；
- * - TCI：CAS，浏览器里能落到结果页（curl 会 403，是它的反爬；所以**别只看 curl 的状态码**）。
+ * - ChemicalBook：CAS → 名称；中文名走中文搜索页、其余走英文页（两页都实测出结果）；
+ * - **化源网（2026-12-14 加）**：`search.chemsrc.com/api/search?keyword=` 是 GET，
+ *   CAS / 中文名 / SMILES 三种都直接落到化合物页；首页那个搜索框是 POST，做不了链接；
+ * - **麦克林（2026-12-14 加）**：SPA，客户端路由 `/search/<关键词>`，CAS 能出搜索页；
  * - NIST：CAS → `ID=C<去横线>`，谱图 / 热力学；CAS Common Chemistry：按 CAS / 名称。
- * 没加的：ChemSpider（CloudFront 403）、Sigma-Aldrich（区域 Access Denied）、
- * SDBS / NMRShiftDB / Google Scholar（这台机器连不上）。
- * 想再加一个，先确认上面的 URL 在浏览器里真能查出东西。
+ * - TCI：CAS（curl 会 403，是反爬；**别只看 curl 的状态码**。2026-12-14 复核：WKWebView 也吃
+ *   Access Denied，可能已经改成按 UA / IP 拦了，留着只是浏览器里还有机会）。
+ * 没加的（2026-12-14 逐个在真浏览器里试过，都打不开或搜不出结果，别凭猜加上）：
+ * ChemSpider（403）、Sigma-Aldrich（区域 Access Denied）、化工百科 chembk（连不上）、
+ * 摩贝 molbase（POST 搜索 + WAF 挑战页）、960 化工网（搜索参数不是 GET）、盖德 guidechem（404）、
+ * 阿拉丁 / 毕得 / Ambeed（搜索要 POST 或 404）、百度百科（安全验证）、维基百科（这台机器连不上）。
+ * 想再加一个，先确认上面的 URL **在浏览器里**真能查出东西。
  */
 export const LOOKUP_SITES = [
   {
@@ -111,6 +145,20 @@ export const LOOKUP_SITES = [
     label: 'ChemicalBook',
     hint: '中文化合物资料 / 供应商',
     url: (ids) => chemicalBookUrl({ cas: ids.cas, name: ids.name }),
+  },
+  {
+    key: 'chemsrc',
+    short: '化源',
+    label: '化源网',
+    hint: '中文名 / MSDS / 密度沸点 / 供应商（CAS、中文名、SMILES 都能查）',
+    url: (ids) => chemsrcUrl({ cas: ids.cas, name: ids.name, smiles: ids.smiles }),
+  },
+  {
+    key: 'macklin',
+    short: '麦克林',
+    label: '麦克林',
+    hint: '国产试剂：价格 / 规格 / 货期',
+    url: (ids) => macklinUrl({ cas: ids.cas, name: ids.name }),
   },
   {
     key: 'nist',

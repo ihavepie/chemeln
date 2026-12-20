@@ -71,7 +71,8 @@
 .scr-head .spacer { flex: 1 1 auto; }
 .scr-save { font-family: var(--mono); font-size: 10px; color: var(--ink-4); }
 .scr-del { color: var(--bad); }
-
+/* 详情页：整块内容收进一张白卡（跟列表页 / 试剂库同一套卡片质感） */
+.sct-detail-card { padding: 22px 26px 20px; }
 /* 筛选表：照文献里那种「三线表」（booktabs）——
    顶上一条细线、表头下和表尾各一条粗线，中间**不加竖线也不加行线**，
    基准那一行也不铺底色。正文是衬线（文献表都是 Times 那一路的数字与字母）。
@@ -96,10 +97,13 @@
   border: 0;
 }
 /* 文献的规矩：顶线细（1px）、表头下那条粗（2.5px） */
-.sct-table thead th {
+.sct-table thead th,
+.sct-table tr.sct-subhead th {
+  position: relative;
   font-family: inherit;
   font-size: 14px;
   font-weight: 700;
+  text-align: center;
   color: var(--ink);
   white-space: nowrap;
   vertical-align: bottom;
@@ -108,21 +112,102 @@
   padding: 7px 14px 8px;
 }
 .sct-table tbody tr:last-child td { border-bottom: 2.5px solid var(--ink); }
-/* 文献表里基准行不铺底色（用户给的那张就是白的） */
+/* 基准行平时不铺底色；整行 hover 给淡底（用户要的行 hover），分组头 / 反应式行不算 */
 .sct-table tbody tr.is-base td { background: transparent; }
+.sct-table tbody tr:not(.sct-group-row):not(.sct-std-row):hover td { background: #f8f5ef; }
+.sct-table tbody tr.is-base:hover td { background: #f8f5ef; }
+
+/* 大表套小表：同一张表里用虚线分节，每节各自一个基准（组名用叶子字母，可在分组头上右键改） */
+.sct-group-row td {
+  padding: 10px 0 3px !important;
+  border-top: 1px solid var(--ink-2) !important;
+  background: transparent !important;
+  font-family: var(--sct-serif); font-size: 14px; font-weight: 700; font-style: italic;
+  letter-spacing: 0; color: var(--ink); text-align: left;
+}
+.sct-group-row.is-first td { border-top: 0 !important; padding-top: 5px !important; }
+.sct-group-name { color: var(--ink); cursor: text; }
+.sct-group-nobase { margin-left: 6px; color: var(--ink-4); font-weight: 400; }
+.sct-std-row td { padding: 2px 0 6px !important; border: 0; background: transparent !important; }
+.sct-std-row .sct-std { margin: 0 auto; }
+.sct-std-row .sct-std svg { max-height: 165px; }
+
+/* 合并表的选择弹窗 */
+.sct-merge-list { display: flex; flex-direction: column; gap: 4px; }
+.sct-merge-opt {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  border: 1px solid var(--line-2); border-radius: 6px; cursor: pointer; font-size: 12.5px;
+}
+.sct-merge-opt.is-on { border-color: var(--accent-ink); background: #fbf7f3; }
+.sct-merge-opt input { accent-color: var(--accent); }
+.sct-merge-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sct-merge-n { font-family: var(--mono); font-size: 10px; color: var(--ink-4); }
+
+/* 脚注编辑器：右上的 mark + 说明文字都自己填 */
+.sct-fn-edit { display: flex; flex-direction: column; gap: 12px; }
+.sct-fn-row { display: grid; grid-template-columns: 96px 70px minmax(0, 1fr) 155px auto; gap: 8px; align-items: start; }
+.sct-fn-anchor { width: 100%; padding: 4px 2px; font-size: 10.5px; color: var(--ink-2); }
+.sct-fn-del { align-self: start; margin-top: 6px; border: 0; background: none; padding: 2px 4px; font-size: 11px; color: var(--ink-3); cursor: pointer; }
+.sct-fn-del:hover { color: var(--accent-ink); }
+.sct-fn-addrow { display: flex; justify-content: flex-start; }
+.sct-fn-hint { margin: 0; font-size: 10.5px; color: var(--ink-4); }
+.sct-fn-k { padding-top: 6px; font-size: 11.5px; color: var(--ink-3); }
+.sct-fn-mark { padding: 5px 4px; text-align: center; font-family: var(--mono); font-size: 12px; }
+.sct-fn-text { min-height: 44px; padding: 5px 8px; resize: vertical; font-size: 12px; line-height: 1.5; }
 /* 文献表里第一列的文字是**顶着最左边那条线**起的（没缩进），标题也一样——照它来 */
 .sct-table th:first-child,
 .sct-table td:first-child { padding-left: 0; }
 /* 数字列右对齐（`trace` / `<5` 这类字也贴着右边，跟文献一样） */
-.sct-table td.sct-num { text-align: right; font-size: 14px; }
-/* Entry 那一列窄、靠左，行号用衬线数字 */
+.sct-table td.sct-num { text-align: center; font-size: 14px; }
+/* Entry 那一列窄、靠左，行号用衬线数字；表头按整列居中（补回右侧那点不对称的 padding） */
 .sct-table .sct-c-entry {
-  width: 1%; text-align: left; padding-right: 22px;
+  width: 1%; padding-right: 0;
   font-size: 14px; color: var(--ink);
 }
+/* 用户：行内容也居中对齐（表头 / 正文全列居中，数字也居中） */
+.sct-table tbody td { text-align: center; }
+.sct-table tbody tr.sct-group-row td { text-align: left; }
+.sct-table tbody td.is-var { text-align: left; }
+.sct-table tbody td.sct-c-entry { position: relative; cursor: default; }
+/* 拖拽手柄：行 hover 才明显（平时淡淡的），Entry 数字仍保持居中 */
+.sct-row-grip {
+  position: absolute; left: 3px; top: 50%; transform: translateY(-50%);
+  border: 0; background: none; padding: 2px; color: var(--ink-4);
+  font: inherit; font-size: 11px; line-height: 1; cursor: grab;
+  opacity: 0.3; transition: opacity 0.12s, color 0.12s;
+}
+.sct-table tbody tr:hover .sct-row-grip { opacity: 0.95; }
+.sct-row-grip:hover { color: var(--ink-2); }
+.sct-row-grip:active { cursor: grabbing; }
+.sct-table.sct-row-ghost { margin: 0; background: var(--paper); opacity: 0.97; pointer-events: none; border-collapse: collapse; }
+.sct-row-ghost td { background: var(--paper) !important; }
+.sct-table.sct-row-ghost tbody tr td { border-top: 0 !important; border-bottom: 0 !important; }
+body.is-row-reordering, body.is-row-reordering * { cursor: grabbing !important; user-select: none !important; }
+.sct-table tbody tr.is-row-dragging td { opacity: 0.45; }
+.sct-table tbody tr.is-drop-before td { box-shadow: inset 0 2px 0 var(--accent-ink); }
+.sct-table tbody tr.is-drop-after td { box-shadow: inset 0 -2px 0 var(--accent-ink); }
+.sct-table td.sct-c-entry { text-align: center; font-weight: 600; color: var(--ink); }
+.sct-table thead th.sct-c-entry,
+.sct-table tr.sct-subhead th.sct-c-entry { text-align: center; padding-right: 0; }
 .sct-table tbody tr.is-base .sct-c-entry { color: var(--ink); font-weight: 600; }
-.sct-table .sct-c-x { width: 1%; }
-.sct-table .sct-c-fix { white-space: nowrap; }
+.sct-table .sct-c-x { width: 1%; text-align: center; padding-left: 0; padding-right: 4px; }
+/* 拖拽列宽：表头右缘那条，平时看不见，hover 才浮出细线 */
+.sct-col-grip {
+  position: absolute; top: 0; right: -3px; width: 7px; height: 100%;
+  cursor: col-resize; z-index: 3; -webkit-user-drag: none;
+}
+.sct-col-grip::after {
+  content: ''; position: absolute; top: 4px; bottom: 4px; right: 3px; width: 1px;
+  background: transparent; transition: background 120ms;
+}
+.sct-col-grip:hover::after { background: var(--accent-ink); }
+.sct-table th:last-child .sct-col-grip { right: 0; }
+.sct-table.has-colw { table-layout: fixed; }
+.sct-table.has-colw thead th,
+.sct-table.has-colw tr.sct-subhead th { white-space: normal; overflow-wrap: anywhere; }
+.sct-table.has-colw .sct-wide,
+.sct-table.has-colw .sct-field.is-manual { min-width: 0; }
+.sct-table .sct-c-fix { white-space: nowrap; font-weight: 600; }
 /* 编号也是正文的字（不要等宽 / 强调色那种 app 观感） */
 .sct-table .sct-c-fix .linklike { font: inherit; color: var(--ink); }
 .sct-table .sct-c-fix .linklike:hover { color: var(--accent-ink); }
@@ -149,24 +234,33 @@
   line-height: 1.65;
   color: var(--ink-3);
 }
-.sct-note-item { margin-right: 18px; }
+.sct-note-item { margin-right: 18px; cursor: text; }
+.sct-note-item.is-editing { display: block; margin-right: 0; }
+.sct-note-item.is-editing .sct-fn-textedit { width: 100%; max-width: 760px; }
 .sct-note sup {
   font-size: 8.5px;
-  font-weight: 400;
-  color: var(--ink-3);
+  font-weight: 600;
+  color: var(--ink-2);
   margin-right: 3px;
   vertical-align: super;
   line-height: 0;
 }
-/* 数字列（产率 / 选择性…）右对齐：跟文献一样数字贴着列的右边；
-   表头从列左边起头，所以表头比数字宽出一截是正常的（文献那张也一样）。 */
+.sct-fn-textedit {
+  width: min(100%, 760px); vertical-align: top; margin: 0; padding: 1px 4px;
+  border: 0; border-bottom: 1px solid var(--line-2); background: transparent;
+  font: inherit; font-size: 11.5px; line-height: 1.65; color: var(--ink);
+  outline: none; resize: vertical;
+}
+.sct-fn-textedit:focus { border-bottom-color: var(--accent); }
+/* 数字列（产率 / 选择性…）的数字右对齐：跟文献一样数字贴着列的右边；
+   表头文字居中对齐（用户指定，别改回右对齐 / 左对齐）。 */
 .sct-table th.sct-num,
-.sct-table td.sct-num { text-align: right; width: 96px; }
+.sct-table td.sct-num { width: 96px; }
+.sct-table td.sct-num { text-align: center; }
 /* 长文字的列保底宽度，句子尽量不折行 */
 .sct-table .sct-wide { min-width: 200px; }
 /* 手动列（备注之类）别被数字列挤没 */
 .sct-table .sct-field.is-manual { min-width: 120px; }
-.sct-table th.sct-num .sct-th { justify-content: flex-start; }
 /* 筛选表不套卡片：论文里的表就是直接铺在纸面上的三线表（用户要的就是这个）。
    `.sct-plain` 只是留白用的壳，别给白底 / 投影 / 圆角。 */
 .sct-plain {
@@ -188,8 +282,8 @@
 .sct-cap .sct-cap-no { font-weight: 700; font-style: italic; margin-right: 0.35em; }
 .sct-cap .sct-cap-ti { font-weight: 700; }
 .sct-cap-fn {
-  font-size: 9.5px; font-weight: 400; font-style: normal;
-  color: var(--ink-3); margin-left: 2px; vertical-align: super; line-height: 0;
+  font-size: 9.5px; font-weight: 600; font-style: normal;
+  color: var(--ink-2); margin-left: 2px; vertical-align: super; line-height: 0;
 }
 /* 卡里面的反应式不再单独套卡（卡片里套卡片），就一块普通内容，压在三线表顶线上面 */
 .sct-std {
@@ -219,12 +313,23 @@
   filter: grayscale(1) brightness(0.72) contrast(1.15);
 }
 
-.sct-th { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; row-gap: 1px; }
+.sct-th {
+  position: relative; display: flex; align-items: baseline; justify-content: center;
+  gap: 5px; flex-wrap: wrap; row-gap: 1px;
+}
 /* 表头的脚注上标（`[b]`）：比正文字小一号、不抢眼 */
-.sct-th-fn { font-size: 9px; font-weight: 400; color: var(--ink-3); margin-left: 2px; white-space: nowrap; }
-/* 改名 / 删列只在悬停表头时露出来，平时别占地方 */
-.sct-th-acts { display: inline-flex; gap: 1px; opacity: 0; transition: opacity 0.1s; }
-.sct-table thead th:hover .sct-th-acts { opacity: 1; }
+.sct-th-fn { font-size: 9px; font-weight: 600; color: var(--ink-2); margin-left: 2px; white-space: nowrap; }
+/* 改名 / 删列只在悬停表头时露出来，平时别占地方。
+   绝对定位：不参与 flex 排版，上面的表头文字才能真正居中（以前会把文字顶偏）。 */
+.sct-th-acts {
+  /* 贴在本列表头文字右边外面，别盖住居中的表头字 */
+  position: absolute; right: 0; top: 50%; transform: translate(100%, -50%);
+  display: inline-flex; gap: 1px; opacity: 0; transition: opacity 0.1s;
+  padding: 0 2px; border-radius: 3px; background: #fff;
+  box-shadow: 0 0 0 3px #fff; z-index: 2;
+}
+.sct-table thead th:hover .sct-th-acts,
+.sct-table tr.sct-subhead th:hover .sct-th-acts { opacity: 1; }
 .sct-th-label { color: var(--ink); font-size: 14px; font-weight: 700; }
 .sct-th-src {
   font-size: 8.5px; color: var(--ink-4); line-height: 1.4;
@@ -239,17 +344,32 @@
 .sct-auto { display: inline-block; white-space: nowrap; }
 /* 「相对标准条件」那种长句：跟正文一样是 14px 衬线（小一号就比别的格子虚），只稍微压灰 */
 .sct-auto.sct-wrap { white-space: normal; max-width: 380px; color: var(--ink); }
+/* 文献式正文：变化列用黑体加粗（彩色胶囊 / 色块都撤掉，印刷感） */
+.sct-var { color: var(--ink); font-weight: 600; }
+.sct-var-quiet { color: var(--ink-4); }
+.sct-table .sct-entry-no { position: relative; display: inline-block; }
+.sct-table .sct-base-fn {
+  position: absolute; left: 100%; top: -0.1em; margin-left: 1px;
+  font-family: var(--sct-serif); font-size: 9px; font-weight: 600;
+  color: var(--ink-2); line-height: 1; white-space: nowrap;
+}
 .sct-cell {
   width: 100%; box-sizing: border-box; padding: 3px 5px;
   border: 1px solid transparent; border-radius: 4px; background: transparent;
-  font: inherit; font-size: 11.5px; color: var(--ink-2);
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--ink);
 }
-.sct-cell:hover { border-color: var(--line-2); }
-.sct-cell:focus { outline: none; border-color: var(--line-2); background: #fffdf9; }
+/* 跟 ResultBlock 的 .rtable input 经验一致：输入时不铺底、不变色，只留光标 */
+.sct-cell:hover { border-color: transparent; }
+.sct-cell:focus { outline: none; border-color: transparent; background: transparent; }
 .sct-row-x {
   border: 0; background: transparent; color: var(--ink-4); font-size: 13px; line-height: 1;
-  cursor: pointer; padding: 2px 4px;
+  cursor: pointer; padding: 2px 4px; opacity: 0; transition: opacity 0.12s;
 }
+/* 行尾 × 平时不显示，悬停这一行（或键盘聚焦）才出来，别抢三线表的版面 */
+.sct-table tbody tr:hover .sct-row-x,
+.sct-table tbody tr:focus-within .sct-row-x,
+.sct-row-x:focus-visible { opacity: 1; }
+@media (hover: none) { .sct-row-x { opacity: 1; } }
 .sct-row-x:hover { color: var(--bad); }
 
 /* 「加一个字段」弹窗 */
@@ -407,6 +527,8 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
 .rl-solid:hover { border-color: var(--ink-2); color: var(--ink); }
 /* 固体：深底白字，远看就分得出 */
 .rl-solid.is-solid { border-color: #2f2b26; background: #2f2b26; color: #fff; }
+/* 固液还没判出来：虚线框 + 问号（是个提醒，不是数据） */
+.rl-solid.is-unknown { border-style: dashed; border-color: #c9a227; color: #a8841a; background: #fdfaf0; }
 /* 状态：一个圆点（灰=已核对，橙=待核对，红=查不到；查询中转淡） */
 /* 状态：一个字符标记（✓ 已核对 / ? 待核对 / ! 查不到）——小尺寸下比圆点好认 */
 .rl-dot {
@@ -663,3 +785,55 @@ body.is-pointer-dragging .list-cat-blank { display: flex; min-height: 40px; alig
 
 
 
+
+/* 筛选表 Yield 列直接填（editable 时）：跟着表格衬线大字，居中，无边框（跟手填列一个观感） */
+.sct-table .sct-cell.sct-yield-in {
+  display: block; width: 4.2em; max-width: 100%; margin: 0 auto;
+  text-align: center; font-family: var(--sct-serif); font-size: 14px; font-weight: 600;
+  color: var(--ink); line-height: inherit; padding: 1px 4px; border-radius: 4px;
+}
+.sct-table .sct-cell.sct-yield-in:hover { border-color: transparent; }
+.sct-table .sct-cell.sct-yield-in:focus { border-color: transparent; background: transparent; }
+
+/* ================================================================
+   条件筛选页改版：左栏 = 我的筛选表（ScreeningNav），右边内容区 = 当前筛选表（ScreeningView）
+   ================================================================ */
+.sct-panes > .single { min-width: 0; }
+.sct-nav-head { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.sct-nav-title { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: 0.01em; color: var(--ink); }
+.sct-nav-body { display: flex; flex-direction: column; gap: 6px; }
+.sct-nav-item {
+  position: relative; display: flex; flex-direction: column; gap: 2px;
+  width: 100%; padding: 9px 11px; border: 0; border-radius: var(--r);
+  background: var(--paper); text-align: left; font: inherit; color: var(--ink); cursor: pointer;
+  box-shadow: 0 1px 2px rgba(20, 18, 14, 0.04), 0 6px 14px -9px rgba(20, 18, 14, 0.16);
+  transition: box-shadow 140ms var(--ease), background 140ms var(--ease);
+}
+.sct-nav-item:hover { box-shadow: 0 2px 4px rgba(20, 18, 14, 0.05), 0 10px 20px -10px rgba(20, 18, 14, 0.22); }
+.sct-nav-item[aria-current='true'] { background: #fcf7f4; }
+.sct-nav-item[aria-current='true']::after {
+  content: ''; position: absolute; inset: 0; border: 1px dashed rgba(168, 71, 31, 0.55);
+  border-radius: inherit; pointer-events: none;
+}
+.sct-nav-t { font-size: 12.5px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.sct-nav-item[aria-current='true'] .sct-nav-t { color: var(--accent-ink); }
+.sct-nav-m { font-family: var(--mono); font-size: 10px; color: var(--ink-3); }
+.sct-nav-edit { width: auto; max-width: 100%; box-sizing: border-box; padding: 0 2px; border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0; background: transparent; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; outline: none; }
+.sct-nav-edit:focus { border-bottom-color: var(--accent); }
+.sct-nav-empty { margin: 8px 4px; font-size: 11.5px; line-height: 1.8; color: var(--ink-4); }
+
+/* 就地改名：行内小输入，不再弹 prompt */
+.scr-title-input {
+  flex: 0 0 auto; min-width: 0; margin: 0 0 6px;
+  border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0; background: transparent;
+  padding: 0 2px; color: var(--ink); outline: none;
+}
+.scr-title-input:focus { border-bottom-color: var(--accent); }
+.sct-inline {
+  border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0; background: transparent;
+  color: var(--ink); font: inherit; outline: none; padding: 0 2px;
+}
+.sct-inline:focus { border-bottom-color: var(--accent); }
+.sct-group-input { font-family: var(--sct-serif); font-size: 14px; font-weight: 700; font-style: italic; width: auto; max-width: 100%; }
+.sct-th-input { display: inline-block; width: auto; max-width: 100%; font-size: 14px; font-weight: 700; text-align: center; padding: 1px 2px; }
+.sct-entry-input { font-size: 12.5px; font-weight: 600; width: auto; max-width: 100%; padding: 1px 2px; vertical-align: middle; }

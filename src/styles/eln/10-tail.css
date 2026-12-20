@@ -448,50 +448,10 @@
 .cond-eq:hover { background: #f8f7f2; }
 .cond-eq:focus { outline: none; background: #f8f7f2; border-color: var(--line-2); }
 
-/* 条件组的候选名：空框点一下就出菜单（本槽已有 / 试剂库同组分 / 化合物库同类型），
-   选中顺手带上常用当量。菜单贴着输入框往下弹，页面底下放不下就往上翻。 */
+/* 变量格的名字输入框（候选菜单已删：用户说没必要，单击只放光标）。
+   宽度跟着格子、别被 flex 拉成奇怪的比例；看结构走双击（`.cmp-pop` 那张卡）。 */
 .cond-cand { position: relative; display: flex; flex: 0 1 auto; min-width: 90px; max-width: 240px; }
 .cond-cand .cond-in { width: 100%; box-sizing: border-box; }
-.condc-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: -6px;
-  z-index: 70;
-  width: 236px;
-  max-height: 272px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background: var(--paper);
-  border: 1px solid var(--line-2);
-  border-radius: 8px;
-  padding: 5px;
-  box-shadow: 0 14px 34px rgba(20, 18, 14, 0.12);
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.condc-menu.is-up { top: auto; bottom: calc(100% + 4px); }
-.condc-menu::-webkit-scrollbar { width: 0; height: 0; display: none; }
-.condc-h { padding: 6px 8px 3px; font-size: 10px; letter-spacing: 0.08em; color: var(--ink-4); }
-.condc-opt {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  width: 100%;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  padding: 5px 8px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink-1);
-  text-align: left;
-  cursor: default;
-}
-.condc-opt:hover,
-.condc-opt.is-hi { background: #f6f4ef; }
-.condc-name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.condc-sub { margin-left: auto; flex: 0 0 auto; font-family: var(--mono); font-size: 10px; color: var(--ink-4); }
-.condc-none { margin: 0; padding: 8px; font-size: 12px; color: var(--ink-4); }
 
 /* ── 变量（条件）改成「投料表的续篇」 ──────────────────────────────────
    用户要的是笔记本那张纸的样子：标准条件照常写投料表，换的那几样接在合计线
@@ -529,7 +489,7 @@
 .vars-add:hover { color: var(--accent); }
 
 /* 变量行：跟上面投料行一样高，但整体淡一档（纸上是「续写」不是「又一张表」） */
-.sheet .rtable tr.rt-var > td { padding: 2px 4px; vertical-align: middle; }
+.sheet .rtable tr.rt-var > td { padding: 4px 4px; vertical-align: middle; }
 .sheet .rtable tr.rt-var + tr.rt-var > td { border-top: 1px dotted #efeee9; }
 .sheet .rtable tr.rt-var td.n { text-align: right; font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
 .sheet .rtable tr.rt-var td.var-slot-cell { white-space: nowrap; }
@@ -698,6 +658,16 @@
   padding-left: 6px;
   padding-right: 0;
 }
+/* Entry 的名字可以直接写（存在 c.label）：空着显示 Entry N（浅），写了就用自己的（深一点） */
+.sheet .rtable tr.rt-var td.var-idx-cell .var-idx-in {
+  width: 100%;
+  padding: 0;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.01em;
+  color: var(--ink-4);
+}
+.sheet .rtable tr.rt-var td.var-idx-cell .var-idx-in.is-custom { color: var(--ink-2); }
 
 /* 投料表这块的抬头：下面紧跟着「条件」那一行 + 表格，所以别再拉一条满宽的线、也别留大空隙，
    让「投料表」当这一整块的小标题（只作用于这一块，`结果` 那些 block-head 不动）。 */
@@ -807,6 +777,38 @@
   padding: 0 6px;
   font-weight: 500;
 }
+/* 一个变量槽没了：胶囊里挂个小 ×（同时开两个变量时，逐槽取消） */
+.var-slot { display: inline-flex; align-items: center; gap: 2px; }
+.var-slot-x {
+  border: 0; background: none; padding: 0 1px; margin-left: 1px;
+  font-size: 11px; line-height: 1; color: var(--ink-4); cursor: pointer;
+}
+.var-slot-x:hover { color: var(--bad); }
+/* 多个变量时，名字输入框前面标一下是哪个槽（`[L]` / `[A]`） */
+.var-slot-tag {
+  font-family: var(--mono); font-size: 10px; color: var(--accent); white-space: nowrap;
+}
+/* 变量格多槽时每槽一行：行高给足，别挤（用户：「这边稍微优化一下，感觉有点挤」） */
+.var-numline { display: block; line-height: 1.85; }
+.var-numline + .var-numline { border-top: 0; }
+.var-val { display: inline-flex; align-items: center; gap: 3px; }
+.var-val .cond-cand { min-width: 82px; }
+/* 多个变量：一格一行（`[L] P(Cy)3` / `[A] Pivalic acid`），别在名字格里横着挤成一团 */
+.var-vals.is-multi { flex-direction: column; align-items: flex-start; gap: 3px; flex-wrap: nowrap; }
+.var-vals.is-multi .var-val .cond-cand { min-width: 76px; max-width: 104px; }
+/* 多个变量时，当量那一列每槽一个输入框（竖着叠，标 [L] / [A]） */
+/* 当量输入框贴着格子右边（跟投料表右对齐的数值一致） */
+.var-eq-pair { display: flex; align-items: center; justify-content: flex-end; gap: 3px; line-height: 1.85; }
+.var-name-inner { display: flex; align-items: center; gap: 3px; min-height: 22px; }
+/* Entry 1 挤紧一点：字号 9px、字距 0，名字框往左靠（用户：「积压一点 entry」） */
+.var-idx-inline {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 0; color: var(--ink-4);
+  white-space: nowrap; flex: 0 0 auto; padding-right: 0;
+}
+.var-eq-pair + .var-eq-pair { margin-top: 3px; }
+.var-eq-pair .cond-eq { width: 52px; }
+.var-eq-tag { font-family: var(--mono); font-size: 9.5px; color: var(--ink-4); }
+
 /* 字段变量的那一行：中间那格写「变的是哪样」（时间节点 / 反应温度），淡淡的靠左 */
 .sheet .rtable tr.rt-var td.var-what-cell {
   font-size: 11px;
@@ -836,6 +838,8 @@
 /* `.var-vals` 原来是 `display: flex`：它会把 td 里的「时间节点」小标签挤到上一行。
    换成 inline-flex —— 标签和值就能排在同一行（td 本身还是 table-cell，colspan 照旧生效）。 */
 .sheet .rtable tr.rt-var .var-vals { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; vertical-align: middle; }
+/* 多槽时一格一行：左对齐（上面那条 align-items: center 会把第二行居中、名字框跟着偏 6px） */
+.sheet .rtable tr.rt-var .var-vals.is-multi { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; gap: 3px; }
 
 /* 条件行那颗「变量开关」和下面变量块头的 `[t]` 小签**尺寸统一**（以前一个是 8.5px/无内边距、
    一个是 9.5px/有描边，看着像两种东西）。统一到 9.5px / 16px 行高 / 内边距 6px。 */
@@ -1370,6 +1374,24 @@ body.is-picker-open .editor { overscroll-behavior: none; }
 }
 .sheet-fx-chips { display: inline-flex; gap: 4px; }
 
+/* 设置页 06：Entry 默认名格式。盖过 `.set-inner .sheet-fx-row input` 的 order:3 / margin-left:auto */
+#set-entry-fmt .sheet-fx-row { align-items: center; }
+#set-entry-fmt input.set-entry-fmt {
+  order: 2;
+  flex: 0 0 190px;
+  margin-left: 2px;
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  background: #fff;
+  padding: 3px 8px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink);
+  outline: none;
+}
+#set-entry-fmt input.set-entry-fmt:focus { border-color: var(--ink-4); }
+#set-entry-fmt .sheet-fx-sub { order: 3; flex: 1 0 100%; }
+
 /* ── 「挑几条实验」弹窗（ExpPick：建筛选表、接上一步）─────────────────────────
    以前这些行一个样式都没有（纯原生按钮）。照 `.recipe-opt` 的样子来：
    整行可点、悬停淡底、选中的加一圈极淡描边，不搞成框框。 */
@@ -1726,17 +1748,9 @@ body.is-picker-open .editor { overscroll-behavior: none; }
   .cmp-pickrow, .cmp-visual, .cmp-notes { grid-template-columns: 1fr; }
 }
 
-/* ---------- 对照页（多实验：挑选、并排、结论） ---------- */
-.cmp-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; }
-.cmp-pick {
-  display: inline-flex; align-items: center; gap: 6px;
-  max-width: 320px; padding: 3px 4px 3px 9px;
-  border-radius: 999px; background: var(--paper);
-  box-shadow: 0 1px 2px rgba(20, 18, 14, 0.06);
-  font-size: 11px; color: var(--ink);
-}
-.cmp-pick .mono { color: var(--accent-ink); font-size: 11.5px; }
-.cmp-pick-title { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ---------- 对照页（多实验：挑选、并排、结论） ----------
+   对照页已经撤了，这条 `.cmp-pick`（胶囊样式）也删掉——它跟投料表候选下拉的 `.cmp-pick`
+   同名，会把下拉撑成 inline-flex 的胶囊、把名字那一列挤没（2026-12-14 踩过）。 */
 .cmp-pick-x {
   display: inline-flex; align-items: center; justify-content: center;
   width: 16px; height: 16px; padding: 0; border: 0; border-radius: 999px;
@@ -2116,7 +2130,10 @@ body.is-board-dragging { cursor: grabbing; }
    条件组「变量」那几行（RuPhos / Dcpf 这种配体）不进投料表，本地常常没有分子量，
    所以要能就地查一次；查到的会写进试剂库，下次打这个名字直接带出来。
    小、靠右、hover 才给底色——跟表里其他小按钮一个调子。 */
-.var-note-cell { text-align: right; padding-right: 4px !important; line-height: 1; }
+.var-note-cell { position: relative; text-align: right; padding-right: 4px !important; line-height: 1; }
+.var-note-cell .note-cell { width: 100%; }
+.var-chk-line { line-height: 1.85; }
+.var-chk-line .note-check { position: static; transform: none; }
 .var-look {
   border: 0; background: transparent; font: inherit; font-size: 9.5px; line-height: 1.1;
   letter-spacing: 0.02em; color: var(--ink-4); padding: 0 3px; border-radius: 3px; cursor: pointer;
@@ -2127,6 +2144,23 @@ body.is-board-dragging { cursor: grabbing; }
 .var-look.is-miss { color: var(--bad); }
 .var-look.is-err { color: var(--accent-ink); }
 .var-look:disabled { opacity: 0.6; }
+
+/* 变量行：从试剂库挑（名字格那颗小瓶子） + 「核对」浮层（跟投料表同一张卡 `.check-menu`）
+   跟投料表的名字格按钮一样：平时藏着，鼠标进这一行才浮出来（`.name-browse` 同一套）。 */
+.var-lib {
+  border: 0; background: transparent; font: inherit; line-height: 1;
+  color: var(--ink-4); padding: 1px 2px; border-radius: 3px; cursor: pointer;
+  vertical-align: middle; opacity: 0; transition: opacity 120ms;
+}
+.sheet .rtable tr.rt-var:hover .var-lib, .var-lib:focus-visible { opacity: 1; }
+.var-lib:hover { background: #f1efeb; color: var(--accent); }
+.var-chk {
+  border: 0; background: transparent; font: inherit; font-size: 9.5px; line-height: 1.1;
+  letter-spacing: 0.02em; color: var(--ink-4); padding: 0 3px; border-radius: 3px; cursor: pointer;
+  margin-left: 1px; opacity: 0; transition: opacity 120ms;
+}
+.sheet .rtable tr.rt-var:hover .var-chk, .var-chk:focus-visible { opacity: 1; }
+.var-chk:hover { background: #f1efeb; color: var(--accent); }
 
 /* ---------- 设置页 07「常用选项」：内置的也能删了 ----------
    一行的完整列表就是界面上这一串（不再区分「内置 / 自己加的」），所以「恢复默认」要单独一颗小字。 */
@@ -2651,3 +2685,139 @@ body.is-board-dragging { cursor: grabbing; }
   white-space: nowrap;
 }
 .snap-meta { font-size: 9.5px; color: var(--ink-4); flex: 0 0 auto; }
+
+/* ================================================================
+   记录页 TLC 点表（TlcSpots）：一张 TLC 图一张表
+   行 = 板上读出来的化合物点（自己起名），列 = 条件组的 Entry，格子 = 产率 %；主化合物那行同步筛选表。
+   ================================================================ */
+.tlc-spots { margin-top: 10px; }
+.tlc-spots-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.tlc-spots-head .hint { font-size: 10.5px; color: var(--ink-4); }
+.tlc-spot { border-top: 1px dotted var(--line-2); }
+.tlc-spot-sum {
+  display: flex; align-items: baseline; gap: 6px; width: 100%;
+  padding: 4px 2px; border: 0; background: none; text-align: left;
+  font: inherit; font-size: 11.5px; color: var(--ink-2); cursor: pointer;
+}
+.tlc-spot-sum b { font-weight: 600; }
+.tlc-spot-arrow { width: 10px; color: var(--ink-4); font-size: 10px; }
+.tlc-spot-cnt { font-family: var(--mono); font-size: 10px; color: var(--ink-4); }
+.tlc-spot-body { padding: 2px 0 8px 16px; overflow-x: auto; }
+.tlc-spot-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.tlc-spot-table th {
+  padding: 2px 4px 4px; text-align: left; white-space: nowrap;
+  font-weight: 500; font-size: 10px; color: var(--ink-3);
+  border-bottom: 1px solid var(--line-2);
+}
+.tlc-spot-table th.n, .tlc-spot-table td.n { text-align: right; }
+.tlc-spot-table td { padding: 2px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tlc-spot-table input:not([type='radio']) {
+  width: 100%; box-sizing: border-box; padding: 2px 4px;
+  border: 1px solid var(--line-2); border-radius: 4px; background: #fff;
+  font: inherit; font-size: 11.5px; color: var(--ink);
+}
+.tlc-spot-table input:not([type='radio']):focus { outline: none; border-color: var(--ink-4); }
+.tlc-spot-table input::placeholder { color: var(--ink-4); }
+.tlc-spot-name { width: 160px; }
+.tlc-spot-y { width: 62px; text-align: right; }
+.tlc-main-td { width: 30px; text-align: center; }
+.tlc-main-radio { accent-color: var(--accent); cursor: pointer; }
+.tlc-spot-table tr.is-main td { background: #fbf2ec; }
+.tlc-spot-del { width: 20px; }
+.tlc-spot-del button {
+  border: 0; background: none; padding: 0 3px; cursor: pointer;
+  font-size: 13px; line-height: 1; color: var(--ink-4);
+}
+.tlc-spot-del button:hover { color: var(--bad); }
+.tlc-spot-add {
+  margin-top: 4px; padding: 2px 4px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 11px; color: var(--accent-ink);
+}
+.tlc-spot-add:hover { text-decoration: underline; }
+
+/* ================================================================
+   TLC 点板（TlcBoard）：图直接当画板，拖框圈点 → 结构 / 产率 / 归属 / 主化合物
+   ================================================================ */
+.tlc-board { margin-top: 10px; }
+/* TLC 点板用普通 .sec-title 分节（跟「一 实验操作与现象」同一种块），只隐藏 bar 里重复的 TLC 点板标签 */
+.sec-tlc-board .tlc-board-bar .lbl { display: none; }
+.tlc-board-bar {
+  display: flex; align-items: center; gap: 9px;
+  padding: 7px 10px; border: 1px solid var(--line-2); border-radius: 7px; background: #fff;
+}
+.tlc-board-bar .lbl { font-size: 11px; font-weight: 600; color: var(--ink); }
+.tlc-board-stat { font-family: var(--mono); font-size: 10px; color: var(--ink-4); }
+.tlc-board-open { margin-left: auto; }
+
+/* 点板放弹窗里：左边选图、右边画板，一次只看一张图（别在记录页里竖着摊开） */
+.tlc-dlg { display: flex; flex-direction: column; gap: 10px; max-height: 82vh; overflow-y: auto; }
+.tlc-dlg-hint { margin: 0; font-size: 10.5px; color: var(--ink-4); line-height: 1.65; }
+.tlc-dlg-grid { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 18px; align-items: start; }
+.tlc-dlg-tabs {
+  display: flex; flex-direction: column; gap: 2px;
+  max-height: 62vh; overflow-y: auto; padding-right: 10px;
+  border-right: 1px solid var(--line-2);
+}
+.tlc-dlg-tab {
+  display: block; width: 100%; text-align: left; border: 1px solid transparent;
+  border-radius: 6px; background: transparent; padding: 6px 8px; cursor: pointer;
+  font: inherit; color: var(--ink-2);
+}
+.tlc-dlg-tab:hover { background: #f7f5f0; }
+.tlc-dlg-tab.is-on { background: #fbf2ec; border-color: var(--accent-ink); }
+.tlc-dlg-tab-t { display: block; font-size: 12px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.tlc-dlg-tab-n { display: block; margin-top: 1px; font-family: var(--mono); font-size: 10px; color: var(--ink-4); }
+.tlc-dlg-tab.is-on .tlc-dlg-tab-n { color: var(--accent-ink); }
+.tlc-dlg-main { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.tlc-dlg .tlc-board-wrap { max-width: 240px; width: 100%; }
+.tlc-dlg .tlc-board-canvas { display: block; width: 100%; }
+.tlc-dlg .tlc-board-canvas > img { width: 100%; }
+.tlc-dlg .tlc-mark-edit { width: 100%; max-width: none; }
+.tlc-dlg-foot {
+  display: flex; align-items: center; gap: 8px;
+  border-top: 1px solid var(--line); padding-top: 10px;
+}
+.tlc-dlg-state { margin-right: auto; font-size: 10.5px; color: var(--ink-4); }
+.tlc-board-wrap { max-width: 300px; }
+.tlc-board-canvas {
+  position: relative; display: inline-block; max-width: 100%;
+  cursor: crosshair; user-select: none; -webkit-user-select: none; line-height: 0;
+}
+.tlc-board-canvas.is-locked { cursor: default; }
+.tlc-board-canvas > img { display: block; width: 220px; max-width: 100%; height: auto; pointer-events: none; }
+.tlc-mark {
+  position: absolute; box-sizing: border-box; border: 1.5px solid rgba(168, 71, 31, 0.85);
+  border-radius: 4px; background: rgba(168, 71, 31, 0.07); cursor: pointer;
+}
+.tlc-mark.is-sel { border-color: #b91c1c; box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.2); background: rgba(168, 71, 31, 0.14); }
+.tlc-mark.is-main { border-width: 2px; }
+.tlc-mark.is-draw { border-style: dashed; background: rgba(168, 71, 31, 0.05); pointer-events: none; }
+.tlc-mark-tag {
+  position: absolute; left: 1px; top: 1px; max-width: 100%; box-sizing: border-box;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: 0 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.88);
+  font-family: var(--sans); font-size: 9.5px; line-height: 1.5; color: var(--ink-2);
+}
+.tlc-board-empty { margin: 4px 0 0; font-size: 11px; color: var(--ink-4); }
+.tlc-mark-edit {
+  margin-top: 8px; padding: 7px 9px; max-width: 640px;
+  border: 1px solid var(--line-2); border-radius: 7px; background: #fffdf9;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.tlc-mark-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11px; color: var(--ink-2); }
+.tlc-edit-k { font-size: 10.5px; color: var(--ink-4); }
+.tlc-edit-k2 { margin-left: 8px; }
+.tlc-compound-in, .tlc-y-in, .tlc-compound-sel, .tlc-entry-sel {
+  border: 1px solid var(--line-2); border-radius: 4px; background: #fff;
+  padding: 3px 5px; font: inherit; font-size: 11.5px; color: var(--ink);
+}
+.tlc-compound-in { width: 170px; }
+.tlc-compound-sel { max-width: 175px; }
+.tlc-y-in { width: 52px; text-align: right; }
+.tlc-y-pct { margin-left: -2px; color: var(--ink-4); }
+.tlc-struct-t { height: 34px; max-width: 58px; object-fit: contain; border: 1px solid var(--line-2); border-radius: 3px; background: #fff; }
+.tlc-struct-code { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; color: var(--ink-3); }
+.tlc-main-lb { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; white-space: nowrap; cursor: pointer; }
+.tlc-main-lb input { accent-color: var(--accent); }
+.tlc-mark-del { margin-left: auto; border: 0; background: none; padding: 0; color: var(--bad); cursor: pointer; font: inherit; font-size: 11px; }
+.tlc-mark-del:hover { text-decoration: underline; }

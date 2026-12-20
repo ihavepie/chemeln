@@ -31,6 +31,7 @@ const {
   FIELD_VAR_LABEL,
   normalizeFieldVars,
   parseFieldVars,
+  normalizeTlcSpots,
 } = require('./lib/normalize');
 
 // 附件自动命名（`<编号>_<标题>_<类型>`）：纯函数，单测在 test/naming.test.js
@@ -212,13 +213,35 @@ function normalizeEntries(body) {
       if (!Number.isFinite(exp_id)) return null;
       const c = e && typeof e === 'object' ? e.cond : null;
       const cond = Number.isInteger(Number(c)) && c !== null && c !== '' ? Number(c) : null;
+      const group = e && typeof e === 'object' && e.group != null ? str(e.group).trim().slice(0, 80) : '';
       return {
         exp_id,
         cond,
         cells: e && typeof e === 'object' && e.cells && typeof e.cells === 'object' ? e.cells : {},
+        ...(group ? { group } : {}),
       };
     })
     .filter(Boolean);
+}
+
+/** 多基准分组的大表：只管住 id / title / base 三样，其余扔掉 */
+function normalizeScreeningGroups(list) {
+  const out = [];
+  const seen = new Set();
+  for (const g of Array.isArray(list) ? list : []) {
+    if (!g || typeof g !== 'object') continue;
+    const id = str(g.id).trim().slice(0, 80);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    let base = null;
+    const b = g.base;
+    if (b && b.none) base = { none: true };
+    else if (b && b.exp_id != null && Number.isFinite(Number(b.exp_id))) {
+      base = { exp_id: Number(b.exp_id), cond: b.cond == null ? null : Number(b.cond) };
+    }
+    out.push({ id, title: str(g.title).slice(0, 120), base });
+  }
+  return out;
 }
 
 /** 能当「变量」的字段（白名单：这几个才有一致的字面语义） */
@@ -460,14 +483,40 @@ function touchReagentLib(expId, reagents, ts = nowISO()) {
     if (expId) upUse.run(key, expId, ts);
     const v = variantKey(r.role, r.eq, r.volume_ul);
     upVar.run(key, v.vkey, Number(expId) || 0, v.eq, v.role, v.ul, ts);
-    // 这一行自己带了 MW 就不用查；没带的新名字交给后台核一次（见 queueReagentVerify）
-    if (r.mw == null) unchecked.push(key);
+    // 新名字 / 没核过的名字交给后台核一次（见 queueReagentVerify）；
+    // 以前只在「这一行没填 MW」时才入队，于是填了 MW 但固液没查的条目永远停在「待核对」
+    unchecked.push(key);
   }
   if (unchecked.length) queueReagentVerify(unchecked);
 }
 
+/**
+ * 变量格（条件组）里用到的试剂也算「用过」。
+ * 它们不进投料表（被变量格挪下去了），所以以前的「次数 / 在用 / 用法小签」都还是 0——
+ * 试剂库里看着像没用过（用户：「这边没有显示用量」）。角色和当量都从条件组拿。
+ */
+function touchCondVarUses(expId) {
+  const row = db.prepare('SELECT conds_json FROM experiments WHERE id = ?').get(expId);
+  const conds = row ? parseConds(row.conds_json) : [];
+  if (!conds.length) return;
+  const vars = db
+    .prepare("SELECT DISTINCT variable, role FROM reagents WHERE exp_id = ? AND trim(IFNULL(variable, '')) <> ''")
+    .all(expId);
+  const roleOf = new Map(vars.map((v) => [str(v.variable), str(v.role)]));
+  const rows = [];
+  for (const c of conds) {
+    for (const [ph, raw] of Object.entries(c.vars || {})) {
+      const name = str(raw).trim();
+      if (!name) continue;
+      rows.push({ name, role: roleOf.get(str(ph)) || '', eq: (c.varEq || {})[ph] ?? null, volume_ul: null });
+    }
+  }
+  if (rows.length) touchReagentLib(expId, rows);
+}
+
 function insertReagents(expId, reagents) {
   touchReagentLib(expId, reagents);
+  touchCondVarUses(expId);
   const stmt = db.prepare(
     `INSERT INTO reagents(exp_id, position, step, compound_id, role, name, mw, conc, density, eq, mmol, mass_mg, volume_ul, note, variable)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
@@ -733,7 +782,27 @@ function parseScreening(row) {
   } catch {
     entries = [];
   }
-  return { ...row, vars, entries };
+  let base = null;
+  try {
+    base = row.base_json ? JSON.parse(row.base_json) : null;
+  } catch {
+    base = null;
+  }
+  let groups = [];
+  try {
+    groups = JSON.parse(row.groups_json || '[]');
+  } catch {
+    groups = [];
+  }
+  if (!Array.isArray(groups)) groups = [];
+  let footnotes = null;
+  try {
+    footnotes = row.footnotes_json ? JSON.parse(row.footnotes_json) : null;
+  } catch {
+    footnotes = null;
+  }
+  if (!footnotes || typeof footnotes !== 'object' || Array.isArray(footnotes)) footnotes = null;
+  return { ...row, vars, entries, base, groups, footnotes };
 }
 
 const SEARCH_FIELDS = [
@@ -797,6 +866,8 @@ function listExperiments(query) {
            (SELECT name FROM categories c WHERE c.id = e.category_id) AS category_name,
            (SELECT COUNT(*) FROM attachments a WHERE a.exp_id = e.id) AS attach_count,
            (SELECT COUNT(*) FROM reagents r WHERE r.exp_id = e.id) AS reagent_count,
+           -- 条件组里有几个候选：侧栏卡片上变量行要写成「换配体 2 个」（JSON1 万一不可用就退 0）
+           (CASE WHEN json_valid(e.conds_json) THEN json_array_length(e.conds_json) ELSE 0 END) AS cond_count,
            -- 底物拓展表要的东西：底物名（投料表里 role=底物 那几行）和产物结构图
            (SELECT group_concat(r.name, ' + ') FROM reagents r
              WHERE r.exp_id = e.id AND r.role = '底物' AND trim(r.name) <> '') AS substrates,
@@ -1041,7 +1112,7 @@ function settingsFor(project) {
  * `view` / `group` / `sheet` / `peek` / `docw` / `colw:<表名>`。
  * 当前课题（`eln:project`）**故意不同步**：那是「这台机器上我正想看哪个课题」，别被别的设备改掉。
  */
-const UI_PREF_KEY_RE = /^(view|group|sheet|sheetFx|peek|docw|reagentPrec|reagentPrecVol|tlcN|schemeFmt|setMod|setOpen|pageKeep|scrollSwitch|pageAnim|scrollWheel|edgeFlip|edgeFlipLook|card|reagentLinks|boardCap|imgStamp|tour|theme|photoRaw|openStacks|listFilter|listScroll|tableSort|recPage|cmpPage|colw:[a-z]{1,24})$/;
+const UI_PREF_KEY_RE = /^(view|group|sheet|sheetFx|peek|docw|reagentPrec|reagentPrecVol|tlcN|schemeFmt|entryFmt|setMod|setOpen|pageKeep|scrollSwitch|pageAnim|scrollWheel|edgeFlip|edgeFlipLook|card|reagentLinks|boardCap|imgStamp|tour|theme|photoRaw|openStacks|listFilter|listScroll|tableSort|recPage|cmpPage|colw:[a-z0-9_-]{1,40})$/;
 const UI_PREF_LIMIT = 40;          // 最多几个 key
 const UI_PREF_VALUE_MAX = 20000;   // 单个值序列化后最多多长（列宽表也就几百字节）
 
@@ -2820,8 +2891,20 @@ function eqLabel(v) {
   return `${x.toFixed(1)} eq`;
 }
 
-/** 一条记录相对基准改了什么：条件字段 + 投料表（加减试剂 / 改当量）。返回 ['温度 -40 °C', 'LDA 1.2 eq'] */
-function diffItems(baseRow, baseMap, row, map) {
+/**
+ * 一条记录相对基准改了什么：条件字段 + 投料表（加减试剂 / 改当量）。
+ * 返回 `['换添加剂 3 个', 'LDA 1.2 eq']`。
+ *
+ * `varChangeText()` 管变量行：签名里是 `[A]` / `[L]` 这种占位符，写成人话——
+ * `换添加剂 3 个`（3 = 条件组的候选数）。只写 `[A]` 没人知道 A 是哪个组分（用户：「有点简陋」）。
+ */
+function varChangeText(role, count) {
+  const n = Number(count) || 0;
+  const head = str(role) ? `换${str(role)}` : '换变量';
+  return n > 1 ? `${head} ${n} 个` : head;
+}
+
+function diffItems(baseRow, baseMap, row, map, condCount) {
   const out = [];
   const solventInTable = mapHasSolventRow(baseMap) || mapHasSolventRow(map);
   for (const [key, label] of DIFF_FIELDS) {
@@ -2844,15 +2927,23 @@ function diffItems(baseRow, baseMap, row, map) {
         if (isVar) {
           const victim = [...baseMap.keys()].find((k) => k.startsWith(`${role}:`) && !map.has(k) && !eaten.has(k));
           if (victim) eaten.add(victim);
-          // 当量跟被替掉那条一样就只写 `[L]`，不一样才带上新当量
+          // 当量跟被替掉那条一样就只说「换了哪一格」，不一样才带上新当量
           const sameEq = victim && String(baseMap.get(victim)) === String(eq);
-          out.push(!eq || sameEq ? name : `${name} ${eqLabel(eq)}`);
+          const label = varChangeText(role, condCount);
+          out.push(!eq || sameEq ? label : `${label} ${eqLabel(eq)}`);
           continue;
         }
         out.push(`${role} +${name}${eq ? ` ${eqLabel(eq)}` : ''}`);
-      } else if (String(baseMap.get(key)) !== String(eq)) out.push(`${name} ${eqLabel(eq) || '—'}`);
+      } else if (String(baseMap.get(key)) !== String(eq)) {
+        out.push(isVar ? `${varChangeText(role, condCount)} ${eqLabel(eq) || '—'}` : `${name} ${eqLabel(eq) || '—'}`);
+      }
     }
-    for (const [key] of baseMap) if (!map.has(key) && !eaten.has(key)) out.push(`去掉 ${key.split(':')[1]}`);
+    for (const [key] of baseMap) {
+      if (map.has(key) || eaten.has(key)) continue;
+      const [role0, name0] = key.split(':');
+      // 变量行被撤掉 = 这一格不筛了，别写「去掉 [A]」
+      out.push(/^\[.+\]$/.test(name0) ? `不筛${role0}` : `去掉 ${name0}`);
+    }
   }
   // 规模单独算一项：投料表没填全的基准（老记录）跟本条比，唯一能看出来的改动就是用量
   const aMol = baseRow.base_mmol ?? null;
@@ -2884,7 +2975,7 @@ function annotateGroupDiff(items) {
         continue;
       }
       const row = byId.get(m.id) || {};
-      const diffs = diffItems(baseRow, baseMap, row, reagentMap(m.id));
+      const diffs = diffItems(baseRow, baseMap, row, reagentMap(m.id), m.cond_count);
       // 一项就是「筛条件的那个点」；改多了也如实写，但卡片上只留前两项 + 总数，免得撑爆一行
       m.group_diff = diffs.length
         ? diffs.length > 2
@@ -3486,6 +3577,10 @@ route('PUT', '/api/attachments/:id', async (req, res, params) => {
     fields.push('note = ?');
     values.push(str(body.note));
   }
+  if ('spots' in body) {
+    fields.push('spots_json = ?');
+    values.push(JSON.stringify(normalizeTlcSpots(body.spots)));
+  }
   if (!fields.length) return fail(res, 400, '没有要改的字段');
   db.prepare(`UPDATE attachments SET ${fields.join(', ')} WHERE id = ?`).run(...values, att.id);
   db.prepare('UPDATE experiments SET updated_at = ? WHERE id = ?').run(nowISO(), att.exp_id);
@@ -3566,6 +3661,7 @@ route('GET', '/api/experiments/:id/export.md', async (req, res, params, url) => 
     attachments: exp.attachments,
     settings: settingsFor(str(exp.project)),
     screenings: exp.screenings,
+    entryFmt: String((readUiPrefs().entryFmt || {}).v ?? ''),
   });
   sendText(res, 200, md, 'text/markdown; charset=utf-8', `attachment; filename*=UTF-8''${encodeURIComponent(exp.code)}.md`);
 });
@@ -3576,6 +3672,7 @@ route('GET', '/api/export/notebook.md', async (req, res, params, url) => {
     ? db.prepare('SELECT * FROM experiments WHERE project = ? ORDER BY date, id').all(project)
     : db.prepare('SELECT * FROM experiments ORDER BY date, id').all();
   const settings = settingsFor(project);
+  const entryFmt = String((readUiPrefs().entryFmt || {}).v ?? '');
   const heading = settings.lab_heading || '实验记录本';
   const parts = [`# ${heading}`, '', `导出时间：${nowISO()}　共 ${exps.length} 条`, '', '---', ''];
   for (const e of exps) {
@@ -3586,6 +3683,7 @@ route('GET', '/api/export/notebook.md', async (req, res, params, url) => {
         attachments: full.attachments,
         settings,
         screenings: full.screenings,
+        entryFmt,
       })
     );
     parts.push('', '<<<');
@@ -3624,6 +3722,7 @@ function listGroupTables(project) {
                             e.base_mmol, e.group_id,
                             (SELECT name FROM categories g WHERE g.id = e.category_id) AS category_name,
                             (SELECT COUNT(*) FROM attachments a WHERE a.exp_id = e.id) AS attach_count,
+                            (CASE WHEN json_valid(e.conds_json) THEN json_array_length(e.conds_json) ELSE 0 END) AS cond_count,
                             (SELECT group_concat(r.name, ' + ') FROM reagents r
                               WHERE r.exp_id = e.id AND r.role = '底物' AND trim(r.name) <> '') AS substrates
                        FROM experiments e
@@ -3642,7 +3741,7 @@ function listGroupTables(project) {
     const base = members[0];
     const baseMap = mapOf(base);
     for (const m of members) {
-      m.changes = m.id === base.id ? [] : diffItems(base, baseMap, m, mapOf(m));
+      m.changes = m.id === base.id ? [] : diffItems(base, baseMap, m, mapOf(m), m.cond_count);
       m.changed = m.changes.length;
     }
     return members;
@@ -3933,8 +4032,9 @@ route('GET', '/api/screenings/:id', async (req, res, params) => {
                                    WHERE r.exp_id = e.id AND r.role = '底物' AND trim(r.name) <> '') AS substrates
                             FROM experiments e WHERE e.id = ?`);
   // 带上 compound_id：筛选表要按结构画「标准条件」的反应式，光有名字匹配不到（同名/错字就废了）
+  // 带上 variable：条件组的行要按槽位把值换成这一行的（`condModel`），缺了它就只能写槽名 / 比不了
   const reagents = db.prepare(
-    "SELECT role, name, eq, compound_id FROM reagents WHERE exp_id = ? AND trim(name) <> '' ORDER BY position, id"
+    "SELECT role, name, eq, compound_id, variable FROM reagents WHERE exp_id = ? AND trim(name) <> '' ORDER BY position, id"
   );
   const condsOf = db.prepare('SELECT conds_json FROM experiments WHERE id = ?');
   const rows = s.entries.map((e) => {
@@ -3947,6 +4047,7 @@ route('GET', '/api/screenings/:id', async (req, res, params) => {
       cond: ci,
       cond_value: ci === null ? null : list[ci] || null,
       cells: e.cells || {},
+      group: str(e.group),
       exp: exp
         ? { ...exp, field_vars: parseFieldVars(exp.field_vars_json), reagents: reagents.all(exp.id) }
         : null,
@@ -3980,6 +4081,42 @@ route('PUT', '/api/screenings/:id', async (req, res, params) => {
   if ('entries' in body) {
     fields.push('entries_json = ?');
     values.push(JSON.stringify(Array.isArray(body.entries) ? body.entries : []));
+  }
+  if ('groups' in body) {
+    fields.push('groups_json = ?');
+    values.push(JSON.stringify(normalizeScreeningGroups(body.groups)));
+  }
+  if ('footnotes' in body) {
+    const f = body.footnotes;
+    if (f && typeof f === 'object' && !Array.isArray(f)) {
+      const out = {};
+      for (const k of ['std', 'yield']) {
+        if (!f[k] || typeof f[k] !== 'object') continue;
+        out[k] = { mark: str(f[k].mark).slice(0, 40), text: str(f[k].text).slice(0, 2000) };
+      }
+      if (Array.isArray(f.extra)) {
+        out.extra = f.extra.slice(0, 30).map((e, i) => ({
+          id: str(e?.id).slice(0, 40) || `x${i}`,
+          mark: str(e?.mark).slice(0, 40),
+          text: str(e?.text).slice(0, 2000),
+          ...(e?.row ? { row: str(e.row).slice(0, 80) } : {}),
+        })).filter((e) => e.mark || e.text);
+      }
+      fields.push('footnotes_json = ?');
+      values.push(JSON.stringify(out));
+    }
+  }
+  if ('base' in body) {
+    const b = body.base;
+    if (b == null) {
+      fields.push('base_json = NULL');
+    } else if (b && b.none) {
+      fields.push('base_json = ?');
+      values.push(JSON.stringify({ none: true }));
+    } else if (b && Number.isFinite(Number(b.exp_id))) {
+      fields.push('base_json = ?');
+      values.push(JSON.stringify({ exp_id: Number(b.exp_id), cond: b.cond == null ? null : Number(b.cond) }));
+    }
   }
   fields.push('updated_at = ?');
   values.push(nowISO());
@@ -5440,6 +5577,41 @@ const LAB_ALIAS = {
   hfip: 'hexafluoroisopropanol',
   dibal: 'diisobutylaluminium hydride',
   'dibal-h': 'diisobutylaluminium hydride',
+  // 中文俗名 → 英文名。PubMed/PubChem 不认中文，而 Wikidata 的模糊匹配会认错
+  // （「苯甲醛」被认成 4-羟基苯甲醛），所以常用溶剂 / 试剂直接翻成英文去查，一次到位。
+  '甲苯': 'toluene',
+  '苯甲醛': 'benzaldehyde',
+  '二氯甲烷': 'dichloromethane',
+  '氯仿': 'chloroform',
+  '三氯甲烷': 'chloroform',
+  '四氢呋喃': 'tetrahydrofuran',
+  '乙醚': 'diethyl ether',
+  '二氧六环': '1,4-dioxane',
+  '1,4-二氧六环': '1,4-dioxane',
+  '甲醇': 'methanol',
+  '乙醇': 'ethanol',
+  '丙酮': 'acetone',
+  '乙腈': 'acetonitrile',
+  '乙酸乙酯': 'ethyl acetate',
+  '正己烷': 'hexane',
+  '吡啶': 'pyridine',
+  '三乙胺': 'triethylamine',
+  '二甲基亚砜': 'dimethyl sulfoxide',
+  'n,n-二甲基甲酰胺': 'N,N-dimethylformamide',
+  '二甲基甲酰胺': 'N,N-dimethylformamide',
+  '叔丁醇钾': 'potassium tert-butoxide',
+  '碳酸铯': 'cesium carbonate',
+  '碳酸钾': 'potassium carbonate',
+  '氢氧化钠': 'sodium hydroxide',
+  '三氟乙酸': 'trifluoroacetic acid',
+  '对甲苯磺酰氯': '4-toluenesulfonyl chloride',
+  '三苯基膦': 'triphenylphosphine',
+  '三环己基膦': 'tricyclohexylphosphine',
+  // Buchwald 配体：带「RuPhos」这种商品名直接查会被 PubChem 认成别的磷化合物（踩过，MW 差 20）
+  ruphos: "2-dicyclohexylphosphino-2',6'-diisopropoxybiphenyl",
+  sphos: "2-dicyclohexylphosphino-2',6'-dimethoxybiphenyl",
+  pcy3: 'tricyclohexylphosphine',
+  pph3: 'triphenylphosphine',
 };
 
 async function pubchemLookup(kind, value) {
@@ -5491,6 +5663,55 @@ async function pubchemLookup(kind, value) {
  * 当成负号读成 **−107 ℃** → 判成液体 → 给固体写上有密度，投料表就按密度折出「TsOH 2.5 mL」这种数
  * （2026-12-03 用户让复查时抓到的）。现在只认**第一个数**：区间取左端、真正的负温（−78 / −42）照旧读得对。
  */
+/** 性状那句话里的相态：PubChem 的「Color/Form / Physical Description」经常写着
+ *  「Crystalline powder」「clear colorless liquid」「TAN LIQUID」——比熔点更直白，
+ *  很多试剂（P(Cy)3 这种）PubChem 根本不给熔点，只有这句。判不出来返回 null。 */
+function descPhase(desc) {
+  const t = String(desc || '').toLowerCase();
+  if (!t) return null;
+  const solid = /\b(solid|crystal|crystalline|powder|flake|needle|granul|chunk|wax)/.test(t);
+  const liquid = /\b(liquid|oil|oily|viscous|syrup|fluid)/.test(t);
+  if (solid && !liquid) return true;
+  if (liquid && !solid) return false;
+  return null;
+}
+
+/**
+ * 常用溶剂密度兜底（g/mL，20–25 ℃）。只在**联网一条密度也没给**时才用：
+ * DCM / 甲苯这类 PubChem 的「实验性质」那一节是空的，查不到密度，投料表的「用量」
+ * 就只能显示克；这张表是常识常数，写死比让人每次手填强。
+ * 键一律小写，中文名和英文缩写都收。
+ */
+const SOLVENT_DENSITY = {
+  dcm: 1.327, dichloromethane: 1.327, '二氯甲烷': 1.327, ch2cl2: 1.327,
+  '甲苯': 0.867, toluene: 0.867,
+  thf: 0.889, '四氢呋喃': 0.889,
+  et2o: 0.713, 'diethyl ether': 0.713, '乙醚': 0.713, ether: 0.713,
+  dioxane: 1.034, '1,4-dioxane': 1.034, '二氧六环': 1.034,
+  dmf: 0.944, 'n,n-dimethylformamide': 0.944,
+  dmso: 1.1, '二甲基亚砜': 1.1,
+  meoh: 0.792, methanol: 0.792, '甲醇': 0.792,
+  etoh: 0.789, ethanol: 0.789, '乙醇': 0.789,
+  etoac: 0.902, 'ethyl acetate': 0.902, '乙酸乙酯': 0.902,
+  '正己烷': 0.659, hexane: 0.659, '己烷': 0.659,
+  '石油醚': 0.64, 'petroleum ether': 0.64,
+  '丙酮': 0.784, acetone: 0.784,
+  chcl3: 1.489, chloroform: 1.489, '氯仿': 1.489,
+  mecn: 0.786, acetonitrile: 0.786, '乙腈': 0.786, acn: 0.786,
+  '吡啶': 0.982, pyridine: 0.982,
+  '水': 0.998, water: 0.998, h2o: 0.998,
+  nmp: 1.03, 'nmp': 1.03,
+  '硝基甲烷': 1.137, nitromethane: 1.137,
+  '硝基乙烷': 1.052,
+  'mtbe': 0.74, '叔丁基甲基醚': 0.74,
+  '环己烷': 0.779, cyclohexane: 0.779,
+  '二氯乙烷': 1.253, dce: 1.253,
+};
+const solventDensity = (name) => {
+  const k = String(name || '').trim().toLowerCase();
+  return SOLVENT_DENSITY[k] != null ? SOLVENT_DENSITY[k] : null;
+};
+
 function mpIsSolid(mp) {
   const text = String(mp || '').replace(/[−–—]/g, '-');
   const nums = text.match(/-?\d+(?:\.\d+)?/g);
@@ -5609,17 +5830,32 @@ async function wikidataLookup(name) {
       `&srsearch=${encodeURIComponent(`${name} haswbstatement:P274`)}`,
     8000
   ).catch(() => null);
-  const ids = ((hit && hit.query && hit.query.search) || []).map((x) => str(x.title)).filter((t) => /^Q\d+$/.test(t)).slice(0, 2);
+  const ids = ((hit && hit.query && hit.query.search) || []).map((x) => str(x.title)).filter((t) => /^Q\d+$/.test(t)).slice(0, 3);
   if (!ids.length) return null;
-  // 候选条目**一起取**：串着取两个实体就要 5 秒，中文名一查用户就以为卡死了
+  // 候选条目**一起取**：串着取几个实体就要好几秒，中文名一查用户就以为卡死了
   const ents = await Promise.all(
     ids.map((id) => fetchJson(`https://www.wikidata.org/wiki/Special:EntityData/${id}.json`, 10000).catch(() => null))
   );
+  /* 搜索是模糊的：「苯甲醛」第一条给的是「4-羟基苯甲醛」——名字包含查询词，但**不是同一个东西**。
+     所以要求**标签或别名里有一个跟查询词完全相等**，否则宁可不给（miss 比错数好，
+     错数会一路进投料表的用量里）。 */
+  const norm = (x) => str(x).trim().toLowerCase().replace(/\s+/g, ' ');
+  const want = norm(name);
+  const exact = (ent) => {
+    if (!ent) return false;
+    const vals = [];
+    for (const group of [ent.labels, ent.aliases]) {
+      for (const k of Object.keys(group || {})) {
+        for (const one of Array.isArray(group[k]) ? group[k] : [group[k]]) vals.push(norm(one && one.value));
+      }
+    }
+    return vals.includes(want);
+  };
   for (let i = 0; i < ids.length; i += 1) {
     const id = ids[i];
     const ent = ents[i] && ents[i].entities && ents[i].entities[id];
     const claims = ent && ent.claims;
-    if (!claims) continue;
+    if (!claims || !exact(ent)) continue;
     // Wikidata 的分子式常带下标字符（C₇H₆O），统一成普通数字再给前端
     const formula = str((claims.P274 || [])[0]?.mainsnak?.datavalue?.value)
       .replace(/[₀-₉]/g, (c) => String('₀₁₂₃₄₅₆₇₈₉'.indexOf(c)));
@@ -5664,14 +5900,22 @@ async function lookupInfo(kind, value, { force = false } = {}) {
   }
   let info = null;
   let netErr = null;
+  // 有别名（中文名 / 实验室缩写）就先拿英文名去 PubChem 查：中文名它基本不认，
+  // 而英文名那条能一次把 MW / 熔点 / 密度 / 性状全带回来（固液判断全靠这些）
+  const alias = kind === 'name' ? LAB_ALIAS[String(value).trim().toLowerCase()] || '' : '';
   try {
-    info = await pubchemLookup(kind, value);
+    info = await pubchemLookup(kind, alias || value);
   } catch (e) {
     netErr = e;   // PubChem 不通就先记下，后面还有别的源可以试
   }
-  // PubChem 没有 → 再问 OPSIN（系统命名）和 Wikidata（中文名）；都是按名字查才有意义
+  // PubChem 没有 → 再问 OPSIN（系统命名）和 Wikidata（中文名）；都是按名字查才有意义。
+  // **中文名先问 Wikidata**：OPSIN 只认系统命名（英文），拿「甲苯」去问它必然白等 7 秒。
   if ((!info || !info.found) && kind === 'name') {
-    for (const [source, budget] of [[opsinLookup, 7000], [wikidataLookup, 10000]]) {
+    const cjk = /[\u4e00-\u9fa5]/.test(String(value || ''));
+    const sources = cjk
+      ? [[wikidataLookup, 6000], [opsinLookup, 5000]]
+      : [[opsinLookup, 7000], [wikidataLookup, 10000]];
+    for (const [source, budget] of sources) {
       try {
         const alt = await withTimeout(source(value), budget);
         if (alt) { info = alt; break; }
@@ -5699,11 +5943,15 @@ async function lookupInfo(kind, value, { force = false } = {}) {
       }
     }
   }
-  try {
-    await fsp.mkdir(LOOKUP_DIR, { recursive: true });
-    await fsp.writeFile(file, JSON.stringify({ at: Date.now(), info }), 'utf8');
-  } catch {
-    /* 缓存写不进去也不要紧 */
+  // 只缓存**查到了**的结果：查不到（200 里 found:false）多半是一次网络抖动，
+  // 存下来就等于把「查不到」锁 30 天，以后每次都得手动重查（踩过：DCM 被一次超时存成 miss）
+  if (info.found) {
+    try {
+      await fsp.mkdir(LOOKUP_DIR, { recursive: true });
+      await fsp.writeFile(file, JSON.stringify({ at: Date.now(), info }), 'utf8');
+    } catch {
+      /* 缓存写不进去也不要紧 */
+    }
   }
   return { info, cached: false };
 }
@@ -5734,18 +5982,28 @@ route('GET', '/api/lookup', async (req, res, params, url) => {
 // 密度只有对「按体积量」的组分有意义（跟 src/lib/reagent.js 的 VOLUME_ROLES 保持一致）
 const DENSITY_ROLES = new Set(['溶剂', '添加剂', '试剂']);
 
+/**
+ * 「这条记录用到这个试剂了吗」= 投料表里有这一行 **或** 条件组里写着它（变量格）。
+ * 变量格里的试剂不进投料表，所以 `live` / 最近使用要连 JSON 一起看，否则永远 0。
+ */
+const IN_USE_SQL = `(EXISTS(SELECT 1 FROM reagents r WHERE r.exp_id = e.id AND lower(trim(r.name)) = l.key)
+   OR EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(e.conds_json) THEN e.conds_json ELSE '[]' END) j,
+                      json_each(j.value, '$.vars') v WHERE lower(trim(v.value)) = l.key))`;
+
 function reagentLibRows(project, kw) {
   const projectArgs = project ? [project] : [];
   const lib = db
     .prepare(
       `SELECT l.key, l.name, l.role, l.mw, l.conc, l.density, l.solid, l.updated_at, l.checked_at, l.check_state,
               (SELECT COUNT(*) FROM reagent_uses u WHERE u.key = l.key) AS used,
-              (SELECT COUNT(DISTINCT r.exp_id) FROM reagents r JOIN experiments e ON e.id = r.exp_id
-                WHERE lower(trim(r.name)) = l.key ${project ? 'AND e.project = ?' : ''}) AS live,
-              (SELECT MAX(e.date) FROM reagents r JOIN experiments e ON e.id = r.exp_id
-                WHERE lower(trim(r.name)) = l.key ${project ? 'AND e.project = ?' : ''}) AS last_at,
-              (SELECT e.code FROM reagents r JOIN experiments e ON e.id = r.exp_id
-                WHERE lower(trim(r.name)) = l.key ${project ? 'AND e.project = ?' : ''} ORDER BY r.id DESC LIMIT 1) AS last_code
+              -- 「在用 / 最近使用」要连变量格一起算：条件组里的试剂（Dcpf / Pivalic acid 这种）
+              -- 不进投料表，只看 reagents 那几张行的话它们永远是「用 0 次、最近使用 —」（用户报过）
+              (SELECT COUNT(DISTINCT e.id) FROM experiments e
+                WHERE ${IN_USE_SQL} ${project ? 'AND e.project = ?' : ''}) AS live,
+              (SELECT MAX(e.date) FROM experiments e
+                WHERE ${IN_USE_SQL} ${project ? 'AND e.project = ?' : ''}) AS last_at,
+              (SELECT e.code FROM experiments e
+                WHERE ${IN_USE_SQL} ${project ? 'AND e.project = ?' : ''} ORDER BY e.id DESC LIMIT 1) AS last_code
          FROM reagent_lib l
         WHERE trim(l.role) <> '底物'
           -- 只列**真的和实验有过关系**的：现存记录里在用（live），或者历史上用过（used / 变体历史）。
@@ -5896,7 +6154,7 @@ async function verifyReagent(name, opts = {}) {
   const raw = str(name).trim();
   const key = raw.toLowerCase();
   if (!key) return { name: raw, ok: false, state: 'error', reason: '空名字' };
-  const row = db.prepare('SELECT name, mw, density, manual FROM reagent_lib WHERE key = ?').get(key);
+  const row = db.prepare('SELECT name, mw, density, manual, role, solid FROM reagent_lib WHERE key = ?').get(key);
   // 用户手填过的字段（MW / 密度）不再被联网结果覆盖
   const manual = new Set(String((row && row.manual) || '').split(',').map((x) => x.trim()).filter(Boolean));
   const label = (row && row.name) || raw;
@@ -5921,18 +6179,33 @@ async function verifyReagent(name, opts = {}) {
     if (calc != null) mw = calc;      // 分子式算出来的比某些源给的数字可信
   }
   if (mw == null && found && info.smiles) mw = mwFromSmiles(info.smiles);
-  // 熔点能看出来是固体的话（≥ 25 ℃），PubChem 那个「Density」就是结晶密度，
-  // 拿它折体积会得出「TsCl 4.29 g = 3.22 mL」这种错数 —— 不写密度、标成固体。
-  const solidFlag = mpIsSolid(info.props && info.props.mp);
+  // 固液判断按证据强弱来：熔点 → 性状那句（「Crystalline powder」/「clear colorless liquid」）
+  // → 溶剂一律当液体 → 还是判不出来就是**未知**（不硬猜成液体，见下面 density 的处理）。
+  // 判成固体的，PubChem 那个「Density」是结晶密度，拿它折体积会得出「TsCl 4.29 g = 3.22 mL」
+  // 这种错数 —— 所以只有**确认是液体**时才写密度。
+  const roleNow = str((row && row.role) || opts.role);
+  const props = (info && info.props) || {};
+  const solidFlag = mpIsSolid(props.mp) ?? descPhase(props.appearance) ?? (roleNow === '溶剂' ? false : null);
   let density = null;
-  if (found && info.props && info.props.density && solidFlag !== true) {
-    const d = Number(String(info.props.density).replace(/[^\d.]/g, ''));
+  if (found && solidFlag === false && props.density) {
+    const d = Number(String(props.density).replace(/[^\d.]/g, ''));
     if (Number.isFinite(d) && d >= 0.3 && d <= 3.5) density = d;
+  }
+  // 联网没给密度、但确实是液体（几条常见溶剂）→ 用常识表补一个，省得投料表只能写克
+  if (density == null && solidFlag === false) {
+    const known = solventDensity(label) ?? solventDensity(raw);
+    if (known != null) density = known;
   }
   const ts = nowISO();
   // 旧值只有「一位小数」的精度（280.4 → 界面显示成 280.40）时，用算出来更细的替换；
   // 手填的两位小数（280.43）不动，空值就补上
   const coarse = prevMw === null || Math.round(prevMw * 100) % 10 === 0;
+  // 已经有数、新数又差得远（>15%）→ 保留旧的。联网口径不一定比已经写着的那份准
+  // （HFIP 的 1.62 vs PubChem 的 1.46 就是这种情况），每次核对都翻一遍只会让人不停修改。
+  const sameScale = (a, b) => a == null || b == null || Math.abs(a - b) <= 0.15 * Math.max(Math.abs(a), Math.abs(b));
+  const prevDensity = numOrNull(row && row.density);
+  const keepMw = prevMw != null && mw != null && !sameScale(prevMw, mw);
+  const keepDensity = prevDensity != null && density != null && !sameScale(prevDensity, density);
   if (!row) {
     // 库里还没有这个名字（典型：条件组「变量」那几行里的配体 / 催化剂，它们不进投料表）。
     // 查到了就**落一条进试剂库**——下次打这个名字 MW / 密度直接带出来，不用再联网；
@@ -5948,25 +6221,27 @@ async function verifyReagent(name, opts = {}) {
       label,
       str(opts.role).slice(0, 20),
       mw,
-      solidFlag === true ? null : density,
+      solidFlag === false ? density : null,
       ts,
       ts,
       ts,
       'ok',
       '',
-      solidFlag ? 1 : 0
+      solidFlag === null ? null : solidFlag ? 1 : 0
     );
   } else {
     db.prepare(
       `UPDATE reagent_lib SET mw = COALESCE(?, mw), density = COALESCE(?, density),
               checked_at = ?, check_state = ?, updated_at = ?, solid = ? WHERE key = ?`
     ).run(
-      !manual.has('mw') && mw != null && coarse ? mw : null,
-      manual.has('density') || solidFlag === true ? null : density,
+      // 手动点「核对」（force）= 我信这次的结果：连「看起来已经是两位小数」的旧值也替换
+      !manual.has('mw') && mw != null && (coarse || opts.force) && !keepMw ? mw : null,
+      manual.has('density') || solidFlag !== false || keepDensity ? null : density,
       ts,
-      found ? 'ok' : 'miss',
+      found || (row && row.mw != null) ? 'ok' : 'miss',
       ts,
-      solidFlag === null ? (row && row.solid ? 1 : 0) : solidFlag ? 1 : 0,
+      // 判不出来就保持原样（用户点过「固体」的别被抹掉）
+      solidFlag === null ? (row && row.solid != null ? (row.solid ? 1 : 0) : null) : solidFlag ? 1 : 0,
       key
     );
   }
@@ -5994,19 +6269,21 @@ let autoVerifyFails = 0;
 function queueReagentVerify(keys) {
   if (process.env.ELN_AUTO_VERIFY === '0') return;
   const list = [...new Set((keys || []).map((k) => str(k).trim().toLowerCase()).filter(Boolean))]
-    .filter((k) => !autoVerifySeen.has(k) && !autoVerifyQueue.includes(k));
+    // 1–2 个字符的名字别自动查：PubChem 会把 `Ho` / `Pd` 当成元素，写出 164.93 这种假分子量
+    .filter((k) => k.length >= 3)
+    .filter((k) => !autoVerifySeen.has(k) && !autoVerifyQueue.some((j) => (j && j.key ? j.key : j) === k));
   if (!list.length) return;
-  // 只核「MW 还空着、而且没核过」的；已经有人填过数字的不动
+  // 没核过的都核一遍（MW 已经填了也要核：固液 / 密度 / 熔点全靠这一步）
   const rows = db
     .prepare(
-      `SELECT key FROM reagent_lib
-        WHERE checked_at IS NULL AND mw IS NULL AND trim(role) <> '底物'
+      `SELECT key, role FROM reagent_lib
+        WHERE checked_at IS NULL AND trim(role) <> '底物'
           AND key IN (${list.map(() => '?').join(',')})`
     )
     .all(...list);
   for (const r of rows) {
     autoVerifySeen.add(r.key);
-    autoVerifyQueue.push(r.key);
+    autoVerifyQueue.push({ key: r.key, role: r.role || '' });
   }
   if (autoVerifyQueue.length) setTimeout(drainReagentVerify, 400);
 }
@@ -6016,9 +6293,11 @@ async function drainReagentVerify() {
   autoVerifyBusy = true;
   try {
     while (autoVerifyQueue.length && autoVerifyFails < 3) {
-      const key = autoVerifyQueue.shift();
+      const job = autoVerifyQueue.shift();
+      const key = typeof job === 'string' ? job : job.key;
+      const role = typeof job === 'string' ? '' : job.role;
       try {
-        const r = await verifyReagent(key);
+        const r = await verifyReagent(key, { role });
         autoVerifyFails = r.state === 'error' ? autoVerifyFails + 1 : 0;
         if (r.state !== 'error') console.log(`[eln] 自动核对 ${r.name} → ${r.state}${r.mw ? ' MW ' + r.mw : ''}`);
       } catch {

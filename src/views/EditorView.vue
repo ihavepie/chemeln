@@ -10,10 +10,13 @@ import FilePreview from '../components/FilePreview.vue';
 import CondCand from '../components/CondCand.vue';
 import CondRow from '../components/CondRow.vue';
 import ReagentTable from '../components/ReagentTable.vue';
+import ReagentPick from '../components/ReagentPick.vue';
+import ReagentCheck from '../components/ReagentCheck.vue';
 import ResultBlock from '../components/ResultBlock.vue';
 import SchemeBlock from '../components/SchemeBlock.vue';
 import SketcherModal from '../components/SketcherModal.vue';
 import TlcStrip from '../components/TlcStrip.vue';
+import TlcBoard from '../components/TlcBoard.vue';
 import Icon from '../components/Icon.vue';
 import CatPick from '../components/CatPick.vue';
 import HistoryModal from '../components/HistoryModal.vue';
@@ -25,12 +28,13 @@ import SyncConflicts from '../components/SyncConflicts.vue';
 import { api } from '../api.js';
 import { loadBoot, loadList, loadCompounds, store, categoriesOfProject, addCategory, compoundDict, quickList, reagentDict } from '../store.js';
 import { STATUSES, STATUS_TONE, isImageName, todayISO } from '../lib/ui.js';
-import { sheetFx, sheetPrefs, sheetTlcMax, sheetSchemeFmt, useSheetBlocks } from '../lib/sheetprefs.js';
+import { sheetFx, sheetPrefs, sheetTlcMax, sheetSchemeFmt, entryNameFmt, useSheetBlocks } from '../lib/sheetprefs.js';
+import { entryName } from '../lib/entryname.js';
 import { KINDS } from '../lib/kind.js';
 import { useAutosave } from '../lib/autosave.js';
-import TlcOcr from '../components/TlcOcr.vue';
 import { confirm, confirmLines, prompt, toast } from '../lib/feedback.js';
-import { amountText, derive, eqLabel, eqNum, mwText, num, round, saneDensity, volText } from '../lib/reagent.js';
+import { amountText, derive, eqLabel, eqNum, mwText, normalizeEqInput, num, round, saneDensity, volText } from '../lib/reagent.js';
+import { applyNumeric } from '../lib/numinput.js';
 import { buildReportCard, reportCardCss } from '../lib/reportcard.js';
 import { downloadBlob } from '../lib/print.js';
 import { schemeParts, productSmilesOf } from '../lib/expScheme.js';
@@ -102,6 +106,22 @@ const fields = reactive({
   prev_exp_id: null,
   chain_draw: 0,
 });
+
+/** 环境温度 / 湿度：敲数字自动带单位（`20.4` → `20.4 ℃`、`24` → `24%`）。
+ *  其它写法（`rt` / `干燥`）原样留着；老数据在打开记录时也过一遍。 */
+function ambientStored(key, raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  if (key === 'ambient_humid') {
+    const plain = s.replace(/\s*%\s*$/, '').trim();
+    return /^-?\d+(?:\.\d+)?$/.test(plain) ? `${plain}%` : s;
+  }
+  const plain = s.replace(/\s*(?:℃|°C)\s*$/i, '').trim();
+  return /^-?\d+(?:\.\d+)?$/.test(plain) ? `${plain} ℃` : s;
+}
+function normalizeAmbient(key) {
+  fields[key] = ambientStored(key, fields[key]);
+}
 
 const reagent = reactive({ base: null, steps: [], rows: [] });
 
@@ -355,30 +375,81 @@ function mwOfName(name0) {
   return d && d.mw != null ? Number(d.mw) : null;
 }
 
+const svgDataUri = (svg) => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(String(svg || ''))))}`;
+
 /**
- * 变量格里双击名字 → 弹一张结构卡。
- * 名字不是化合物（没挂库），只能走 `nameInfo()`（PubChem → OPSIN → Wikidata）拿 SMILES，
- * 再用 openchemlib 画。查不到的名字（HOPiv 这种缩写）就提示一句，不弹空卡。
+ * 变量格里双击名字 → 出一张**结构卡**（跟投料表名字格那张一模一样的 `.cmp-pop`）。
+ * 以前走的是居中的模态：一点背景就关、还得摸「取消」，用户要的是「看一眼、点 × 才走」。
+ * 挂库的化合物直接拿它的结构图；没挂库的（Pivalic acid / RuPhos 这种）按名字查 SMILES 本地画。
+ * 查不到就写在卡里（不弹空卡、也不 toast），卡本身照旧能关。
  */
-const structModal = ref(null);
-async function showStructByName(raw) {
-  const nm = String(raw || '').trim();
-  if (!nm) return;
+const varCard = reactive({ open: false, i: -1, name: '', loading: false, url: '', code: '', sub: '', formula: '', mw: null, src: '', error: '' });
+let varCardSeq = 0;
+function closeVarCard() {
+  if (!varCard.open) return;
+  varCard.open = false;
+  varCard.i = -1;
+  varCardSeq += 1;   // 还在路上的查询回来时别往已经关掉的卡里写
+}
+async function openVarCard(row, ph) {
+  // 双击的是哪一个框就给哪一槽出卡（跟投料表名字格一样）；没传 ph 才退到第一个有值的
+  let name = ph ? String(row?.c?.vars?.[ph] || '').trim() : '';
+  if (!name) {
+    for (const v of condVars.value) {
+      const one = String(row?.c?.vars?.[v.ph] || '').trim();
+      if (one) { name = one; break; }
+    }
+  }
+  if (!name) name = String(row?.c?.label || '').trim();
+  if (!name) return;
+  const key = name.toLowerCase();
+  const cmp = compoundDict().find(
+    (c) => String(c.name || '').trim().toLowerCase() === key || String(c.code || '').trim().toLowerCase() === key
+  );
+  markPopupOpen();
+  const seq = ++varCardSeq;
+  Object.assign(varCard, {
+    open: true,
+    i: row.i,
+    name,
+    loading: !cmp,
+    url: cmp && cmp.structure_id ? `/api/compound-files/${cmp.structure_id}` : '',
+    code: cmp ? cmp.code || name : name,
+    sub: cmp ? cmp.name || '' : '',
+    formula: cmp ? cmp.formula || '' : '',
+    mw: cmp ? cmp.mw ?? null : null,
+    src: cmp ? '化合物库' : 'PubChem',
+    error: '',
+  });
+  if (cmp) return;
   try {
-    const info = await nameInfo(nm);
+    const info = await nameInfo(name);
+    if (seq !== varCardSeq) return;
     const smi = info && info.smiles;
-    if (!smi) return void toast('这个名字查不到结构（缩写 / 自造名）', 'warn');
+    if (!smi) {
+      varCard.loading = false;
+      varCard.error = '这个名字查不到结构（缩写 / 自造名）';
+      return;
+    }
     const a = await analyzeSmiles(smi);
-    structModal.value = { name: nm, svg: (a && a.svg) || '', formula: (a && a.formula) || '', mw: (a && a.mw) ?? info.mw ?? null };
+    if (seq !== varCardSeq) return;
+    varCard.loading = false;
+    varCard.url = a && a.svg ? svgDataUri(a.svg) : '';
+    varCard.sub = (info && (info.name || info.formula)) || '（外部数据库）';
+    varCard.formula = (a && a.formula) || (info && info.formula) || '';
+    varCard.mw = (a && a.mw) ?? (info && info.mw) ?? null;
+    if (!varCard.url) varCard.error = '画不出结构';
   } catch {
-    toast('查结构失败（没联网 / 名字不认识）', 'warn');
+    if (seq !== varCardSeq) return;
+    varCard.loading = false;
+    varCard.error = '没连上外部库（PubChem）';
   }
 }
 
-function varInfo(c) {
+/** 一个变量槽在这条条件里的 MW / mmol / 用量 —— 跟投料表同一套算法（`derive` / `amountText`）。
+ *  **role 用这一槽的组分**（配体 / 催化剂不按密度折体积，跟投料表的 `VOLUME_ROLES` 一致）。 */
+function varSlotInfo(c, slot) {
   const empty = { mw: null, mmol: null, amount: '—' };
-  const slot = condVars.value[0] || null;
-  // 温度 / 时间 / 气氛这类字段变量没有分子量、当量、用量可言（用户点名要分开）
   if (!slot || !slot.role) return empty;
   const name = String(c.vars?.[slot.ph] || '').trim();
   if (!name) return empty;
@@ -387,14 +458,12 @@ function varInfo(c) {
   const base = num(reagent.base) || 0;
   const mmol = eq != null && base ? round(base * eq, 4) : null;
   let amount = '—';
-  // 用量按**试剂库里这一条的密度 / 浓度**折体积：以前这里 density 写死 null，
-  // 于是变量格里凡是 liquids 的候选（Me3SiOTf 这类）永远只能显示 g，
-  // 哪怕库里已经填了 ρ 1.23（用户：「试剂库的密度已经添加了，但是还没有更改」）。
+  // 用量按**试剂库里这一条的密度 / 浓度**折体积（液体的才折；固体不折）
   const lib = reagentDict().find((x) => String(x.name || '').trim().toLowerCase() === name.toLowerCase());
   const libConc = lib && lib.conc != null ? num(lib.conc) : null;
   const libDensity = lib && !lib.solid ? saneDensity(lib.density) : null;
   if (mw != null && mmol != null) {
-    amount = amountText(derive({ role: '试剂', mw, mmol, density: libDensity, conc: libConc })) || '—';
+    amount = amountText(derive({ role: slot.role || '试剂', mw, mmol, density: libDensity, conc: libConc })) || '—';
   }
   return { mw, mmol, amount };
 }
@@ -481,48 +550,209 @@ async function lookupVarName(name0, { force = false, role = '' } = {}) {
 
 /** 变量行（连下标 / 算好的数一起给模板）；`isMol` = 这一槽是「试剂类」，才显示 MW / 当量 / mmol / 用量 */
 const varRows = computed(() => {
-  const slot = condVars.value[0] || null;
-  const isMol = !!slot && !!slot.role;
+  const slots = condVars.value;
+  const single = slots.length === 1 ? slots[0] : null;
+  // 只要有一槽是「试剂类」（配体 / 添加剂…），就保留 MW / 当量 / mmol / 用量 那几列；
+  // 多个槽时**每槽一行**（名字 / 当量 / MW / mmol / 用量 都各一行，跟投料表算法一致）
+  const molSlots = slots.filter((v) => v.role);
+  const isMol = molSlots.length > 0;
   return conds.value.map((c, i) => ({
     c,
     i,
-    ph: slot ? slot.ph : '',
+    ph: single ? single.ph : '',
     isMol,
-    fieldName: slot && slot.name ? slot.name : '',
-    info: isMol ? varInfo(c) : { mw: null, mmol: null, amount: '—' },
+    molSlots,
+    slotInfos: molSlots.map((v) => ({ ...v, ...varSlotInfo(c, v) })),
+    fieldName: slots.filter((v) => v.name).map((v) => v.name).join(' · '),
+    info: single ? varSlotInfo(c, single) : { mw: null, mmol: null, amount: '—' },
   }));
 });
 
 
-/** 结果块里那一行「这个条件改了什么」（带当量：`[L] RuPhos · 20%`，光看名字分不清两个 20% 还是 5%） */
+/** 结果块里那一行「这个条件改了什么」（带当量：`RuPhos · 20 mol%`）。
+ *  只开了一个变量槽时**不写 `[L]` 前缀**——每行都一样，纯噪声（用户「这边看看怎么优化」）；
+ *  当量走 `eqLabel()`（唯一出处：`2.0 eq` / `20 mol%`），0 当量写「不加」（0 = 这条不加进去）。 */
 function condWhat(c) {
+  const slots = condVars.value;
   const parts = [];
-  for (const v of condVars.value) {
+  for (const v of slots) {
     const val = String(c.vars?.[v.ph] || '').trim();
     if (!val) continue;
-    const eq = String(c.varEq?.[v.ph] ?? '').trim();
-    parts.push(eq ? `[${v.ph}] ${val} · ${eq}` : `[${v.ph}] ${val}`);
+    const rawEq = c.varEq?.[v.ph];
+    const tag = slots.length > 1 ? `[${v.ph}] ` : '';
+    // 0 当量 = 这一条不加进去（用户定的语义），写成「HFIP（不加）」比「· 0」读得出来
+    const eq = num(rawEq) === 0 ? '' : eqLabel(rawEq);
+    const tail = num(rawEq) === 0 ? '（不加）' : eq ? ` · ${eq}` : '';
+    parts.push(`${tag}${val}${tail}`);
   }
   if (parts.length) return parts.join(' · ');
   return String(c.label || '').trim() || '（还没填变量）';
 }
+/** Entry 名字：编辑时先走草稿（清空再打不跳回默认），失焦 / 回车再落进 c.label。
+ *  空 / 敲成默认的「Entry N」= 不存；输入法组字中先不写（`:value` 会把候选词冲掉）。 */
+const entryEdit = reactive({ i: -1, text: '' });
+const entryComposing = reactive({ i: -1 });
+const entryDefault = (row) => entryName(entryNameFmt.fmt, exp.value?.code || '', row.i);
+function entryDisplay(row) {
+  return entryEdit.i === row.i ? entryEdit.text : row.c.label || entryDefault(row);
+}
+function onEntryFocus(row, ev) {
+  entryEdit.i = row.i;
+  entryEdit.text = row.c.label || entryDefault(row);
+  if (!row.c.label) ev.target.select();   // 显示的是默认值时，点一下就能直接打新的
+}
+function onEntryInput(row, ev) {
+  if (ev.isComposing || entryComposing.i === row.i) return;
+  const v = ev.target.value;
+  entryEdit.i = row.i;
+  entryEdit.text = v;
+  const t = v.trim();
+  const next = !t || t === entryDefault(row) ? '' : t;
+  if ((row.c.label || '') !== next) {
+    row.c.label = next;
+    notify();
+  }
+}
+function onEntryCommit(row) {
+  if (entryEdit.i !== row.i) return;
+  const t = entryEdit.text.trim();
+  const next = !t || t === entryDefault(row) ? '' : t;
+  if ((row.c.label || '') !== next) {
+    row.c.label = next;
+    notify();
+  }
+  entryEdit.i = -1;
+  entryEdit.text = '';
+}
+
 function setVarEq(c, ph, v) {
   if (!c.varEq) c.varEq = {};
   c.varEq[ph] = v;
   notify();
 }
 
+/** 变量行当量格的显示：跟投料表 `eqDisplay()` 一套（<1 写百分数、≥1 写一位小数、带 % 的原样），
+ *  正在编辑的那一格留原文（不然边打边变，光标乱跳）。 */
+const varEqEditing = reactive({});
+const varEqKey = (row, ph) => `${row.i}:${ph}`;
+function varEqText(row, ph) {
+  const raw = String(row.c.varEq?.[ph] ?? '').trim();
+  if (!raw) return '';
+  if (varEqEditing[varEqKey(row, ph)]) return raw;
+  if (raw.endsWith('%')) return raw;
+  const x = num(raw);
+  if (x !== null && x > 0 && x < 1) return `${round(x * 100, 2)}%`;
+  if (x !== null) return x.toFixed(1);
+  return raw;
+}
+function onVarEqFocus(ev, row, ph) {
+  varEqEditing[varEqKey(row, ph)] = true;
+  ev.target.select();
+}
+function onVarEqBlur(row, ph) {
+  // 催化剂 / 配体里直接打 `20` 当成 `20%`（跟投料表同一套规则）
+  const slot = condVars.value.find((v) => v.ph === ph);
+  const cur = String(row.c.varEq?.[ph] ?? '').trim();
+  const next = normalizeEqInput(cur, slot?.role || '');
+  if (next !== cur) {
+    if (!row.c.varEq) row.c.varEq = {};
+    row.c.varEq[ph] = next;
+  }
+  varEqEditing[varEqKey(row, ph)] = false;
+  notify();
+}
+function onVarEqInput(ev, row, ph) {
+  applyNumeric(ev.target, '%');   // 跟投料表 `onEqInput` 一样：只留数字和 %
+  setVarEq(row.c, ph, ev.target.value);
+}
+
+/* ---- 变量行：从试剂库选 / 核对 ----
+   变量槽里的试剂名不进投料表，以前只能手打（查 MW 还得点一下去外网）。
+   这里给两个动作：从试剂库挑一个填进槽；核对它在库里的 MW / 密度 / 固液。 */
+const varPick = reactive({ open: false, i: -1, ph: '', title: '从试剂库选一个' });
+function openVarPick(row, ph) {
+  markPopupOpen();
+  varPick.open = true;
+  varPick.i = row.i;
+  varPick.ph = ph;
+  varPick.title = ph ? `从试剂库选一个（填进 [${ph}]）` : '从试剂库选一个';
+}
+function onVarPicked({ item, variant }) {
+  const c = conds.value[varPick.i];
+  varPick.open = false;
+  if (!c || !item) return;
+  if (!c.vars) c.vars = {};
+  c.vars[varPick.ph] = item.name;
+  // 当量跟着库里的默认值走：只填空的，别盖掉人填过的
+  const cur = c.varEq?.[varPick.ph];
+  const def = variant && variant.eq !== '' && variant.eq != null ? variant.eq : item.defaultEq;
+  if (def !== '' && def != null && (cur === '' || cur == null)) {
+    if (!c.varEq) c.varEq = {};
+    const slot = condVars.value.find((v) => v.ph === varPick.ph);
+    c.varEq[varPick.ph] = normalizeEqInput(def, slot ? slot.role : '');
+  }
+  notify();
+}
+
+const varCheck = reactive({ open: false, i: -1, ph: '', up: false });
+function closeVarCheck() {
+  varCheck.open = false;
+  varCheck.i = -1;
+  varCheck.ph = '';
+}
+function openVarCheck(row, ph, ev) {
+  const same = varCheck.open && varCheck.i === row.i && varCheck.ph === ph;
+  markPopupOpen();
+  if (same) { closeVarCheck(); return; }
+  varCheck.open = true;
+  varCheck.i = row.i;
+  varCheck.ph = ph;
+  // currentTarget 在事件派发结束就变 null，当场抓
+  const cell = ev && ev.currentTarget ? ev.currentTarget.closest('td') : null;
+  const box = cell ? cell.getBoundingClientRect() : null;
+  varCheck.up = !!box && window.innerHeight - box.bottom < 230;
+}
+function onVarCheckDocDown(ev) {
+  if (!varCheck.open) return;
+  if (ignoreOutsideClick()) return;
+  if (ev.target.closest?.('.check-menu, .var-chk')) return;
+  closeVarCheck();
+}
+onMounted(() => document.addEventListener('mousedown', onVarCheckDocDown));
+onBeforeUnmount(() => document.removeEventListener('mousedown', onVarCheckDocDown));
+
+/** 变量行键盘行为跟投料表一致：回车 = 填完退出；⌘↩ = 加一条；⌘⌫ = 删掉这一条 */
+function onVarKeydown(ev, row) {
+  if (exp.value && exp.value.locked) return;
+  if (ev.isComposing) return;
+  if (ev.key === 'Enter') {
+    ev.preventDefault();
+    if (ev.metaKey || ev.ctrlKey) { addCond(); return; }
+    ev.target.blur?.();
+    notify();
+    return;
+  }
+  if ((ev.metaKey || ev.ctrlKey) && (ev.key === 'Backspace' || ev.key === 'Delete')) {
+    ev.preventDefault();
+    removeCond(row.i);
+  }
+}
+
 /**
- * 一次筛选只筛**一样**（用户定的：不会出现「配体 × 温度」这种交叉变量，最多换试剂种类 + 它的当量）。
- * 所以这里只取第一个变量槽——试剂行优先，其次是字段（温度 / 时间 / 气氛）。
- * 真正保证「互斥」的是 toggleVariable / toggleFieldVar 里的收尾，这里只是渲染口径。
+ * 变量槽：**可以同时开好几个**（用户：「如果我要同时改两个条件怎么办」）。
+ * 以前强制「一次只筛一样」——onReagentVarToggled / toggleFieldVar 会把别的变量收掉；
+ * 现在每条投料行各自 `variable`、每个字段变量各自一格，互不打扰。
+ * 顺序：先试剂行（按投料表里的位置），再字段变量（温度 / 时间 / 气氛 / 浓度）。
  */
 const condVars = computed(() => {
-  const r = reagent.rows.find((x) => x.variable);
-  if (r) return [{ key: `r:${r.variable}`, ph: r.variable, label: r.variable, src: r.name || r.role || '', role: r.role || '' }];
-  const f = fieldVars.value[0];
-  if (f) return [{ key: `f:${f.key}`, ph: f.label, label: f.label, src: f.key, role: '', name: FIELD_VAR_NAME[f.key] || f.key }];
-  return [];
+  const out = [];
+  for (const r of reagent.rows) {
+    if (r.variable) out.push({ key: `r:${r.variable}`, ph: r.variable, label: r.variable, src: r.name || r.role || '', role: r.role || '' });
+  }
+  for (const f of fieldVars.value) {
+    out.push({ key: `f:${f.key}`, ph: f.label, label: f.label, src: f.key, role: '', name: FIELD_VAR_NAME[f.key] || f.key });
+  }
+  return out;
 });
 const FIELD_VAR_LABEL = { temperature: 'T', duration: 't', atmosphere: 'atm', concentration: 'c' };
 /** 字段变量那一行合并成一格时要写的字（写「变的是哪样」） */
@@ -546,7 +776,7 @@ watch(
   }
 );
 
-/** 试剂行被标成变量（组分菜单里点的）：把字段变量和别的试剂行的变量收掉 */
+/** 试剂行被标成变量（组分菜单里点的）：把它自己的标准条件补进每一行，**别的变量不动** */
 /**
  * 变量取消了：条件里那几行如果**只是候选**（没填产率 / 选择性 / 备注）就跟着收掉；
  * 填过结果的留着（它们会退回「自由写法」那几行），别把数据吃掉。
@@ -560,39 +790,46 @@ function pruneOrphanConds() {
   if (before !== conds.value.length) toast('变量取消了，下面没填结果的候选一起收掉了', 'info', 2600);
 }
 
-function onReagentVarToggled(slot) {
-  if (!slot) return pruneOrphanConds();
-  const dropped = [];
-  if (fieldVars.value.length) dropped.push(...fieldVars.value.map((v) => v.label));
-  fieldVars.value = [];
-  for (const r of reagent.rows) {
-    if (r.variable && r.variable !== slot) {
-      dropped.push(r.variable);
-      r.variable = '';
+/** 把一个变量槽的「标准条件」值补进每一行（新开的槽不能是空的） */
+function seedVarSlot(slot, name, eq) {
+  if (!conds.value.length) {
+    conds.value.push({ label: '', yield_pct: null, mass: '', sel: '', note: '', vars: {}, varEq: {} });
+  }
+  for (const c of conds.value) {
+    if (!c.vars) c.vars = {};
+    if (!String(c.vars[slot] || '').trim()) c.vars[slot] = name;
+    if (eq && (!c.varEq || !String(c.varEq[slot] ?? '').trim())) {
+      if (!c.varEq) c.varEq = {};
+      c.varEq[slot] = eq;
     }
   }
-  // 「这一行挪下去」：投料表里原来那行就是标准条件，先在下面变量里补上它自己
+}
+
+function onReagentVarToggled(slot) {
+  if (!slot) return pruneOrphanConds();
+  // 不再「一次只筛一样」：别的变量（试剂行 / 温度这类字段）照旧开着
   const row = reagent.rows.find((x) => x.variable === slot);
   const name = String(row?.name || '').trim();
-  if (name && !conds.value.some((c) => String(c.vars?.[slot] || '').trim() === name)) {
-    const eq = String(row?.eq ?? '').trim();
-    conds.value.unshift({ label: '', yield_pct: null, mass: '', sel: '', note: '', vars: { [slot]: name }, varEq: eq ? { [slot]: eq } : {} });
-  }
-  if (dropped.length) toast(`一次只筛一样：变量换成 [${slot}]，已经收掉 ${dropped.map((x) => `[${x}]`).join(' ')}`, 'info', 2800);
+  if (name) seedVarSlot(slot, name, String(row?.eq ?? '').trim());
   notify();
 }
 
-/** 取消当前这个变量：投料表里那一行「回来」，下面只是候选的条件行一起收掉 */
-function dropVariable() {
-  const slot = condVars.value[0];
+/** 取消一个变量槽（`ph` 指哪一个；不给就取消第一个）：投料表里那一行「回来」，
+ *  这一槽的值从各行里摘掉；只剩最后一个槽被取消时才把空候选行收掉 */
+function dropVariable(ph) {
+  const slot = condVars.value.find((v) => v.ph === ph) || condVars.value[0];
   if (!slot) return;
   if (slot.role) {
     const r = reagent.rows.find((x) => x.variable === slot.ph);
     if (r) r.variable = '';
   }
   fieldVars.value = fieldVars.value.filter((v) => v.label !== slot.ph);
-  pruneOrphanConds();
   for (const r of reagent.rows) if (r.variable === slot.ph) r.variable = '';
+  for (const c of conds.value) {
+    if (c.vars) delete c.vars[slot.ph];
+    if (c.varEq) delete c.varEq[slot.ph];
+  }
+  pruneOrphanConds();
   notify();
 }
 
@@ -603,17 +840,9 @@ function toggleFieldVar(f) {
     pruneOrphanConds();
     return notify();
   }
-  // 反过来：字段变量开起来，投料表那边的变量（以及别的字段变量）一起收掉
-  const dropped = fieldVars.value.map((v) => v.label);
-  for (const r of reagent.rows) {
-    if (r.variable) {
-      dropped.push(r.variable);
-      r.variable = '';
-    }
-  }
+  // 字段变量可以同时开好几个（跟试剂行的变量也互不打扰）
   const label = FIELD_VAR_LABEL[f.key] || f.key;
-  fieldVars.value = [{ key: f.key, label }];
-  if (dropped.length) toast(`一次只筛一样：变量换成 [${label}]，已经收掉 ${dropped.map((x) => `[${x}]`).join(' ')}`, 'info', 2800);
+  fieldVars.value.push({ key: f.key, label });
   notify();
 }
 
@@ -655,11 +884,17 @@ function toRow(r) {
 
 function fill(e) {
   exp.value = e;
+  exp.value.attachments = decorateAttachments(e.attachments || []);
+  entryEdit.i = -1;
+  entryEdit.text = '';
+  entryComposing.i = -1;
   for (const k of FIELD_KEYS) if (k in e) fields[k] = e[k] ?? (typeof fields[k] === 'number' ? null : '');
   fields.no_yield = Number(e.no_yield) === 1 ? 1 : 0;   // 0/1 开关，别让它变成 null
   fields.product_compound_id = e.product_compound_id ?? null;
   fields.prev_exp_id = e.prev_exp_id ?? null;
   fields.chain_draw = Number(e.chain_draw) === 1 ? 1 : 0;
+  fields.ambient_temp = ambientStored('ambient_temp', fields.ambient_temp);
+  fields.ambient_humid = ambientStored('ambient_humid', fields.ambient_humid);
   prevExp.value = e.prev || null;
   nextExps.value = Array.isArray(e.next) ? e.next : [];
   chainStep.value = Number(e.chain_step) || 1;
@@ -670,6 +905,9 @@ function fill(e) {
   for (const [k] of LIT_ROWS) litCond[k] = lc[k] || '';
 
   fieldVars.value = (Array.isArray(e.field_vars) ? e.field_vars : []).map((v) => ({ key: v.key, label: v.label || v.key }));
+  // 老记录里催化剂 / 配体的当量可能是纯数字（20）——按 20 mol% 理解（跟输入归一同一套）
+  const slotRoles = {};
+  for (const r of e.reagents || []) if (r.variable) slotRoles[r.variable] = r.role || '';
   conds.value = (Array.isArray(e.conds) ? e.conds : []).map((c) => ({
     label: c.label || '',
     mass: c.mass ?? '',            // 质量 / g：一行一个候选之后，产率由它算（跟投料表一个式子）
@@ -677,7 +915,9 @@ function fill(e) {
     sel: c.sel || '',
     note: c.note || '',
     vars: { ...(c.vars || {}) },
-    varEq: { ...(c.varEq || {}) },
+    varEq: Object.fromEntries(
+      Object.entries(c.varEq || {}).map(([k, v]) => [k, normalizeEqInput(v, slotRoles[k])])
+    ),
   }));
 
   const raw = Array.isArray(e.steps) ? e.steps : [];
@@ -1256,11 +1496,16 @@ function closeMenus(e) {
   if (!t?.closest?.('.rxn-wrap')) rxnMenu.value = false;
   if (!t?.closest?.('.kind-wrap')) kindMenu.value = false;
   if (!t?.closest?.('.tlc-note-wrap')) tlcMenu.value = false;
+  // 变量格那张结构卡：点卡片本身 / 点那几何名字格都不算「点外面」（跟投料表一样的口径）
+  if (!t?.closest?.('.cmp-pop') && !t?.closest?.('td.var-name-cell')) closeVarCard();
 }
 
 function payload() {
   const body = {};
   for (const k of FIELD_KEYS) body[k] = fields[k];
+  // 环境温度 / 湿度存带单位的文本（老数据里 `20.4` 这种纯数字也顺手补上）
+  body.ambient_temp = ambientStored('ambient_temp', body.ambient_temp);
+  body.ambient_humid = ambientStored('ambient_humid', body.ambient_humid);
   body.base_mmol = reagent.base;
   body.steps = reagent.steps.map((s) => ({ ...s }));
   // 完全空着的行（没名字、没当量、没用量、没分子量）不落库：点一下「添加试剂」又切走，
@@ -1277,6 +1522,7 @@ function payload() {
   // 第 3 页那张文献对照表只存文献那一列
   body.lit_cond = { ...litCond };
   const activeSlots = new Set(condVars.value.map((v) => v.ph));
+  const slotRole = Object.fromEntries(condVars.value.map((v) => [v.ph, v.role || '']));
   body.conds = conds.value
     .filter(
       (c) =>
@@ -1298,7 +1544,9 @@ function payload() {
         Object.entries(c.vars || {}).filter(([k, v]) => String(v || '').trim() && (!activeSlots.size || activeSlots.has(k)))
       ),
       varEq: Object.fromEntries(
-        Object.entries(c.varEq || {}).filter(([k, v]) => String(v || '').trim() && (!activeSlots.size || activeSlots.has(k)))
+        Object.entries(c.varEq || {})
+          .filter(([k, v]) => String(v || '').trim() && (!activeSlots.size || activeSlots.has(k)))
+          .map(([k, v]) => [k, normalizeEqInput(v, slotRole[k])])
       ),
     }));
   return body;
@@ -1344,16 +1592,6 @@ function removeCond(i) {
   conds.value.splice(i, 1);
   notify();
 }
-/** 从候选菜单挑了一个名字：填进这一格，试剂库知道常用当量就顺手带过来（还能改） */
-function pickCondCand(c, ph, it) {
-  if (!c.vars) c.vars = {};
-  c.vars[ph] = it.name;
-  if (it.eq) {
-    if (!c.varEq) c.varEq = {};
-    c.varEq[ph] = it.eq;
-  }
-  notify();
-}
 
 /** 撤销上一次保存：把上一版快照写回表单，随后自动保存会把它存回去（等于回滚一次） */
 async function undoSave(ev) {
@@ -1383,6 +1621,9 @@ async function saveNow() {
   // 等响应期间可能已经切到别的记录了：旧记录的内容不能盖到新记录上
   if (!exp.value || exp.value.id !== id) return;
   exp.value = { ...exp.value, ...e };
+  // 保存响应里的 attachments 是原始行（带 spots_json、没有 spots 数组）——重新解一遍，
+  // 不然 TLC 点表刚填完一自动保存，spots 就被这份不带 spots 的附件行覆盖成空
+  if (Array.isArray(e.attachments)) exp.value.attachments = decorateAttachments(e.attachments);
   await loadList();
 }
 
@@ -1392,20 +1633,62 @@ const tlcShots = computed(() =>
   (exp.value?.attachments || []).filter((f) => f.category === 'tlc' && isImageName(f.original_name || f.filename))
 );
 
-/** 从 TLC 图里读到展开剂 / Rf：只补空格子（实验的 TLC 备注里记展开剂） */
-function applyTlcOcr({ solvent, rf, auto, raw }) {
-  const filled = [];
-  if (solvent && !String(fields.tlc_note || '').trim()) {
-    fields.tlc_note = rf ? `${solvent}，Rf ${rf}` : solvent;
-    filled.push(`展开剂 ${solvent}`);
-  } else if (solvent && !auto) {
-    fields.tlc_note = `${solvent}${rf ? `，Rf ${rf}` : ''}`;
-    filled.push(`展开剂 ${solvent}`);
-  } else if (!solvent && !auto && raw && !String(fields.tlc_note || '').trim()) {
-    fields.tlc_note = raw;
-    filled.push('原文');
+/** 附件的 TLC 点表 JSON → `spots` 数组（fill / refreshAttachments 都过一遍） */
+function decorateAttachments(list) {
+  return (Array.isArray(list) ? list : []).map((a) => {
+    if (Array.isArray(a.spots)) return a;
+    let spots = [];
+    try {
+      spots = JSON.parse(a.spots_json || '[]');
+    } catch {
+      spots = [];
+    }
+    // 旧的「点表」行（{name,main,ys} 没有坐标）不算 —— 现在一圈 = 一个带 x/y/w/h 的区域
+    return { ...a, spots: Array.isArray(spots) ? spots.filter((m) => m && m.x != null) : [] };
+  });
+}
+/** TLC 点板里「归属」可以选的 Entry 名（没开条件组就给空数组 = 只有「整条记录」） */
+const tlcEntryCols = computed(() =>
+  conds.value.length
+    ? conds.value.map((c, i) => String(c.label || '').trim() || entryName(entryNameFmt.fmt, exp.value?.code || '', i))
+    : []
+);
+const tlcSpotTimers = new Map();
+function onTlcSpotsChange(shot) {
+  if (exp.value?.locked) return;
+  syncTlcMainYield(shot);
+  clearTimeout(tlcSpotTimers.get(shot.id));
+  tlcSpotTimers.set(shot.id, setTimeout(() => void saveTlcSpots(shot), 500));
+}
+async function saveTlcSpots(shot) {
+  try {
+    await api.updateAttachment(shot.id, { spots: shot.spots });
+  } catch (e) {
+    toast(e.message || 'TLC 点表没存上', 'err');
   }
-  if (filled.length) toast(`从图上读到 ${filled.join(' · ')}`, 'ok');
+}
+/** 主化合物那一圈 → 归到 Entry 的写 conds[i].yield_pct；「整行」= 所有 Entry 同值（没条件组 → 记录 yield_pct） */
+function syncTlcMainYield(shot) {
+  const mains = (shot.spots || []).filter((s) => s.main);
+  if (!mains.length) return;
+  const val = (v) => {
+    if (v === null || v === undefined || String(v).trim() === '') return null;
+    const n = Number(v);
+    if (!Number.isFinite(n)) return null;
+    return Math.max(0, Math.min(100, Math.round(n * 10) / 10));
+  };
+  for (const m of mains) {
+    const v = val(m.yield);
+    if (!conds.value.length) {
+      fields.yield_pct = v ?? '';
+    } else if (m.entry === null || m.entry === undefined || m.entry === '') {
+      conds.value.forEach((c) => { c.yield_pct = v; });
+    } else {
+      const i = Number(m.entry);
+      if (conds.value[i]) conds.value[i].yield_pct = v;
+    }
+  }
+  notify();
 }
 
 const { state: saveState, dirty, markLoaded, touch: notify, flush, undoLast } = useAutosave(payload, saveNow, {
@@ -1557,7 +1840,7 @@ async function refreshAttachments() {
   // 上传/粘贴要等接口回来，这期间可能已经切了记录：旧记录的附件绝不能并到新记录上
   // （并过去之后点 × 删的就是别人记录的文件）
   if (!exp.value || exp.value.id !== id) return;
-  exp.value = { ...exp.value, attachments: e.attachments };
+  exp.value = { ...exp.value, attachments: decorateAttachments(e.attachments) };
 }
 
 async function updateStatus(s) {
@@ -2943,9 +3226,9 @@ const previewMeta = computed(() => ({
                 </td>
                 <template v-if="sheetPrefs.env">
                   <th>温度</th>
-                  <td><input v-model="fields.ambient_temp" placeholder="18.8 ℃" :disabled="exp.locked" /></td>
+                  <td><input v-model="fields.ambient_temp" inputmode="decimal" placeholder="18.8 ℃" :disabled="exp.locked" @blur="normalizeAmbient('ambient_temp')" @change="normalizeAmbient('ambient_temp')" /></td>
                   <th>湿度</th>
-                  <td><input v-model="fields.ambient_humid" placeholder="34 %" :disabled="exp.locked" /></td>
+                  <td><input v-model="fields.ambient_humid" inputmode="decimal" placeholder="34 %" :disabled="exp.locked" @blur="normalizeAmbient('ambient_humid')" @change="normalizeAmbient('ambient_humid')" /></td>
                 </template>
                 <td v-else colspan="4" class="meta-fill" />
               </tr>
@@ -3116,42 +3399,76 @@ const previewMeta = computed(() => ({
                   <td colspan="8">
                     <div class="vars-head">
                       <span class="vars-lbl">变量</span>
-                      <span v-for="v in condVars" :key="v.key" class="var-slot">[{{ v.ph }}]</span>
+                      <span v-for="v in condVars" :key="v.key" class="var-slot">
+                        [{{ v.ph }}]
+                        <button
+                          v-if="!exp.locked"
+                          type="button"
+                          class="var-slot-x"
+                          :title="`取消 [${v.ph}] 这个变量：投料表里那一行回来`"
+                          @click="dropVariable(v.ph)"
+                        >×</button>
+                      </span>
                       <span class="vars-rule" />
                       <span v-if="!conds.length" class="vars-hint">要筛条件就一行一个</span>
-                      <button
-                        v-if="condVars.length && !exp.locked"
-                        type="button"
-                        class="vars-add vars-drop"
-                        title="取消这个变量：投料表里那一行回来，下面只是候选的行一起收掉"
-                        @click="dropVariable"
-                      >取消变量</button>
                       <button v-if="!exp.locked" type="button" class="vars-add" @click="addCond">＋ 加变量</button>
                     </div>
                   </td>
                 </tr>
                 <!-- 这一行的格子数必须**正好 9 列**（跟 rtable 的 colgroup 对齐）：
-                     试剂类 = grip + 序号 + 试剂 + MW/当量/mmol/用量 + 说明 + ×；
-                     字段类 = grip + 序号 + 合并 6 格 + ×。多一格整张表就会多出一条空列，
-                     页面上表现为一块空白的「框」（踩过）。 -->
+                     试剂类 = grip + （序号 + 试剂 合成一格 = 2 列）+ MW/当量/mmol/用量 + 说明 + ×；
+                     字段类 = grip + 合并 7 格 + ×。多一格整张表就会多出一条空列，
+                     页面上表现为一块空白的「框」（踩过）。
+                     **序号不再单独占一格**：Entry 1 贴着名字框，名字框能往左挪（用户：「积压一点 entry」）。 -->
                 <tr v-for="row in varRows" :key="`v${row.i}`" class="rt-var">
                   <td class="grip-cell" />
-                  <td class="var-idx-cell">Entry {{ row.i + 1 }}</td>
-                  <td class="var-name-cell" :colspan="row.isMol ? 1 : 6" @dblclick.stop="showStructByName(row.c.vars?.[row.ph])">
+                  <td class="var-idx-cell">
+                    <!-- 有变量时 Entry 的名字可以自己写（存在 c.label）；空着显示「Entry N」。
+                         输入框的值直接是「Entry N」（打印才印得出来），敲成默认写法就按空存。 -->
+                    <input
+                      v-if="condVars.length"
+                      class="var-idx-in"
+                      :class="{ 'is-custom': !!(row.c.label || '').trim() }"
+                      :value="entryDisplay(row)"
+                      :title="row.c.label || entryDefault(row)"
+                      :disabled="exp.locked"
+                      @focus="onEntryFocus(row, $event)"
+                      @input="onEntryInput(row, $event)"
+                      @blur="onEntryCommit(row)"
+                      @compositionstart="entryComposing.i = row.i"
+                      @compositionend="entryComposing.i = -1; onEntryInput(row, $event)"
+                      @keydown="onVarKeydown($event, row)"
+                    />
+                    <template v-else>{{ entryDefault(row) }}</template>
+                  </td>
+                  <td class="var-name-cell" :colspan="row.isMol ? 1 : 6">
                     <!-- 只有字段变量才写这行小字；自由写法（`−40 °C / LDA…`）没有名字可写，
                          留一个空 span 会在块级输入框上面多顶出一行，整行高到 48px -->
                     <span v-if="row.fieldName" class="var-field-lbl">{{ row.fieldName }}</span>
-                    <span v-if="condVars.length" class="var-vals">
+                    <span v-if="condVars.length" class="var-vals" :class="{ 'is-multi': condVars.length > 1 }">
                       <template v-for="(v, vi) in condVars" :key="v.key">
-                        <span v-if="vi" class="var-val-sep">·</span>
-                        <CondCand
-                          v-model="row.c.vars[v.ph]"
-                          :role="v.role || ''"
-                          :cands="[]"
-                          :disabled="exp.locked"
-                          :placeholder="varPlaceholder(v)"
-                          @pick="(it) => pickCondCand(row.c, v.ph, it)"
-                        />
+                        <span v-if="vi && condVars.length === 1" class="var-val-sep">·</span>
+                        <!-- 标签和输入框绑成一块：flex 换行时别把 [L] 跟它的值拆到两行 -->
+                        <span class="var-val" @dblclick.stop="openVarCard(row, v.ph)">
+                          <CondCand
+                            v-model="row.c.vars[v.ph]"
+                            :role="v.role || ''"
+                            :disabled="exp.locked"
+                            :placeholder="varPlaceholder(v)"
+                            @keydown="onVarKeydown($event, row)"
+                          />
+                          <!-- 槽的标签放在名字**后面**：名字输入框才能跟投料表的试剂名对齐（左缘一样） -->
+                          <span v-if="condVars.length > 1" class="var-slot-tag">[{{ v.ph }}]</span>
+                          <button
+                            v-if="!exp.locked && v.role"
+                            type="button"
+                            class="var-lib noprint"
+                            :title="`从试剂库选一个，填进 [${v.ph}]`"
+                            @click.stop="openVarPick(row, v.ph)"
+                          >
+                            <Icon name="flask" :size="10" />
+                          </button>
+                        </span>
                       </template>
                     </span>
                     <input
@@ -3160,55 +3477,144 @@ const previewMeta = computed(() => ({
                       class="cond-in"
                       :disabled="exp.locked"
                       placeholder="−40 °C / LDA 1.2 eq / DCM 代替 THF"
+                      @dblclick.stop="openVarCard(row)"
                       @input="notify()"
+                      @keydown="onVarKeydown($event, row)"
                     />
+                    <!-- 双击名字出来的结构卡：跟投料表名字格那张一模一样（`.cmp-pop` is-pinned），
+                         钉在格子下面；点 × 或点别处才走，单击格子/卡片不会被关掉 -->
+                    <div v-if="varCard.open && varCard.i === row.i" class="cmp-pop var-pop is-pinned" @dblclick.stop>
+                      <button type="button" class="cmp-pop-x" title="关闭" @click.stop="closeVarCard">
+                        <Icon name="x" :size="11" />
+                      </button>
+                      <div class="cmp-pop-fig">
+                        <img v-if="varCard.url" :src="varCard.url" alt="" />
+                        <span v-else class="hint">{{ varCard.loading ? '查结构中…' : varCard.error || '没有结构' }}</span>
+                      </div>
+                      <div class="cmp-pop-meta">
+                        <b>{{ varCard.code || varCard.name }}</b>
+                        <span>{{ varCard.sub || '（外部数据库）' }}</span>
+                        <div class="cmp-pop-line">
+                          <span class="mono">
+                            {{ varCard.formula }}
+                            <template v-if="varCard.mw != null">· MW {{ round(varCard.mw, 2) }}</template>
+                          </span>
+                          <span class="cmp-pop-src">{{ varCard.src }}</span>
+                        </div>
+                      </div>
+                    </div>
                   </td>
                   <!-- 温度 / 时间 / 气氛这种变量：没有分子量 / 当量 / mmol / 用量，
                        干脆把那五格并成一格，写清楚「变的是哪样」（一排「—」看着像挖了个洞） -->
                   <td v-if="row.isMol" class="n var-mw">
-                    <template v-if="row.info.mw != null">{{ round(row.info.mw, 2) }}</template>
+                    <!-- 多槽：每槽一行（跟名字 / 当量 / mmol / 用量 对上） -->
+                    <template v-if="row.slotInfos.length > 1">
+                      <span v-for="v in row.slotInfos" :key="v.key" class="var-numline">
+                        <template v-if="v.mw != null">{{ round(v.mw, 2) }}</template>
+                        <span v-else class="var-na">—</span>
+                      </span>
+                    </template>
+                    <template v-else-if="row.info.mw != null">{{ round(row.info.mw, 2) }}</template>
                     <!-- 查不到 MW 的名字（缩写字 / 自造名）：直接手填，填了记进试剂库 -->
                     <input
-                      v-else-if="lookupableName(row.c.vars?.[row.ph]) && !exp.locked"
+                      v-else-if="row.ph && lookupableName(row.c.vars?.[row.ph]) && !exp.locked"
                       class="var-mw"
                       inputmode="decimal"
                       placeholder="填 MW"
                       @click.stop
                       @change="setVarMw(row.c.vars?.[row.ph], $event.target.value)"
+                      @keydown="onVarKeydown($event, row)"
                     />
                     <span v-else class="var-na">—</span>
                   </td>
                   <td v-if="row.isMol" class="n var-eq">
+                    <!-- 同时开两个变量时，每槽各一个当量输入框（前面标 [L] / [A]） -->
+                    <template v-if="row.molSlots.length > 1">
+                      <span v-for="v in row.molSlots" :key="v.key" class="var-eq-pair">
+                        <input
+                          class="cond-eq"
+                          :value="varEqText(row, v.ph)"
+                          :disabled="exp.locked"
+                          placeholder="—"
+                          :title="`[${v.ph}] 这个条件的当量（空 = 用投料表里的标准当量）`"
+                          @focus="onVarEqFocus($event, row, v.ph)"
+                          @input="onVarEqInput($event, row, v.ph)"
+                          @blur="onVarEqBlur(row, v.ph)"
+                          @keydown="onVarKeydown($event, row)"
+                        />
+                      </span>
+                    </template>
                     <input
+                      v-else
                       class="cond-eq"
-                      :value="row.c.varEq?.[row.ph] ?? ''"
+                      :value="varEqText(row, row.ph)"
                       :disabled="exp.locked"
                       placeholder="—"
                       :title="`这个条件的当量（空 = 用投料表里的标准当量）`"
-                      @input="setVarEq(row.c, row.ph, $event.target.value)"
+                      @focus="onVarEqFocus($event, row, row.ph)"
+                      @input="onVarEqInput($event, row, row.ph)"
+                      @blur="onVarEqBlur(row, row.ph)"
+                      @keydown="onVarKeydown($event, row)"
                     />
                   </td>
                   <td v-if="row.isMol" class="n var-mmol">
-                    <template v-if="row.info.mmol != null">{{ round(row.info.mmol, 3) }}</template>
+                    <template v-if="row.slotInfos.length > 1">
+                      <span v-for="v in row.slotInfos" :key="v.key" class="var-numline">
+                        <template v-if="v.mmol != null">{{ round(v.mmol, 3) }}</template>
+                        <span v-else class="var-na">—</span>
+                      </span>
+                    </template>
+                    <template v-else-if="row.info.mmol != null">{{ round(row.info.mmol, 3) }}</template>
                     <span v-else class="var-na">—</span>
                   </td>
-                  <td v-if="row.isMol" class="n var-amt" :class="{ 'is-liquid': /[µu]L|mL$/.test(row.info.amount || '') }">
-                    <span :class="{ 'var-na': row.info.amount === '—' }">{{ row.info.amount }}</span>
+                  <td v-if="row.isMol" class="n var-amt">
+                    <template v-if="row.slotInfos.length > 1">
+                      <span
+                        v-for="v in row.slotInfos"
+                        :key="v.key"
+                        class="var-numline"
+                        :class="{ 'is-liquid': /[µu]L|mL$/.test(v.amount || '') }"
+                      >
+                        <span :class="{ 'var-na': v.amount === '—' }">{{ v.amount }}</span>
+                      </span>
+                    </template>
+                    <span v-else :class="{ 'is-liquid': /[µu]L|mL$/.test(row.info.amount || ''), 'var-na': row.info.amount === '—' }">{{ row.info.amount }}</span>
                   </td>
                   <td v-if="row.isMol" class="var-note-cell">
-                    <!-- 变量行里的试剂名不在投料表里，本地往往没分子量：给一颗「查 MW」，
-                         查到的东西会落进试剂库（下次自动带出）。有 MW 了就不显示。 -->
+                    <!-- 说明格跟投料表（`td.note-td`）一样：note 输入框 + 每槽一颗「核对」
+                         （核对浮层是同一张 `.check-menu`）。多槽时核对也是每槽一行，跟名字对齐。 -->
+                    <input
+                      class="note-cell"
+                      :value="row.c.note"
+                      :disabled="exp.locked"
+                      placeholder=""
+                      @input="row.c.note = $event.target.value; notify()"
+                      @change="notify()"
+                    />
+                    <template v-if="row.molSlots.length > 1">
+                      <span v-for="v in row.molSlots" :key="v.key" class="var-numline var-chk-line">
+                        <button
+                          v-if="!exp.locked && sheetFx.check && String(row.c.vars?.[v.ph] || '').trim()"
+                          type="button"
+                          class="note-check noprint"
+                          :title="`核对「${row.c.vars?.[v.ph]}」在试剂库里的分子量 / 密度 / 固体还是液体`"
+                          @click.stop="openVarCheck(row, v.ph, $event)"
+                        >核对</button>
+                      </span>
+                    </template>
                     <button
-                      v-if="lookupableName(row.c.vars?.[row.ph]) && mwOfName(row.c.vars?.[row.ph]) == null"
+                      v-else-if="!exp.locked && sheetFx.check && row.ph && String(row.c.vars?.[row.ph] || '').trim()"
                       type="button"
-                      class="var-look noprint"
-                      :class="`is-${varLookState(row.c.vars?.[row.ph]) || 'idle'}`"
-                      :disabled="exp.locked || varLookBusy(row.c.vars?.[row.ph])"
-                      :title="varLookTitle(row.c.vars?.[row.ph])"
-                      @click.stop="lookupVarName(row.c.vars?.[row.ph], { force: true, role: condVars[0]?.role || '' })"
-                    >
-                      {{ varLookLabel(row.c.vars?.[row.ph]) }}
-                    </button>
+                      class="note-check noprint"
+                      :title="`核对「${row.c.vars?.[row.ph]}」在试剂库里的分子量 / 密度 / 固体还是液体`"
+                      @click.stop="openVarCheck(row, row.ph, $event)"
+                    >核对</button>
+                    <ReagentCheck
+                      v-if="varCheck.open && varCheck.i === row.i && varCheck.ph"
+                      :name="String(row.c.vars?.[varCheck.ph] || '')"
+                      :up="varCheck.up"
+                      @close="closeVarCheck"
+                    />
                   </td>
                   <td class="noprint">
                     <button v-if="!exp.locked" type="button" class="cond-x" title="删掉这个变量" @click="removeCond(row.i)">×</button>
@@ -3319,7 +3725,9 @@ const previewMeta = computed(() => ({
             <h2 class="sec-title"><span class="num">二</span>后处理</h2>
             <textarea class="sheet-text" rows="2" v-autogrow v-model="fields.workup" :disabled="exp.locked" placeholder="淬灭、萃取、干燥、柱层析（洗脱剂配比、Rf）" />
           </section>
-          <section v-if="sheetPrefs.tlc" class="sec sec-tight sec-tlc">
+          <section v-if="sheetPrefs.tlc" class="sec sec-tight sec-tlc sec-tlc-board">
+            <h2 class="sec-title"><span class="num">三</span>TLC 点板</h2>
+            <TlcBoard :shots="tlcShots" :columns="tlcEntryCols" :locked="exp.locked" @change="onTlcSpotsChange" />
             <div class="block-head">
               <span class="lbl">TLC</span>
               <div class="tlc-note-wrap" @mousedown.stop="onTlcDown($event)">
@@ -3366,7 +3774,6 @@ const previewMeta = computed(() => ({
                   </button>
                 </div>
               </div>
-              <TlcOcr :shots="tlcShots" scope="attachment" @pick="applyTlcOcr" />
             </div>
             <TlcStrip
               captions
@@ -3382,7 +3789,7 @@ const previewMeta = computed(() => ({
             />
           </section>
           <section v-if="sheetPrefs.conclusion" class="sec">
-            <h2 class="sec-title"><span class="num">三</span>讨论与结论</h2>
+            <h2 class="sec-title"><span class="num">四</span>讨论与结论</h2>
             <textarea class="sheet-text" rows="2" v-autogrow v-model="fields.conclusion" :disabled="exp.locked" placeholder="本组条件的结论与下一轮拟考察的变量" />
           </section>
 
@@ -3476,14 +3883,6 @@ const previewMeta = computed(() => ({
       </div>
     </div>
 
-    <AppModal v-if="structModal" :title="structModal.name" :show-confirm="false" @close="structModal = null">
-      <div class="struct-pop">
-        <div class="struct-pop-svg" v-html="structModal.svg" />
-        <div class="struct-pop-meta mono">
-          {{ structModal.formula || '—' }} · MW {{ structModal.mw != null ? Number(structModal.mw).toFixed(2) : '—' }}
-        </div>
-      </div>
-    </AppModal>
     <AppModal v-if="recipeModal" title="套用已有投料表" confirm-text="套用" @close="recipeModal = false" @confirm="applyRecipe">
       <div class="recipe-list">
         <button
@@ -3575,6 +3974,14 @@ const previewMeta = computed(() => ({
       @create="(info) => createProductFromStructure(info).catch((e) => toast(e.message || '没能建化合物', 'err'))"
       @draw="drawProduct"
       @archive="archiveProduct"
+    />
+
+    <!-- 变量行：从试剂库挑一个填进槽（投料表那份是「插一行」，这里只回传条目） -->
+    <ReagentPick
+      :open="varPick.open"
+      :title="varPick.title"
+      @close="varPick.open = false"
+      @pick="onVarPicked"
     />
 
     <!-- 「接上一步」：从记录里挑一条当这条的前一步（产物正好是本条底物的排前面） -->

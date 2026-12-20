@@ -1,4 +1,4 @@
-import { eqLabel, round } from './reagent.js';
+import { eqLabel, eqNum, round } from './reagent.js';
 
 /**
  * 筛选表的「字段」：一列要么**自动**（从记录里取某个值，改了记录这边就跟着变），
@@ -38,6 +38,22 @@ export const DEFAULT_FIELDS = [
   { key: 'f-sel', label: '选择性', source: 'sel', num: true },
 ];
 
+/**
+ * Yield 输入框除数字外还认 ND / NR / Trace（大小写、带点、带 % 都收；中文同义词也收）。
+ * `kind`: number → value 数字；text → text 要显示的串；empty → 清空；invalid → 不接受。
+ */
+export function parseYieldInput(raw) {
+  const t = String(raw ?? '').trim().replace(/\s*%\s*$/, '');
+  if (!t) return { kind: 'empty', value: null, text: '' };
+  const k = t.toLowerCase().replace(/[\s.]/g, '');
+  if (k === 'nd' || k === 'notdetected' || k === '未检出' || k === '未检测') return { kind: 'text', value: null, text: 'ND' };
+  if (k === 'nr' || k === 'noreaction' || k === '未反应') return { kind: 'text', value: null, text: 'NR' };
+  if (k === 'trace' || k === 'tr' || k === '痕量') return { kind: 'text', value: null, text: 'Trace' };
+  const v = Number(t);
+  if (Number.isFinite(v)) return { kind: 'number', value: v, text: '' };
+  return { kind: 'invalid', value: null, text: '' };
+}
+
 const isEmpty = (v) => v === null || v === undefined || v === '';
 
 /** 投料那一格：把试剂名和当量拼一行 */
@@ -47,28 +63,105 @@ export const reagentText = (exp) =>
     .map((r) => `${r.name}${isEmpty(r.eq) || r.eq === '' ? '' : ` ${eqLabel(r.eq)}`}`)
     .join(' · ');
 
-/** 自动列在某一行的值 */
-export function autoValue(source, exp, base, cond) {
+/** 条件组的一行（cond）→ 一条「有效记录」：变量槽换成这个条件的名字 / 当量；
+ *  字段变量（温度 / 时间 / 气氛…）按 cond.vars 的标签换掉。
+ *  给「相对基准」的差值和表格上方的标准条件式用（不然只能看到槽名 [Cat]）。 */
+export function condModel(exp, cond) {
+  if (!exp || !cond) return exp;
+  const vars = cond.vars || {};
+  const eqs = cond.varEq || {};
+  const out = { ...exp };
+  for (const fv of exp.field_vars || []) {
+    const label = String(fv.label || fv.key || '');
+    if (label && Object.prototype.hasOwnProperty.call(vars, label)) out[fv.key] = vars[label] ?? '';
+  }
+  out.reagents = (exp.reagents || []).map((r) => {
+    const k = String(r.variable || '').trim();
+    if (!k || !Object.prototype.hasOwnProperty.call(vars, k)) return r;
+    const nm = String(vars[k] ?? '').trim();
+    const eq = eqs[k] !== undefined && String(eqs[k]).trim() !== '' ? eqs[k] : r.eq;
+    return nm ? { ...r, name: nm, eq, variable: '' } : { ...r, eq, variable: '' };
+  });
+  return out;
+}
+
+/** 筛选表的「基准行」：`base` 没设 ← 老口径 = 第一行；`{none:true}` = 不设基准；
+ *  `{exp_id, cond}` = 自己挑的那一行。找不到就退回第一行。 */
+export function screeningBaseRow(rows, base) {
+  const list = rows || [];
+  if (!list.length) return null;
+  if (base && base.none) return null;
+  if (base && base.exp_id != null) {
+    const hit = list.find((r) => Number(r.exp_id) === Number(base.exp_id) && (r.cond ?? null) === (base.cond ?? null));
+    if (hit) return hit;
+  }
+  return list[0] || null;
+}
+
+/**
+ * 一张筛选表的「小节」：没有 groups 就是老样子（整张表一个基准，用 screening.base）；
+ * 有 groups 就按 groups 的顺序分节，每节取 `entry.group === group.id` 的行，
+ * 各自用本节 `base` 算基准行（不设 / 没设 = 本节第一行），互不影响。
+ * 回给组件的是 { key, title, base, rows, baseRow }，key 也是渲染/存宽度的稳定键。
+ */
+export function screeningSections(screening, rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const groups = Array.isArray(screening?.groups) ? screening.groups.filter((g) => g && g.id != null) : [];
+  if (!groups.length) {
+    return [
+      {
+        key: '',
+        title: '',
+        base: screening?.base ?? null,
+        rows: list,
+        baseRow: screeningBaseRow(list, screening?.base),
+      },
+    ];
+  }
+  const byId = new Map(
+    groups.map((g) => [
+      String(g.id),
+      { key: String(g.id), title: String(g.title || ''), base: g.base ?? null, rows: [] },
+    ])
+  );
+  const out = [...byId.values()];
+  const loose = [];
+  for (const r of list) {
+    const sec = byId.get(String(r.group ?? ''));
+    if (sec) sec.rows.push(r);
+    else loose.push(r);
+  }
+  if (loose.length) out[0].rows.push(...loose);
+  for (const sec of out) sec.baseRow = screeningBaseRow(sec.rows, sec.base);
+  return out.filter((sec) => sec.rows.length);
+}
+
+/** 自动列在某一行的值。`baseCond` = 基准那一行的 cond_value（基准是条件组的一行时） */
+export function autoValue(source, exp, base, cond, baseCond = null) {
   if (!exp) return '';
   // 这一格是照文献表写的（`none` = 基准那条，`same` = 条件没动），表里全是英文口径
   if (source === 'variation') {
-    // 这一行是记录「条件组」里的某个条件：用它自己的变量取值（或手写的「改了什么」）
-    if (cond) {
-      // 变量取值 + 这个条件自己的当量（会变的话）：`dppe 1.0 eq` / `−40 °C`
-      const eqs = cond.varEq || {};
-      const keys = Object.keys(cond.vars || {}).filter((k) => String((cond.vars || {})[k] || '').trim());
-      const vals = keys.map((k) => {
-        const v = String(cond.vars[k]).trim();
-        const e = String(eqs[k] || '').trim();
-        return e ? `${v} ${e}` : v;
-      });
-      if (vals.length) return vals.join(' · ');
-      const onlyEq = Object.values(eqs).map((v) => String(v || '').trim()).filter(Boolean);
-      if (onlyEq.length) return onlyEq.join(' · ');
-      return String(cond.label || '').trim() || 'same';
+    // 还没设基准（老的调用 / 测试）：条件组那行就用它自己的变量取值（原口径）
+    if (!base) {
+      if (cond) {
+        const eqs = cond.varEq || {};
+        const keys = Object.keys(cond.vars || {}).filter((k) => String((cond.vars || {})[k] || '').trim());
+        const vals = keys.map((k) => {
+          const v = String(cond.vars[k]).trim();
+          const e = String(eqs[k] || '').trim();
+          return e ? `${v} ${e}` : v;
+        });
+        if (vals.length) return vals.join(' · ');
+        const onlyEq = Object.values(eqs).map((v) => String(v || '').trim()).filter(Boolean);
+        if (onlyEq.length) return onlyEq.join(' · ');
+        return String(cond.label || '').trim() || 'same';
+      }
+      return 'same';
     }
-    if (!base || base.id === exp.id) return 'none';
-    const v = variations(base, exp);
+    // 有基准：条件组那行先展开成「有效记录」（槽值 / 字段变量换进去），再跟基准做差
+    const isBaseRow = exp === base && (cond ?? null) === (baseCond ?? null);
+    if (isBaseRow) return 'none';
+    const v = variations(condModel(base, baseCond), condModel(exp, cond));
     return v.length ? v.join(' · ') : 'same';
   }
   // 条件组里的产率 / 选择性优先用这一行自己填的，没填才回落到整条记录
@@ -110,7 +203,24 @@ const COND_LABEL = {
 const reagentMapOf = (exp) =>
   new Map((exp?.reagents || []).filter((r) => r.name).map((r) => [`${r.role}:${r.name}`, r.eq]));
 
+/** 变量行（`L` / `A` 这种在筛的槽）：投料表里叫 `role:名字`，但「改了什么」要说「换配体」——
+ *  只写试剂名（RuPhos）会被读成「就是这条换成了 RuPhos」，跟「这一格扫了两种配体」不是一回事。
+ *  （跟 `expDiff` / 服务端 `diffItems` 三处文案一致。） */
+const varMapOf = (exp) =>
+  new Map(
+    (exp?.reagents || [])
+      .filter((r) => r.name && String(r.variable || '').trim())
+      .map((r) => [`${r.role}:${r.name}`, String(r.variable).trim()])
+  );
+
 const eqText = (v) => (v === null || v === undefined || v === '' ? '' : eqLabel(v));
+/** 当量按数值比：`10%` 和 `0.1` 是同一个当量，别当成改过（不然每一行都多冒一条假变化） */
+const eqSame = (a, b) => {
+  const x = eqNum(a);
+  const y = eqNum(b);
+  if (x === null || y === null) return x === null && y === null;
+  return Math.abs(x - y) < 1e-9;
+};
 
 /** 溶剂现在就是投料表里 role=溶剂 的一行，`solvent` 字段只是老记录留下的壳。
  *  有投料行时一律以投料行为准，否则同一件事会在格子里写两遍（踩过）。 */
@@ -146,6 +256,8 @@ export function variations(base, cur) {
 
   const bm = reagentMapOf(base);
   const cm = reagentMapOf(cur);
+  const varMap = varMapOf(cur);
+  const nCands = Array.isArray(cur.conds) ? cur.conds.length : 0;
   const nameOf = (k) => k.split(':')[1];
   const roleOf = (k) => k.split(':')[0];
   // 基准那条的投料表要是没填（老记录只剩溶剂行），拿它比会把整张表都标成「+X」——
@@ -163,9 +275,15 @@ export function variations(base, cur) {
     usedAdd.add(a);
     usedDel.add(d);
     const eqA = eqText(cm.get(a));
-    const same = eqA === eqText(bm.get(d));
+    const same = eqSame(cm.get(a), bm.get(d));
     const name = same ? nameOf(a) : [nameOf(a), eqA].filter(Boolean).join(' ');
-    push(roleOf(a) === '底物' ? `底物 ${name}` : name);
+    const v = varMap.get(a);
+    if (v) {
+      // 这一格在筛：写「换配体 2 个」，几个候选跟着说
+      push(`换${roleOf(a)}${nCands > 1 ? ` ${nCands} 个` : ''}`);
+    } else {
+      push(roleOf(a) === '底物' ? `底物 ${name}` : name);
+    }
   }
   for (const a of added) {
     if (usedAdd.has(a)) continue;
@@ -179,7 +297,9 @@ export function variations(base, cur) {
   // 同一个试剂只改了当量：只写新当量
   for (const [k, eq] of baseFilled ? cm : []) {
     if (!bm.has(k)) continue;
-    if (String(bm.get(k) ?? '') !== String(eq ?? '')) push(`${nameOf(k)} ${eqText(eq) || '—'}`);
+    if (!eqSame(bm.get(k), eq)) {
+      push(varMap.has(k) ? `换${roleOf(k)} ${eqText(eq) || '—'}` : `${nameOf(k)} ${eqText(eq) || '—'}`);
+    }
   }
   return out;
 }

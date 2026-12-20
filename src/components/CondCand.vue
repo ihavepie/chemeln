@@ -1,183 +1,113 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { api } from '../api.js';
-import { markPopupOpen, ignoreOutsideClick } from '../lib/popguard.js';
-import { compoundDict, store } from '../store.js';
-
 /**
- * 条件组里的「候选名」输入框：空着点一下就出一个小菜单——
- *   ① 本槽已经填过的名字（同一列里前面几行的候选）
- *   ② 试剂库里同组分的试剂（带它最常用的当量）
- *   ③ 化合物库里同类型的化合物（配体 / 催化剂…）
- * 选中就把名字填进去，当量顺手带过来（还能改）。不记得缩写也能选。
+ * 变量格里的名字输入框。
+ *
+ * **行为跟投料表的名字格一致**（用户：「这边的行为需要和投料表那边单元格的一致」）：
+ * 打字时弹出候选（化合物库 + 用过的试剂，带结构缩略图，跟 `.cmp-pick` 同一个长相），
+ * 点一条 / 回车就填进去；↑↓ 选、Esc 收起。之前有一轮把候选菜单删成光板输入框，是误删，这里改回来。
+ * 看结构仍是**双击名字格**（`EditorView.openVarCard` 出 `.cmp-pop` 那张卡）——跟投料表一个规矩。
  */
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { compoundDict, reagentDict } from '../store.js';
+import { markPopupOpen, ignoreOutsideClick } from '../lib/popguard.js';
+
 const props = defineProps({
   modelValue: { type: String, default: '' },
-  role: { type: String, default: '' },          // 组分名（催化剂 / 配体…）；空 = 这一列不是试剂槽
-  cands: { type: Array, default: () => [] },    // 本槽已有的名字
   disabled: { type: Boolean, default: false },
   placeholder: { type: String, default: '' },
+  /** 这一槽的组分（配体 / 添加剂…）：候选里同组分的排前面 */
+  role: { type: String, default: '' },
 });
 const emit = defineEmits(['update:modelValue', 'pick']);
 
 const open = ref(false);
-const up = ref(false);
+const hi = ref(0);
 const q = ref('');
-const hi = ref(-1);
 const wrap = ref(null);
-const libAll = ref(null); // 试剂库（带 defaultEq）——第一次打开才去要，别拖慢开记录
-const maxH = ref(272);    // 这一下能放多高：贴着输入框往下（放不下就往上）尽量铺开，别被页面底边切掉
 
 const norm = (s) => String(s || '').trim().toLowerCase();
 
-/** 有命中就按命中，没命中就当没筛（改一个字就「什么都搜不到」很难用） */
-function match(list) {
+/** 候选：化合物库里按名字 / 编号找，再用「用过的试剂」补上（跟投料表名字格同一份数据、同一个长相） */
+const items = computed(() => {
   const k = norm(q.value);
-  if (!k) return list;
-  const hit = list.filter((x) => norm(x.name).includes(k));
-  return hit.length ? hit : list;
-}
-
-/** 试剂库里同名那个（本槽候选也借它带上「常用当量」） */
-const libByName = computed(() => {
-  const m = new Map();
-  for (const it of libAll.value || []) if (!m.has(norm(it.name))) m.set(norm(it.name), it);
-  return m;
-});
-const recent = computed(() =>
-  match(
-    props.cands
-      .filter(Boolean)
-      .filter((n) => norm(n) !== norm(props.modelValue)) // 正在填的这个不用再列一遍
-      .map((n) => ({ name: n, sec: 'recent', defaultEq: libByName.value.get(norm(n))?.defaultEq ?? null }))
-  )
-);
-const lib = computed(() =>
-  props.role
-    ? match(
-        (libAll.value || [])
-          .filter((it) => it.role === props.role)
-          .filter((it) => !/\(\s*\)/.test(it.name)) // 名字里空括号是记录里的手误，别当候选推
-          .map((it) => ({ ...it, sec: 'lib' }))
-      )
-    : []
-);
-const cmps = computed(() => {
-  if (!props.role) return [];
-  const all = compoundDict().filter((c) => c.kind === props.role);
-  const k = norm(q.value);
-  const hit = k ? all.filter((c) => norm(c.name).includes(k) || norm(c.code).includes(k)) : all;
-  return (hit.length ? hit : all).map((c) => ({ name: c.name, code: c.code, formula: c.formula, sec: 'cmp' }));
-});
-
-/** 三节：同名只留第一次出现的那条（本槽候选 > 试剂库 > 化合物库） */
-const sections = computed(() => {
-  const seen = new Set();
+  if (!k) return [];
   const out = [];
-  const push = (title, items) => {
-    const list = [];
-    for (const it of items) {
-      const k = norm(it.name);
-      if (!k || seen.has(k)) continue;
-      seen.add(k);
-      list.push(it);
-    }
-    if (list.length) out.push({ title, items: list });
-  };
-  push('本槽已有', recent.value);
-  if (props.role) {
-    push(`试剂库 · ${props.role}`, lib.value);
-    push(`化合物库 · ${props.role}`, cmps.value);
+  const seen = new Set();
+  for (const c of compoundDict()) {
+    const n = norm(c.name);
+    const code = norm(c.code);
+    if (!n.includes(k) && !code.includes(k)) continue;
+    const id = `c${c.id}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({ kind: 'cmp', id: c.id, code: c.code, name: c.name, formula: c.formula, mw: c.mw, structure_id: c.structure_id, role: c.kind });
   }
-  return out;
+  for (const d of reagentDict()) {
+    const n = norm(d.name);
+    if (!n.includes(k)) continue;
+    const id = `n${n}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({ kind: 'rgt', name: d.name, role: d.role, mw: d.mw, conc: d.conc, density: d.density, solid: d.solid });
+  }
+  // 同组分的排前面（配体槽优先给配体）
+  const same = props.role ? out.filter((x) => x.role === props.role) : [];
+  const rest = out.filter((x) => !same.includes(x));
+  return [...same, ...rest].slice(0, 8);
 });
-const flat = computed(() => sections.value.flatMap((s) => s.items));
 
-function subOf(it) {
-  if (it.defaultEq != null && it.defaultEq !== '') return `${it.defaultEq} eq`;
-  if (it.sec === 'cmp') return [it.code, it.formula].filter(Boolean).join(' · ');
-  return '';
-}
-
-async function ensureLib() {
-  if (!props.role || libAll.value) return;   // 温度 / 时间那种槽用不到试剂库
-  try {
-    libAll.value = await api.reagents(store.project);
-  } catch {
-    // 拿不到就退回 bootstrap 里那份（没有常用当量，只是少一个提示）
-    libAll.value = (store.boot?.reagentDict || []).map((it) => ({ name: it.name, role: it.role }));
-  }
-}
-
-function measure() {
-  const r = wrap.value?.getBoundingClientRect();
-  if (!r) return;
-  const below = window.innerHeight - r.bottom - 12;
-  up.value = below < 260 && r.top - 12 > below;
-  maxH.value = Math.max(140, Math.min(272, up.value ? r.top - 12 : below));
-}
-
-function onFocus() {
+function show(v) {
+  q.value = v;
+  hi.value = 0;
   if (props.disabled) return;
-  q.value = '';
-  hi.value = -1;
+  const t = String(v || '').trim();
+  if (!t) { open.value = false; return; }
   markPopupOpen();
   open.value = true;
-  ensureLib();
-  nextTick(() => requestAnimationFrame(measure));
 }
 
 function onInput(ev) {
   emit('update:modelValue', ev.target.value);
-  q.value = ev.target.value;
-  hi.value = -1;
-  markPopupOpen();
-  open.value = true;
-  ensureLib();
-  nextTick(() => requestAnimationFrame(measure));
+  show(ev.target.value);
+}
+// 单击 / 聚焦**不弹候选**（跟投料表名字格一致：只有打字才出候选）
+function onFocus() {
+  /* 什么都不做 */
+}
+function onBlur() {
+  open.value = false;
 }
 
 function pick(it) {
-  emit('update:modelValue', it.name);
-  emit('pick', { name: it.name, eq: it.defaultEq != null && it.defaultEq !== '' ? String(it.defaultEq) : '' });
+  emit('update:modelValue', it.name || '');
+  emit('pick', it);
   open.value = false;
-  q.value = '';
-  hi.value = -1;
 }
 
 function onKey(ev) {
-  if (ev.key === 'Escape') {
-    open.value = false;
-    return;
-  }
-  if (!open.value || !flat.value.length) return;
+  if (ev.isComposing) return;
+  if (!open.value || !items.value.length) return;
+  if (ev.key === 'Escape') { open.value = false; return; }
   if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
     ev.preventDefault();
-    const n = flat.value.length;
+    const n = items.value.length;
     hi.value = ev.key === 'ArrowDown' ? (hi.value + 1) % n : (hi.value - 1 + n) % n;
-  } else if (ev.key === 'Enter' && hi.value >= 0) {
+  } else if (ev.key === 'Enter') {
     ev.preventDefault();
-    pick(flat.value[hi.value]);
+    ev.stopPropagation();   // 别让外层「回车 = 填完退出」先跑了
+    pick(items.value[Math.max(0, Math.min(hi.value, items.value.length - 1))]);
   }
 }
 
 function onDocDown(ev) {
-  if (ignoreOutsideClick()) return;   // 刚打开的那一下不算「点外面」
   if (!open.value) return;
-  if (!wrap.value?.contains(ev.target)) open.value = false;
-}
-function onDocKey(ev) {
-  if (ev.key === 'Escape') open.value = false;
+  if (ignoreOutsideClick()) return;
+  if (wrap.value && wrap.value.contains(ev.target)) return;
+  open.value = false;
 }
 
-onMounted(() => {
-  document.addEventListener('mousedown', onDocDown);
-  document.addEventListener('keydown', onDocKey);
-});
-onBeforeUnmount(() => {
-  document.removeEventListener('mousedown', onDocDown);
-  document.removeEventListener('keydown', onDocKey);
-});
+onMounted(() => document.addEventListener('mousedown', onDocDown));
+onBeforeUnmount(() => document.removeEventListener('mousedown', onDocDown));
 </script>
 
 <template>
@@ -187,29 +117,36 @@ onBeforeUnmount(() => {
       :value="modelValue"
       :disabled="disabled"
       :placeholder="placeholder"
-      :aria-expanded="open ? 'true' : 'false'"
       autocomplete="off"
       spellcheck="false"
       @focus="onFocus"
+      @blur="onBlur"
       @input="onInput"
       @keydown="onKey"
     />
-        <div v-if="open" class="condc-menu" :class="{ 'is-up': up }" :style="{ maxHeight: maxH + 'px' }" @mousedown.prevent>
-      <template v-for="s in sections" :key="s.title">
-        <div class="condc-h">{{ s.title }}</div>
-        <button
-          v-for="it in s.items"
-          :key="s.title + it.name"
-          type="button"
-          class="condc-opt"
-          :class="{ 'is-hi': flat.indexOf(it) === hi }"
-          @click="pick(it)"
-        >
-          <span class="condc-name">{{ it.name }}</span>
-          <span v-if="subOf(it)" class="condc-sub">{{ subOf(it) }}</span>
-        </button>
-      </template>
-      <p v-if="!sections.length" class="condc-none">没有可选的名，直接手打也行</p>
+    <!-- 候选：跟投料表名字格同一个 `.cmp-pick`（结构缩略图 + 编号 / 用过 + 名字 + 分子量） -->
+    <div v-if="open && items.length" class="cmp-pick" @mousedown.prevent>
+      <button
+        v-for="(it, i) in items"
+        :key="it.kind === 'cmp' ? `c${it.id}` : `n${it.name}`"
+        type="button"
+        :class="{ on: i === hi }"
+        @click.stop="pick(it)"
+        @mouseenter="hi = i"
+      >
+        <img v-if="it.structure_id" class="cmp-pick-fig" :src="`/api/compound-files/${it.structure_id}`" alt="" />
+        <span v-else class="cmp-pick-fig cmp-pick-fig-empty" />
+        <span class="cmp-pick-code mono">{{ it.kind === 'cmp' ? it.code || '—' : '用过' }}</span>
+        <span class="cmp-pick-name">{{ it.name || '（未命名）' }}</span>
+        <span class="cmp-pick-meta mono">
+          <template v-if="it.kind === 'cmp'">{{ it.formula || '' }}<template v-if="it.mw"> · {{ Number(it.mw).toFixed(2) }}</template></template>
+          <template v-else>
+            <template v-if="it.mw">MW {{ Number(it.mw).toFixed(2) }}</template>
+            <template v-else-if="it.conc">{{ Number(it.conc).toFixed(2) }}M</template>
+            <template v-if="it.role"> · {{ it.role }}</template>
+          </template>
+        </span>
+      </button>
     </div>
   </span>
 </template>

@@ -688,8 +688,10 @@
 .sheet .rtable .c-note { width: 40px; }
 .sheet .rtable .c-del { width: 22px; }
 
-/* 再往「名称」那边偏一点：化学名常常很长，数字列按实际长度留够就行 */
-.sheet .rtable .c-role { width: 66px; }
+/* 再往「名称」那边偏一点：化学名常常很长，数字列按实际长度留够就行。
+   2026-12-14：组分列 66→56（变量行的 Entry 也在这一列，用户要「积压一点 entry」——名字框往左挪，
+   投料表和变量行一起挪，列还是对齐的）。56 实测不截「Base」，48 刚好贴边，别更小。 */
+.sheet .rtable .c-role { width: 56px; }
 .sheet .rtable .c-mw { width: 66px; }
 .sheet .rtable .c-eq { width: 60px; }
 .sheet .rtable .c-mmol { width: 78px; }
@@ -1547,6 +1549,3 @@ select,
 .check-num:focus { outline: none; background: #f8f7f2; box-shadow: 0 0 0 3px #f8f7f2; }
 
 /* 变量格双击出来的结构卡：结构居中、下面一行分子式 + MW */
-.struct-pop { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 4px 2px; }
-.struct-pop-svg svg { display: block; max-width: 100%; height: auto; }
-.struct-pop-meta { font-size: 11px; color: var(--ink-3); }

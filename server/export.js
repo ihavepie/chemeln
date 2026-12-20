@@ -17,6 +17,38 @@ const num = (v, d = 2) => {
   return Number(n.toFixed(d)).toString();
 };
 
+/** 当量：`5%` 原样（以前 `num()` 读它得空，导出来当量列就缺了）；`0.1`（10 mol%）按页面口径折成 `10%`；
+ *  大于等于 1 的还是原来的数字写法。 */
+const eqText = (v) => {
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  if (s.endsWith('%')) return s;
+  const n = Number(s);
+  if (!Number.isFinite(n)) return '';
+  if (n > 0 && n < 1) return `${num(n * 100, 2)}%`;
+  return num(n, 2);
+};
+
+/** Entry 默认名字：跟 `src/lib/entryname.js` 同一套（服务端 CJS 引不到 ESM）。
+ *  占位符 `{code}` 实验编号 / `{n}` 序号 / `{letter}` a、b、c…；空格式 = `Entry {n}`。 */
+const ENTRY_FMT_DEFAULT = 'Entry {n}';
+function entryLetter(i) {
+  let n = Math.max(0, Number(i) || 0);
+  let s = '';
+  do {
+    s = String.fromCharCode(97 + (n % 26)) + s;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return s;
+}
+function entryDefaultName(fmt, code, i) {
+  const tpl = String(fmt ?? '').trim() || ENTRY_FMT_DEFAULT;
+  return tpl
+    .replace(/\{code\}/g, String(code ?? ''))
+    .replace(/\{n\}/g, String((Number(i) || 0) + 1))
+    .replace(/\{letter\}/g, entryLetter(i));
+}
+
 /* 导出跟页面一套规矩：一律按克写，只有不到 1 mg 才退回 mg */
 const mass = (mg) => {
   if (mg === null || mg === undefined) return '';
@@ -82,7 +114,7 @@ function reagentTable(reagents, steps = []) {
           r.role || '',
           r.name || '',
           r.conc ? `${num(r.conc, 2)} M` : num(r.mw, 2),
-          num(r.eq, 2),
+          eqText(r.eq),
           num(r.mmol, 3),
           amount(r),
           (r.note || '').replace(/\|/g, '\\|'),
@@ -156,7 +188,7 @@ function attachmentSection(attachments) {
   return lines.join('\n');
 }
 
-function experimentToMarkdown(exp, { reagents = [], attachments = [], settings = {}, screenings = [] } = {}) {
+function experimentToMarkdown(exp, { reagents = [], attachments = [], settings = {}, screenings = [], entryFmt = '' } = {}) {
   const L = [];
   const heading = settings.lab_heading || '方法学实验记录';
   const owner = [settings.owner_name, settings.group_name].filter(Boolean).join(' · ');
@@ -192,6 +224,42 @@ function experimentToMarkdown(exp, { reagents = [], attachments = [], settings =
     L.push('## 投料表');
     L.push('');
     L.push(rt);
+    L.push('');
+  }
+
+  // 条件组（一次筛选里跑了几个条件）：Entry 名字 + 每个变量槽的取值 / 当量 + 这条自己的结果。
+  // 变量行在投料表里当量是空的（各条件不一样），不把条件组写出来，导出的记录就读不到这些数。
+  const conds = Array.isArray(exp.conds) ? exp.conds : [];
+  if (conds.length) {
+    const roleOf = new Map(
+      (reagents || []).filter((r) => r.variable).map((r) => [String(r.variable), String(r.role || '')])
+    );
+    const lines = conds.map((c, i) => {
+      const vars = Object.entries(c.vars || {}).filter(([, v]) => String(v || '').trim());
+      const eqs = c.varEq || {};
+      const bits = vars.map(([k, v]) => {
+        const eq = eqText(eqs[k]);
+        const role = roleOf.get(String(k)) || '';
+        const slot = vars.length > 1 ? `[${k}] ` : '';
+        return `${slot}${role ? `${role} ` : ''}${String(v).trim()}${eq ? ` · ${eq}` : ''}`;
+      });
+      // 没开变量槽的条件：label 就是「改了什么」那段文字，不当名字写
+      const free = !vars.length ? String(c.label || '').trim() : '';
+      if (free) bits.push(free);
+      const res = [];
+      if (c.yield_pct !== null && c.yield_pct !== undefined && c.yield_pct !== '') res.push(`产率 ${num(c.yield_pct, 1)}%`);
+      if (c.sel) res.push(`选择性 ${String(c.sel).trim()}`);
+      if (c.mass !== null && c.mass !== undefined && String(c.mass).trim() !== '') res.push(`质量 ${num(c.mass, 4)} g`);
+      if (c.note) res.push(`备注 ${String(c.note).trim()}`);
+      const name = vars.length ? String(c.label || '').trim() || entryDefaultName(entryFmt, exp.code || '', i) : '';
+      const head = name ? `**${name}**：` : '';
+      const body = bits.join(vars.length ? '；' : ' · ') || '—';
+      const tail = res.length ? ` · ${res.join(' · ')}` : '';
+      return `- ${head}${body}${tail}`;
+    });
+    L.push('## 条件组');
+    L.push('');
+    L.push(lines.join('\n'));
     L.push('');
   }
 

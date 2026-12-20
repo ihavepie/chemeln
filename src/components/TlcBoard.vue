@@ -1,0 +1,271 @@
+<script setup>
+import { computed, reactive, ref } from 'vue';
+import { store } from '../store.js';
+import AppModal from './AppModal.vue';
+
+/**
+ * TLC 点板：**TLC 图直接当画板**（用户：「类似画板，圈定点的区域，圈定出来之后对应一个结构和产率」）。
+ *
+ * 在图上拖一个框圈住一个点 → 这一圈就是一条 mark：
+ *   {x,y,w,h}(0–1 相对坐标) + name / compound_id（化合物库挑，也能手填）+ yield（%）
+ *   + entry（'' = 整行 / 全部 Entry；0.. = 单条，某个 Entry）+ main（主化合物）
+ * 「主化合物」那一圈按归属同步到筛选表 Yield：单条 → conds[i].yield_pct；整行 → 所有 Entry 同值。
+ * 数据照旧存在 `attachments.spots_json`，由父组件存回接口 / 同步 yield。
+ */
+const props = defineProps({
+  shots: { type: Array, default: () => [] },
+  columns: { type: Array, default: () => [] },
+  locked: Boolean,
+});
+const emit = defineEmits(['change']);
+
+const sel = reactive({}); // { [shotId]: markIndex }
+const drawing = ref(null);
+const boardOpen = ref(false);
+const activeId = ref(null);
+
+const marksOf = (shot) => {
+  if (!Array.isArray(shot.spots)) shot.spots = [];
+  return shot.spots;
+};
+const labelOf = (shot) => String(shot.note || '').trim() || String(shot.original_name || shot.filename || 'TLC');
+
+/** 弹窗里一次只看一张图：左边选哪张，右边就是那张的画板。 */
+const activeShot = computed(() => props.shots.find((s) => s.id === activeId.value) || props.shots[0] || null);
+const totalMarks = computed(() => props.shots.reduce((n, s) => n + marksOf(s).length, 0));
+
+function openBoard() {
+  if (!props.shots.some((s) => s.id === activeId.value)) {
+    // 头一次打开先看已经圈过点的那张；都没圈过就第一张
+    activeId.value = (props.shots.find((s) => marksOf(s).length > 0) || props.shots[0])?.id ?? null;
+  }
+  boardOpen.value = true;
+}
+
+const curMark = (shot) => {
+  const i = sel[shot.id];
+  const m = marksOf(shot);
+  return i != null && i >= 0 && i < m.length ? m[i] : null;
+};
+const select = (shot, i) => { sel[shot.id] = i; };
+
+const round4 = (v) => Math.round(v * 10000) / 10000;
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const markStyle = (m) => ({
+  left: `${(Number(m.x) || 0) * 100}%`,
+  top: `${(Number(m.y) || 0) * 100}%`,
+  width: `${(Number(m.w) || 0) * 100}%`,
+  height: `${(Number(m.h) || 0) * 100}%`,
+});
+function tagOf(m) {
+  const n = String(m.name || '').trim() || '？';
+  const y = m.yield !== null && m.yield !== undefined && String(m.yield).trim() !== '' ? ` · ${m.yield}%` : '';
+  return (m.main ? '★ ' : '') + n + y;
+}
+
+/* ---- 在图上拖框圈点 ---- */
+function startDraw(shot, ev) {
+  if (props.locked || ev.button !== 0) return;
+  const cv = ev.currentTarget;
+  const rect = cv.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  ev.preventDefault();
+  const sx = clamp01((ev.clientX - rect.left) / rect.width);
+  const sy = clamp01((ev.clientY - rect.top) / rect.height);
+  drawing.value = { shotId: shot.id, x: sx, y: sy, w: 0, h: 0 };
+  const move = (e) => {
+    const cx = clamp01((e.clientX - rect.left) / rect.width);
+    const cy = clamp01((e.clientY - rect.top) / rect.height);
+    drawing.value = {
+      shotId: shot.id,
+      x: Math.min(sx, cx),
+      y: Math.min(sy, cy),
+      w: Math.abs(cx - sx),
+      h: Math.abs(cy - sy),
+    };
+  };
+  const up = () => {
+    window.removeEventListener('mousemove', move);
+    window.removeEventListener('mouseup', up);
+    const d = drawing.value;
+    drawing.value = null;
+    if (!d || d.w < 0.015 || d.h < 0.012) return; // 误点一下不算
+    const marks = marksOf(shot);
+    marks.push({
+      x: round4(d.x), y: round4(d.y), w: round4(d.w), h: round4(d.h),
+      name: '', compound_id: null, yield: null, entry: null, main: 0,
+    });
+    sel[shot.id] = marks.length - 1;
+    emit('change', shot);
+  };
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+}
+
+/* ---- 结构：从化合物库挑，或者手填名字 ---- */
+const compoundOpts = computed(() => store.boot?.compoundDict || []);
+const compoundMap = computed(() => new Map(compoundOpts.value.map((c) => [Number(c.id), c])));
+function compoundOf(m) {
+  if (m && m.compound_id != null && m.compound_id !== '') return compoundMap.value.get(Number(m.compound_id)) || null;
+  const nm = String(m?.name || '').trim();
+  if (!nm) return null;
+  return compoundOpts.value.find((c) => String(c.name || '').trim() === nm || String(c.code || '').trim() === nm) || null;
+}
+const structUrl = (m) => {
+  const c = compoundOf(m);
+  return c && c.structure_id ? `/api/compound-files/${c.structure_id}` : '';
+};
+const compoundCode = (m) => {
+  const c = compoundOf(m);
+  return c ? `${c.code ? `${c.code} · ` : ''}${c.name || ''}` : '';
+};
+function nameMatch(m) {
+  const c = compoundOpts.value.find(
+    (x) => String(x.name || '').trim() === String(m.name || '').trim() || String(x.code || '').trim() === String(m.name || '').trim()
+  );
+  m.compound_id = c ? c.id : null;
+}
+function onName(shot, m, ev) {
+  m.name = ev.target.value;
+  nameMatch(m);
+  emit('change', shot);
+}
+function onResolve(shot, m) {
+  nameMatch(m);
+  emit('change', shot);
+}
+function onPickCompound(shot, m, ev) {
+  const c = compoundMap.value.get(Number(ev.target.value));
+  if (c) {
+    m.compound_id = c.id;
+    m.name = c.name || c.code || '';
+  }
+  emit('change', shot);
+}
+function onYield(shot, m, ev) {
+  m.yield = ev.target.value;
+  emit('change', shot);
+}
+function onEntry(shot, m, ev) {
+  m.entry = ev.target.value === '' ? null : Number(ev.target.value);
+  emit('change', shot);
+}
+function onMain(shot, m, ev) {
+  const on = ev.target.checked;
+  if (on) marksOf(shot).forEach((x) => { x.main = 0; });
+  m.main = on ? 1 : 0;
+  emit('change', shot);
+}
+function delMark(shot) {
+  if (props.locked) return;
+  const i = sel[shot.id];
+  if (i == null || i < 0) return;
+  marksOf(shot).splice(i, 1);
+  sel[shot.id] = -1;
+  emit('change', shot);
+}
+</script>
+
+<template>
+  <div v-if="shots.length" class="tlc-board noprint">
+    <div class="tlc-board-bar">
+      <span class="lbl">TLC 点板</span>
+      <span class="tlc-board-stat">{{ shots.length }} 张图 · {{ totalMarks }} 个点</span>
+      <button type="button" class="btn btn-sm tlc-board-open" @click="openBoard">打开点板</button>
+    </div>
+  </div>
+
+  <AppModal
+    :model-value="boardOpen"
+    title="TLC 点板"
+    width="min(920px, 94vw)"
+    :show-footer="false"
+    @close="boardOpen = false"
+  >
+    <div v-if="activeShot" class="tlc-dlg">
+      <p class="tlc-dlg-hint">拖框圈点；「主化合物」同步到筛选表 Yield。</p>
+      <div class="tlc-dlg-grid">
+        <div class="tlc-dlg-tabs" role="tablist" aria-label="TLC 图">
+          <button
+            v-for="shot in shots"
+            :key="shot.id"
+            type="button"
+            role="tab"
+            :aria-selected="activeShot.id === shot.id"
+            class="tlc-dlg-tab"
+            :class="{ 'is-on': activeShot.id === shot.id }"
+            @click="activeId = shot.id"
+          >
+            <span class="tlc-dlg-tab-t">{{ labelOf(shot) }}</span>
+            <span class="tlc-dlg-tab-n">{{ marksOf(shot).length }} 个点</span>
+          </button>
+        </div>
+
+        <div class="tlc-dlg-main">
+          <div class="tlc-board-wrap">
+            <div class="tlc-board-canvas" :class="{ 'is-locked': locked }" @mousedown="startDraw(activeShot, $event)">
+              <img :src="`/api/files/${activeShot.id}`" alt="" draggable="false" />
+              <div
+                v-for="(m, i) in marksOf(activeShot)"
+                :key="i"
+                class="tlc-mark"
+                :class="{ 'is-sel': sel[activeShot.id] === i, 'is-main': m.main }"
+                :style="markStyle(m)"
+                @mousedown.stop="select(activeShot, i)"
+              >
+                <span class="tlc-mark-tag">{{ tagOf(m) }}</span>
+              </div>
+              <div v-if="drawing && drawing.shotId === activeShot.id" class="tlc-mark is-draw" :style="markStyle(drawing)"></div>
+            </div>
+          </div>
+          <p v-if="!marksOf(activeShot).length" class="tlc-board-empty">拖框圈点</p>
+
+          <div v-if="curMark(activeShot)" class="tlc-mark-edit">
+            <div class="tlc-mark-row">
+              <span class="tlc-edit-k">结构</span>
+              <input
+                class="tlc-compound-in"
+                :value="curMark(activeShot).name"
+                placeholder="化合物名（库 / 手填）"
+                list="tlc-compound-datalist"
+                :disabled="locked"
+                @input="onName(activeShot, curMark(activeShot), $event)"
+                @change="onResolve(activeShot, curMark(activeShot))"
+              />
+              <select class="tlc-compound-sel" :value="curMark(activeShot).compound_id == null ? '' : String(curMark(activeShot).compound_id)" :disabled="locked" @change="onPickCompound(activeShot, curMark(activeShot), $event)">
+                <option value="">从化合物库选…</option>
+                <option v-for="c in compoundOpts" :key="c.id" :value="String(c.id)">{{ c.code ? `${c.code} · ` : '' }}{{ c.name }}</option>
+              </select>
+              <img v-if="structUrl(curMark(activeShot))" :src="structUrl(curMark(activeShot))" class="tlc-struct-t" alt="" />
+              <span class="tlc-struct-code">{{ compoundCode(curMark(activeShot)) }}</span>
+              <button v-if="!locked" type="button" class="tlc-mark-del" title="删掉这一圈" @click="delMark(activeShot)">删掉这一圈</button>
+            </div>
+            <div class="tlc-mark-row">
+              <span class="tlc-edit-k">产率</span>
+              <input class="tlc-y-in" inputmode="decimal" :value="curMark(activeShot).yield ?? ''" placeholder="—" :disabled="locked" @input="onYield(activeShot, curMark(activeShot), $event)" />
+              <span class="tlc-y-pct">%</span>
+              <span class="tlc-edit-k tlc-edit-k2">归属</span>
+              <select class="tlc-entry-sel" :value="curMark(activeShot).entry == null ? '' : String(curMark(activeShot).entry)" :disabled="locked" @change="onEntry(activeShot, curMark(activeShot), $event)">
+                <option value="">{{ columns.length ? '整行（全部 Entry）' : '整条记录' }}</option>
+                <option v-for="(col, ci) in columns" :key="ci" :value="String(ci)">{{ col }}</option>
+              </select>
+              <label class="tlc-main-lb">
+                <input type="checkbox" :checked="!!curMark(activeShot).main" :disabled="locked" @change="onMain(activeShot, curMark(activeShot), $event)" />
+                主化合物
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tlc-dlg-foot">
+        <span class="tlc-dlg-state">改动会自动保存</span>
+        <button type="button" class="btn btn-primary btn-sm" @click="boardOpen = false">完成</button>
+      </div>
+    </div>
+  </AppModal>
+
+  <datalist id="tlc-compound-datalist">
+    <option v-for="c in compoundOpts" :key="`dl-${c.id}`" :value="c.name">{{ c.code }}</option>
+  </datalist>
+</template>

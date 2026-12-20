@@ -23,10 +23,10 @@ export const SHEET_BLOCKS = {
   reagents: '投料表 + 条件',
   conds: '变量 / 各条件结果（投料表下面那几行）',
   result: '结果与选择性',
-  tlc: 'TLC',
+  tlc: '三 · TLC 点板',
   procedure: '一 · 实验操作与现象',
   workup: '二 · 后处理',
-  conclusion: '三 · 讨论与结论',
+  conclusion: '四 · 讨论与结论',
   lit: '文献（第 3 页）',
   attachments: '附件',
 };
@@ -178,9 +178,23 @@ export function setSchemeFmt(v) {
   uiSetIfChanged(SCHEME_FMT_KEY, fmt);
 }
 
+/* ---------- 变量行 Entry 的默认名字格式 ----------
+   没自己起名字的行按这个格式显示（占位符见 `lib/entryname.js`）。
+   存 uiprefs（跟 sheet / tlcN 一样：浏览器缓存 + 数据库长期存储）。 */
+const ENTRY_FMT_KEY = 'entryFmt';
+const ENTRY_FMT_DEF = 'Entry {n}';
+export const entryNameFmt = reactive({ fmt: String(uiGet(ENTRY_FMT_KEY, '') || '').trim() || ENTRY_FMT_DEF });
+export function setEntryNameFmt(v) {
+  const s = String(v ?? '').trim() || ENTRY_FMT_DEF;
+  if (entryNameFmt.fmt === s) return;
+  entryNameFmt.fmt = s;
+  uiSetIfChanged(ENTRY_FMT_KEY, s);
+}
+
 // 开机时从服务器合并下来的更"新"的那份：重读当前这一套
 onUiMerged(() => {
   useSheetBlocks(activeKind);
   sheetTlcMax.n = normTlcN(uiGet(TLCN_KEY, 1));
   sheetSchemeFmt.fmt = normFmt(uiGet(SCHEME_FMT_KEY, 'auto'));
+  entryNameFmt.fmt = String(uiGet(ENTRY_FMT_KEY, '') || '').trim() || ENTRY_FMT_DEF;
 });

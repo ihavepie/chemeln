@@ -5,7 +5,7 @@ import AppModal from './AppModal.vue';
 import { toast, confirm as confirmDialog } from '../lib/feedback.js';
 import { api } from '../api.js';
 import { applyNumeric } from '../lib/numinput.js';
-import { ROLES, ROLE_ALIAS, ROLE_EN, amountDecimals, amountText, derive, eqLabel, eqNum, mwText as mwFmt, num, parseMwCell, roleTone, round, rowKind, saneDensity, setAmountDecimals, setVolumeDecimals, totals, variantText, vesselHint, volText, volumeDecimals } from '../lib/reagent.js';
+import { ROLES, ROLE_ALIAS, ROLE_EN, amountDecimals, amountText, derive, eqLabel, eqNum, mwText as mwFmt, normalizeEqInput, num, parseMwCell, roleTone, round, rowKind, saneDensity, setAmountDecimals, setVolumeDecimals, totals, variantText, vesselHint, volText, volumeDecimals } from '../lib/reagent.js';
 import { uiSetIfChanged } from '../lib/uiprefs.js';
 import { compoundDict, reagentDict, store } from '../store.js';
 import { nameInfo } from '../lib/lookup.js';
@@ -536,6 +536,8 @@ function eqDisplay(r) {
 
 function onEq(r) {
   if (isSolvent(r)) return props.notify();
+  // 催化剂 / 配体里直接打 `20` 当成 `20%`（跟变量格同一套规则）
+  r.eq = normalizeEqInput(r.eq, r.role);
   const eq = eqNum(r.eq);
   const b = num(props.model.base) || 0;
   if (eq !== null && b) {
@@ -1000,17 +1002,35 @@ async function toggleVariable(r) {
     r.variable = '';
     emit('var-toggled', '');   // 取消变量：让上面把「只是候选、没填结果」的条件行收掉
   } else {
-    r.variable = VAR_GUESS[r.role] || 'X';
+    r.variable = freeVarSlot(r.role, r);
+    // 标成变量 = 这一行**从投料表挪进下面的变量块**，表里当场就没了。不吭一声看着像「点一下试剂就消失」
+    // （用户报过），所以明说一句它去哪了。
+    toast(`已设为变量 [${r.variable}]：这一行挪到下面的变量块`, 'info', 2400);
     // 一次只筛一样：交给 EditorView 把别的变量（试剂行 / 温度这类字段）收掉
     emit('var-toggled', r.variable);
   }
   props.notify?.();
 }
 
-/** 同一角色已经标成变量了？新加这一行也默认是变量（筛配体时连续加几个配体不用一个个点） */
-function inheritedVar(role, self) {
-  const hit = props.model.rows.find((x) => x !== self && x.role === role && x.variable);
-  return hit ? hit.variable : '';
+/** 给这一行挑一个没人用过的变量占位符（同时开两个变量时，同组的第二行不能也叫 `[A]`） */
+function freeVarSlot(role, self) {
+  const taken = new Set(
+    (props.model.rows || [])
+      .filter((x) => x !== self)
+      .map((x) => String(x.variable || '').trim())
+      .filter(Boolean)
+  );
+  const base = VAR_GUESS[role] || 'X';
+  if (!taken.has(base)) return base;
+  for (const ch of 'BCDEFGHJKLMNPQRSTUVWYZ') if (!taken.has(ch)) return ch;
+  let i = 2;
+  while (taken.has(`${base}${i}`)) i += 1;
+  return `${base}${i}`;
+}
+
+/** 同角色的新行**不再自动**标成变量：现在可以同时开多个变量，自动继承会撞占位符（同一槽两行） */
+function inheritedVar() {
+  return '';
 }
 
 function setRole(r, role) {

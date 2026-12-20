@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
+import { installScrollKeep } from './lib/scrollkeep.js';
 
 /**
  * 每个页面都**懒加载**（`() => import(...)`）：以前一次性静态 import 进来，首屏要把
@@ -76,3 +77,6 @@ router.beforeEach((to) => {
   if (window.innerWidth > 820) return true;
   return PHONE_ALLOWED.includes(String(to.name)) ? true : { name: 'mobile' };
 });
+
+// 换页回来把内层滚动容器的位置放回去（window 不滚，scrollBehavior 管不到）
+installScrollKeep(router);

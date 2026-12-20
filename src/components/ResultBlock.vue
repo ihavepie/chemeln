@@ -74,11 +74,14 @@ const pickTarget = ref(null);
 
 const multi = computed(() => Array.isArray(props.steps) && props.steps.length > 1);
 /**
- * 候选行模式（一次筛好几个条件）：**≥2 个候选**才接管——一个候选都没有、或者只有一条的时候
- * 还是老样子（一行产物）。多步记录不走这条路（一步一行优先）。
- * 这一套里「质量 → 产率」是每行各算各的：理论产量 = `base_mmol × 产物 MW`，跟投料表同一个式子。
+ * 候选行模式（一次筛好几个条件）：这张表 2026-12-14 **关掉了**（用户：「或者说就是直接去掉这个表格」）。
+ * 理由：条件在上面的「变量」块里已经一行一条写着了，这张表又把同一批 Entry 复述一遍、四列空着，
+ * 看着像表格没加载完。关掉之后结果块回到**一行产物**（产物 / 性状 / MW / 质量 / 产率 / 选择性 / 备注）。
+ * **要回来**只改这一行：`computed(() => !multi.value && props.cands.length >= 2)`。
+ * 候选的逐条质量 / 产率**还在 `conds_json` 里**（数据没动，只是没有界面了）。
  */
-const candMode = computed(() => !multi.value && props.cands.length >= 2);
+const CAND_TABLE = false;
+const candMode = computed(() => CAND_TABLE && !multi.value && props.cands.length >= 2);
 /** 每个候选「产率是不是手填过」：手填过就不再自动覆盖（和单行那套的约定一致） */
 const candTyped = reactive({});
 function candInfo(c) {
@@ -334,8 +337,8 @@ function onYieldInput(ev, r) {
           <th />
           <th>条件</th>
           <th class="n">质量 / g</th>
-          <th class="n">产率 / %</th>
-          <th v-if="showDrEe" class="n">dr / ee</th>
+          <th class="n" title="填了质量就按「base_mmol × 产物 MW」自动算；也能直接手填">产率 / %</th>
+          <th v-if="showDrEe" class="n" title="每行各填各的（> 20:1 / 99:1 / 98% ee 都行），空着就说明这一条没测">dr / ee</th>
           <th>备注</th>
           <th v-if="hasTlcCol" class="res-tlc-th">TLC</th>
           <th />
@@ -381,10 +384,10 @@ function onYieldInput(ev, r) {
               <input class="n" inputmode="decimal" :value="c.mass ?? ''" placeholder="—" :disabled="locked" @input="onCandMass($event, c, i)" @change="notify()" />
             </td>
             <td>
-              <input class="n" inputmode="decimal" :value="c.yield_pct ?? ''" placeholder="自动" :disabled="locked" @input="onCandYield($event, c, i)" />
+              <input class="n" inputmode="decimal" :value="c.yield_pct ?? ''" placeholder="—" :disabled="locked" @input="onCandYield($event, c, i)" />
             </td>
             <td v-if="showDrEe">
-              <input class="n" :value="c.sel" placeholder="> 20:1" :disabled="locked" @input="c.sel = $event.target.value; notify()" @change="notify()" />
+              <input class="n" :value="c.sel" placeholder="—" :disabled="locked" @input="c.sel = $event.target.value; notify()" @change="notify()" />
             </td>
             <td>
               <input :value="c.note" placeholder="—" :disabled="locked" @input="c.note = $event.target.value; notify()" @change="notify()" />
@@ -448,7 +451,8 @@ function onYieldInput(ev, r) {
           </td>
           <td v-if="!multi && showAppear"><input :value="r.rm.appearance" placeholder="白色固体" :disabled="locked" @input="r.rm.appearance = $event.target.value; notify()" @change="notify()" /></td>
           <td><input class="n" inputmode="decimal" :value="r.rm.product_mw ?? ''" placeholder="自动" :disabled="locked" @input="onNumInput($event, r.rm, 'product_mw')" /></td>
-          <td><input class="n" inputmode="decimal" :value="r.rm.product_mass ?? ''" :placeholder="multi ? '' : '2.3975'" :disabled="locked" @input="onMassInput($event, r)" @change="afterMass(r)" /></td>
+          <!-- 原来这里写死了一个 '2.3975' 当占位（不知道哪一版留下的），灰字看着像已经填了质量 -->
+          <td><input class="n" inputmode="decimal" :value="r.rm.product_mass ?? ''" :placeholder="multi ? '' : '—'" :disabled="locked" @input="onMassInput($event, r)" @change="afterMass(r)" /></td>
           <td>
             <input
               class="n"
@@ -502,10 +506,10 @@ function onYieldInput(ev, r) {
         <input class="n" :value="model.dr_ee" placeholder="> 20:1" :disabled="locked" @input="model.dr_ee = $event.target.value; notify()" @change="notify()" />
       </label>
     </div>
-    <!-- 多步记录不再重复这行「理论产量」：每一步的质量 / 产率在表里都有；
-         但「称到的比理论还多」那种异常还是要报 -->
-    <div v-if="info.theo && (!multi || info.over)" class="res-note" :class="{ warn: info.over }"><template v-if="info.over">理论产量只有 <b>{{ round(info.theo, 4) }} g</b>（{{ round(baseMmol, 3) }} mmol × {{ round(model.product_mw, 2) }}），称到的 {{ round(model.product_mass, 4) }} g 对应 <b>{{ round(info.calc, 1) }}%</b> —— 检查规模 / 产物 MW / 残留溶剂。</template><template v-else-if="noYield">理论产量 <b>{{ round(info.theo, 4) }} g</b>（{{ round(baseMmol, 3) }} mmol）　·　<span class="muted">不计产率</span></template>
-      <template v-else-if="info.calc !== null">理论产量 <b>{{ round(info.theo, 4) }} g</b>（{{ round(baseMmol, 3) }} mmol）　·　实测产率 <b>{{ round(info.calc, 1) }}%</b></template><template v-else>理论产量 <b>{{ round(info.theo, 4) }} g</b>（{{ round(baseMmol, 3) }} mmol）</template></div>
+    <!-- 平时**不显示**「理论产量 … g（x mmol）」那一行（用户：「下面这个可以删除吗」）——
+         数它本来就在表里（质量 / 产率），这行只是复述。只有**称到的比理论还多**这种异常才冒出来：
+         那时候不提醒就会算出一个 >100% 的产率还没人发现。 -->
+    <div v-if="info.over" class="res-note warn">理论产量只有 <b>{{ round(info.theo, 4) }} g</b>（{{ round(baseMmol, 3) }} mmol × {{ round(model.product_mw, 2) }}），称到的 {{ round(model.product_mass, 4) }} g 对应 <b>{{ round(info.calc, 1) }}%</b> —— 检查规模 / 产物 MW / 残留溶剂。</div>
 
     <FilePreview
       v-if="shot"

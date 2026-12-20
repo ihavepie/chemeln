@@ -63,3 +63,31 @@ test('放大 / 缩小自动识别：1.9 倍以上才算，胶囊上只写「放�
   assert.equal(scaleOf(0.2, 0.2), null);
   assert.equal(scaleOf(null, 30), null);
 });
+
+/* ---- 变量行（`[A]` / `[L]`）：以前只写一个占位符，现在写「换添加剂 3 个」 ---- */
+
+const varSig = (name, eq = '2') => `底物:X:1::|添加剂:${name}:${eq}::41.5|溶剂:dioxane:::2000`;
+
+test('变量行：写成「换添加剂 N 个」，不再光秃秃一个 `[A]`', () => {
+  const base = { base_mmol: 0.2, reagent_sig: varSig('HFIP') };
+  const cur = { base_mmol: 0.2, cond_count: 3, reagent_sig: varSig('[A]') };
+  assert.deepEqual(listDiff(base, cur), ['换添加剂 3 个']);
+});
+
+test('变量行：只有一个候选就不写个数', () => {
+  const base = { base_mmol: 0.2, reagent_sig: varSig('HFIP') };
+  const cur = { base_mmol: 0.2, cond_count: 1, reagent_sig: varSig('[A]') };
+  assert.deepEqual(listDiff(base, cur), ['换添加剂']);
+});
+
+test('变量行：当量也变了才带上新当量', () => {
+  const base = { base_mmol: 0.2, reagent_sig: varSig('HFIP', '2') };
+  const cur = { base_mmol: 0.2, cond_count: 3, reagent_sig: varSig('[A]', '3') };
+  assert.deepEqual(listDiff(base, cur), ['换添加剂 3 个 3.0 eq']);
+});
+
+test('反向：基准那格在筛、这条固定成某个试剂 → 写「固定添加剂 HFIP」', () => {
+  const base = { base_mmol: 0.2, reagent_sig: varSig('[A]') };
+  const cur = { base_mmol: 0.2, reagent_sig: varSig('HFIP') };
+  assert.deepEqual(listDiff(base, cur), ['固定添加剂 HFIP']);
+});

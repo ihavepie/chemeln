@@ -1,16 +1,908 @@
+## 2026-12-20 实验记录：TLC 点板条挪到标题下；去掉 TLC「读图」
+
+- 用户截图红框（`1 张图·1 个点 ｜ 打开点板`）：「那个挪到上面，然后读图去掉，然后先把目前的推送上去」。
+- `EditorView`：`<TlcBoard>` 挪到 `h2「三 TLC 点板」` 正下方（`block-head` / TlcStrip 之前）；节点顺序 h2 → .tlc-board → datalist → .block-head → .tlc-strip。
+- 删 `<TlcOcr :shots="tlcShots" scope="attachment" @pick="applyTlcOcr" />`，同时删 import 与 `applyTlcOcr` handler（实验页不再有读图按钮；化合物页的 TlcOcr 保留）。
+- AGENTS 第 110 行改：TlcOcr 现在只有化合物页在用。
+- 验证 `/e/348?p=2`：sec 内含 `.tlc-board` 且它在 `.tlc-strip` 之前；`sec.innerText` 无「读图」；截图标题下就是 3张图·0个点 + 打开点板，再往下 TLC 行+图片。check 103 / types 0 / build 过。随后提交并 push。
+
+## 2026-12-20 实验记录：TLC 点板补上编号「三」，讨论改「四」
+
+- 用户：要像「三 讨论与结论」那样，自己单独出一个标题。
+- `EditorView`：TLC 点板 h2 加 `<span class="num">三</span>` → **三 TLC 点板**；原「三 讨论与结论」→ **四 讨论与结论**（紧跟 TLC 之后）。仍是原 `.sec-title` 样式（白底/下划线），无卡片/颜色/提示。
+- `sheetprefs.SHEET_BLOCKS`：`tlc: '三 · TLC 点板'`、`conclusion: '四 · 讨论与结论'`；`AGENTS.md` 第 2 页顺序改为 一 操作与现象 / 二 后处理 / 三 TLC 点板 / 四 讨论。
+- 验证 /e/348?p=2 截图：标题左边有 三 / 四，顺序正确；`secClass=sec sec-tight sec-tlc sec-tlc-board`，含 `.tlc-strip` 与 `.tlc-board`。check 103 / types 0 / build 过。
+
+## 2026-12-20 实验记录：TLC 点板块改回原 ELN 的 `.sec-title` 样式（撤掉自造彩色卡）
+
+- 用户圈「一 实验操作与现象」：「是这样一个块，不是你那种变颜色，不要擅自做这种推断，和我之前的 eln 一致，你读取那个文档了吗」。
+- 复核 AGENTS §121/§122（纸白、极淡描边，版式克制）与 §51 第2页顺序（一 操作与现象 / 二 后处理 / TLC / 三 讨论）：TLC 原本是无编号小节。
+- 撤掉上一轮 `.sec-tlc-board` 自造的 `background:#fbfaf7` / border / radius / padding / margin 改名、hint 句、accent 按钮。保留同节（TlcStrip+TlcBoard）与 `<h2 class="sec-title">TLC 点板</h2>`（不加编号，不动一二三）；只保留 `.sec-tlc-board .tlc-board-bar .lbl{display:none}` 防重复标签。
+- 截图 `/e/348?p=2`：白底，TLC 点板块 = 普通 sec 标题 + TLC 行 + 图片 + `3张图·0个点`/打开点板，和「一 实验操作与现象」同一种无底/无框版式；与前后块靠原 `.sec` 间距+标题下划线区分。check 103 / types 0 / build 过。
+
+## 2026-12-20 实验记录：TLC 点板 + TLC 图片合回同一个独立块
+
+- 用户纠正：「TLC点板和那个点板的图片放一起，分成一个块，和其他块分开」。
+- `EditorView`：把上一轮搬出去的 `TlcBoard` 放回 `section.sec.sec-tight.sec-tlc`（TlcStrip 后），整节同时加 `sec-tlc-board`；`h2.sec-title`「TLC 点板 + hint」搬到这一节顶部；删掉独立的 `section.sec-tlc-board.noprint`（TLC 图片要打印，不能整节 noprint；TlcBoard 自身有 noprint）。
+- `10-tail.css`：`.sec-tlc-board` 的浅底卡片边界现在罩住整个 TLC 块（title + 展开剂输入 + TlcStrip + TlcBoard 的 `3张图·0个点/打开点板`），`.sec-tlc-board .tlc-board { margin-top: 10px; }`；`tlc-board-bar .lbl` 仍隐藏（避免重复 TLC 点板）。
+- 验证 `/e/348?p=2` 1225×1137：`section.sec-tlc.sec-tlc-board` 的 h2=「TLC 点板 圈点后主化合物产率会同步到筛选表」，同节含 `.tlc-strip` 与 `.tlc-board`；截图整块一个浅底卡，内外清晰分区；不再有单独的点板段。check 103 / types 0 / build 过。
+
+## 2026-12-20 实验记录：TLC 点板「单独一段」再加一层可见区分
+
+- 用户看截图：「怎么没看到变化这边稍微优化一下」——上一轮只是挪了位置+加了 `h2.sec-title`，视觉差别不大。
+- `EditorView` 的 `sec-tlc-board` 标题加 `<span class="hint">圈点后主化合物产率会同步到筛选表</span>`。
+- `10-tail.css` `.sec-tlc-board` 改成浅底小卡：`margin-top:8px; margin-bottom:20px; padding:12px 14px 10px; border:1px solid var(--line-2); border-radius:8px; background:#fbfaf7`；标题间距收短；`打开点板` 按钮改成 accent 描边/hover accent-soft。
+- 验证 `/e/348?p=2` 1225×1137：在 TLC 图片区下面现在是一张独立浅色卡，标题行「TLC 点板 + 提示」右对齐，bar 只留 `3张图·0个点` 与按钮；与「三 讨论与结论」之间有清楚间距/边界。check 103 / types 0 / build 过。
+
+## 2026-12-20 实验记录：TLC 点板单独成段
+
+- 用户截图圈 TLC 区 + 底下的「TLC 点板」条：「这个可以单独做一段吗，感觉可能不太好」。
+- `EditorView`：把 `<TlcBoard>` 从 `section.sec.sec-tight.sec-tlc` 里搬出来，新开 `section.sec.sec-tlc-board.noprint`（`v-if="sheetPrefs.tlc && tlcShots.length"`），有正经 `<h2 class="sec-title">TLC 点板</h2>`；点板只编辑时看，打印不出现空标题所以 section 带 noprint。
+- `10-tail.css`：`.sec-tlc-board .tlc-board { margin-top: 0 }`；`.sec-tlc-board .tlc-board-bar .lbl { display: none }`（组件自己的「TLC 点板」标签隐藏，避免和段标题重复）。段内保留 `5 张图 · 2 个点` 与「打开点板」按钮。
+- 验证 /e/348：`.sec-tlc-board` 1 个、h2「TLC 点板」、内含 `.tlc-board`、前一节是 `sec sec-tight sec-tlc`、noprint true。check 103 / types 0 / build 过。
+
+## 2026-12-19 排版板素材：化合物拆块 / 筛选表补上悬停预览
+
+- 用户：「还有那个悬浮显示一些信息的不要忘了」。
+- `sctsnapshot.js` 新导出 `SCT_SNAP_PREVIEW_CSS`（= SCT_SNAP_CSS 从 `.sctsnap {` 起，去掉 html/body reset）。
+- `BoardV2View` peek 扩两种：
+  - `peekCompound(c, part, ev)` → `{kind:'cmp',cmpId,part,code,head:part.label,...peekAt(360|460)}`。peekHtml：structure → `<img src="/api/compound-files/id">`；其它 → `compoundPartText(c,part)` 的 pre-wrap 文本。
+  - `peekScreening(sc, ev)` → `{kind:'scr',scrId,version:sc.updated_at,code:'筛选表',head:title,...peekAt(760)}`；`loadPeekScreening(p)` 取 `api.screening` + `screeningSnapWithSchemes(d)`，缓存 `peekScrCache`（key=id:updated_at）；watch(peek) 先等它再量高度；peekHtml = `<style>${SCT_SNAP_PREVIEW_CSS}</style>${p.html}`；加载中显示「读取中…」。
+  - 头部第二行用 `peek.head` 兜底。compound chips 和 screening 的 `表格` chip 都有 `@mouseenter` / `@mouseleave="unpeek"`。
+- 验证 /b/16：hover `cmp:90:structure` → `.bd-peek` 有 `2 结构` + 结构图 src `/api/compound-files/276`；hover `cmp:90:smiles` → 显示 `2 SMILES` + SMILES 文本；mouseleave 后消失；hover 筛选表 chip → 约 1.8s 后 `.bd-peek` 有 `.sctsnap table`、10 行、内嵌样式。check 103 / types 0 / build 过。
+
+## 2026-12-19 筛选表入板快照：和实际 ScreeningTable 对齐
+
+- 用户：「筛选表那个生成的表，要和实际的筛选表一致」。
+- 改 `src/lib/sctsnapshot.js`：
+  - 改成和页面上同序：title →（每组标题）→ scheme → 每节列头（subhead）→ rows。没 groups 一份 head；有 groups 每节重复列头，不再一个全局 thead。
+  - Code 列加 `exp.title`（灰字 .ttl）与 condLabel：`SJ-2-62 · SJ-2-62a　PhC3C-Pd-[cAdd]`，跟表里一致。
+  - 所有字段列头都挂 `[b]` 上标（不是只带单位的列），`showStd/hasStd` 用 schemes 是否真有；unit 挂 `[b]` 等与 live 同口径；manual 标记。
+  - 分组第一段不出 top rule，后续段有。
+- 验证：临时 board62 入筛选表，解码快照 2520×1338：标题、标准条件反应式、列头（含 [b]）、8行 Code 带灰 title、Variations、Yield、脚注全与 /s/48 一致。62 已删；16 未动。check 103 / types 0 / build 过。
+
+## 2026-12-19 排版板：化合物拆成可单独拖的块 + 素材单击选中、多选一起拖
+
+- 用户纠正「拆分」：截图圈「结果」→「能分别导入类似这样」；并要「单击的时候选中然后一并拖拽过去」。
+- **化合物拆块**：`cmpChipsOf(c)` → 编号 / 结构(有 structure_id) / 信息 / 分子式 / MW / SMILES / 性状 / TLC(有 tlc_rf)。`addCompoundPart(c, part, at)`：structure 走原结构图 + caption（240px）；其它走 text 块（`compoundPartText`：信息两行 code·name / kind·formula·MW，SMILES 等带标签）；busy key 变成 `cmp-${id}-${part}`。compound 卡里原来的单个结构按钮改成 `v-for part in cmpChipsOf(c)` 的 `.bd-chip`。
+- **单击=选中**：`pickedMat = ref(new Set())`；`onDrawerClickCapture` 对 `[data-matkey]` 不再执行 add，而是 `togglePickedKey(key)`（Set 替换，触发 class `.is-picked` 深色填充 / TLC 描边）；header 下出现 `已选 N 项 拖到画布 / 清除` bar（`clearPicked`）。去掉了旧各按钮上的 @click add（单击不再直接放）。
+- **多选一起拖**：所有素材按钮加 `:data-matkey`（block:id:key / tlc:expid:tlcid / cmp:id:part / scr:id）；`materialSpecFromKey` 统一解析；mousedown 若拖的是未选中的素材 → 只选它（单拖）；若已选中 → 拖 `[...pickedMat]` 全部。`dropSelectedMaterials(specs, at)` 依次 `spec.run(at)`，按添加前后的 element id 差量取每组新增元素，量各自 bbox 后把它们按高度竖排（GAP 24）居中到落点，一次性 updateScene 选中全部；拖后 `clearPicked()`。drag ghost 多选显示「N 项素材」。
+- 验证临时板 61（无其它改动）：化合物 tab 第一张 has「分子式」「MW」等 6 chips；依次 `.click()` 两项 → 已选 1/2 项、`.is-picked` 2 个、API scene elements 仍 1（单击未添加）；从 分子式 拖到画布 -> ghost「2 项素材」→ scene [rectangle,text('分子式 C9H7Br'),text('MW 195.06')]，y 568/610 各自 bbox 竖排不重叠，selected-shape-actions 在 DOM，picked bar 消失；单独 `block:375:title` click 也选中不添加。61 已删；16 未动。check 103 / types 0 / build 过。
+
+## 2026-12-19 排版板化合物素材：按化合物库分类拆分
+
+- 用户：「然后化合物库那边拆分一下」。
+- `BoardV2View` 新 `cmpSections` computed：把 `shownCmp` 按 `c.category_name` 分段（未命名 / 未分类放最后，和 `drawerSections` 同一种 `.bd-sec-head` 段头）；cmp tab 模板改 `v-for sec in cmpSections` 内再 `v-for c in sec.rows`，段头显示分类名+数量；空提示不变。
+- 验证 /b/16 切「化合物 12」：段头 `标准底物合成 8` / `产物 1` / `底物 3`，卡片仍 12 张，结构图/code/name/formula 正常。check 103 / types 0 / build 过。
+
+## 2026-12-19 排版板素材栏：可拖拽到画布（落在松手处），新放入的块自动选中
+
+- 用户：「这边可以拖拽进去吗，这样的话就能通过单击来实现选中效果了」。
+- `insertSkeletons`：`updateScene` 同时 `appState:{selectedElementIds:{<新元素>:true}}` → 无论单击素材还是拖入，新块立刻带选择框（实测 DOM 有 `.selected-shape-actions`）。
+- 拖拽入口：aside `@mousedown="onDrawerMouseDown" @click.capture="onDrawerClickCapture"`；按钮带 `data-mat`（block/tlc/cmp/scr）+ id/key。mousedown→window mousemove/mouseup（阈值 6px，window blur/Escape 取消，dragstart 阻断）→ 跟手标题条 `.bd-drag-ghost`（Teleport）→ 松手时 client→Excalidraw 场景坐标 `(client-rect)/zoom - scroll`，只在 `.bv2-canvas` 内 accept。
+- `addBlock/addTlc/addCompound/addScreeningBlock` 都加可选 `at`：`placePos(at,w,h)` 用松手点做中心、没有 at 仍走 `nextPos`（点击→视口中心）。拖动后 400ms 内 capture 吞掉那次 click，不会重复放置（单击未移动仍走原 @click）。新增元素自动选中。
+- 验证临时板 60：切「化合物」拖第一张「结构」→ ghost `2 苯基溴丙炔`→ 落在画布 55% 处 → board scene 3 elements（纸+image 240×133 + caption text），只加一次；DOM 有 selected-shape-actions、截图见选框。60 已删；16 未动。check 103 / types 0 / build 过。
+
+## 2026-12-19 排版板素材栏：加「实验 / 化合物 / 筛选表」三个来源
+
+- 用户截图圈 /b/16 左侧素材栏：「侧边栏这边能加化合物库和筛选表那边吗」。
+- `BoardV2View`：新 `matTab`（exp/cmp/scr）、`compounds`、`screeningList`（`loadDrawer` 里按 board.project 拉 `api.compounds({project})` 与 `api.screenings(project)`）；`matTabs` 计数、`matCountText`、按 source 的搜索 `shownCmp` / `shownScr`；切 tab 清 q。
+- 模板顶部 `bv2-mattabs`（实验 18 / 化合物 12 / 筛选表 1 小 tab，`is-on`）；实验旧列表用 `<template v-if="matTab==='exp'">` 包住；新 `cmp` 卡（结构缩略图、code、kind、name、formula·MW，`结构/信息` 胶囊）和 `scr` 卡（标题、条数·列数、`表格` 胶囊）。
+- **化合物入板** `addCompound(c)`：有 `structure_id` → `addFile('/api/compound-files/id')` → 240px 宽 structure image + `captionSk(code · name · formula)`，编一组；没结构就落 text 块。
+- **筛选表入板** `addScreeningBlock(s)`：`api.screening(id)` → 新 `src/lib/sctsnapshot.js` 的 `screeningSnapshotHtml(d)`（跟 ScreeningTable 同源的 screeningSections/autoValue/sctFootnotes：分组标题、基准 [a]、ND/NR/Trace 文字产率、` / ` 分隔、脚注；另含标准条件反应式）→ `POST /api/snapshot/png` (840px, 3x) → 600px 宽图放上板（`SCT_SNAP_CSS` 三线表样式）。
+- 验证（临时板 58，不动 16）：三 tab 计数 18/12/1，化合物列表 12 张、结构图 src `/api/compound-files/276` 等；筛选表 1 张「全显示 8条·2列」。点「结构」→ 场景 3 elements: 纸+image(240×133)+text；再点「表格」→ 4 elements/files 2，末尾 image 600×235；截图/独立 snapshot 确认表图可读（标题、8行、Variations、Yield、[a]/[b] 脚注）。58 已删；16 没动。check 103 / types 0 / build 过。
+
+- 2026-12-19 补：`screeningSnapWithSchemes(d)` 用 screeningSections/condModel/schemeParts/composeSchemeSvg（与 ScreeningView.buildStandards 同源）为每个有 baseRow 的组画标准条件反应式；`screeningSnapshotHtml(d, schemes)` 在组头后插 `<tr class="scheme">` 内嵌 SVG data URI；CSS img max 82%/110px。验证临时板 59：加筛选表后 image 600×318（无 scheme 时 235 高），截图可见反应式。59 已删；16 未动。
+
+## 2026-12-19 筛选表：双击 Entry 数字直接挂角标（不弹窗）；表下双击写/改脚注
+
+- 用户：「就是直接给那个entry上挂一个角标什么的。然后双击下面就是添加或者修改」。
+- 之前 @add-row-footnote → openRowFootnote（开弹窗）不对。改 `quickAddRowFootnote(r)`：用 sctFootnotes 当前值，取下一个未用字母（`nextFnMark`），`extra.push({id, mark:'[c]', text:'', row:rkey(r)})`，直接写回 s.value.footnotes + save() — 不打开 modal。
+- 抽取 `nextFnMark(list)` / `newFnExtra(mark,text,row)` 供 `addFnExtra`（脚注弹窗）和 quickAdd 共用；`addFnExtra` 行为不变。
+- 双击新出现的 `[c]`（`.sct-note-item`）→ 已有 inline textarea，填字 Enter/blur 保存即写入同一条 extra。行右键「给这一行加脚注」仍是打开弹窗完整模式；双击已有 sup 仍是编辑（单条）/弹窗（多条）。
+- 验证临时 54（48 副本）：双击 348:1 的 Entry 数字 → 无弹窗，DOM marks 348:0:[a] 348:1:[c]；双击表下空 [c] → textarea 出现，填 text 保存 → API extra {mark:'[c]',text:'Double-clicked this row footnote.',row:'348:1'}；表下文字出现。54 已删，48 没动。check 103 / types 0 / build 过。
+
+## 2026-12-19 筛选表：双击 Entry 数字给这一行加脚注
+
+- 用户：「entry那边双击添加角标呢」。
+- `ScreeningTable` `<span class="sct-entry-no" title="双击给这一行加脚注" @dblclick.stop="emit('add-row-footnote', r)">`；新 emit `add-row-footnote` → ScreeningView 模板 `@add-row-footnote="openRowFootnote"`（= openFootnotes() + addFnExtra(rkey(r))，新角标自动用下一个未用字母，位置 select 预选这行）。
+- 已有 `.sct-base-fn` 的 dblclick 仍旧走 dblclickRowFn（单条→inline 改文本；多条→开脚注弹窗）；Entry 号本体双击 → 加一条新的行脚注。
+- 验证临时 53（48 副本）：双击第 2 行 `.sct-entry-no` → modal 出现、anchor=348:1、mark=[c]；填 text 保存 → API extra {mark:'[c]',text:'Entry double-click footnote.',row:'348:1'}；DOM marks 348:0:[a], 348:1:[c]，表下 [c] 说明出现。53 已删，48 没动。check 103 / types 0 / build 过。
+
+## 2026-12-19 筛选表：双击脚注 / 角标直接改，双击空白脚注区加脚注
+
+- 用户圈 Entry `1[a]` 和表下 `[a] Standard conditions…`：「双击这边，能直接修改或者添加角注吗」。
+- `ScreeningTable` 新 `rowFnItems(r)`（std / 按行锚定的 extra 的 mark+text+key），`rowMarks/rowMarkTitle` 改用它。
+- 脚注文字：每条 `.sct-note-item` 双击 → 行内 `<textarea class="sct-fn-textedit">`（`fnDraft`），Enter/blur 提交、Esc 取消；`.is-editing` 时该条 `display:block`，textarea 宽 100%/max760，下划线外观。emit `edit-footnote(key,text)` → ScreeningView `applyFootnoteText`：改 `sctFootnotes(...)` 的 std / yield / extra 对应 text，回写 `s.value.footnotes` + `save()`。
+- Entry 号后的 `.sct-base-fn` 加 `@dblclick.stop="dblclickRowFn(r)"`：该行只有 1 条脚注（基准的 [a]、或一条挂到这一行的 [c]）→ 直接进同一条文 textarea；多于 1 条 → emit `open-footnotes` 开脚注弹窗。`title` 后缀「· 双击编辑脚注」。
+- 添加：`<p class="sct-note">` 双击空白（`@dblclick.self`）→ emit `open-footnotes` 开现有脚注弹窗（可「＋ 添加脚注」/改位置）；行右键「给这一行加脚注」照旧。
+- 验证临时 52（48 副本）：双击 std 脚注 → textarea 出现（值=默认文字）→ 改成 `Standard conditions: see Scheme 1.` Enter → API footnotes.std.text 保存，表下文字更新；双击首行 [a] → textarea 出现，Esc → 消失；截图确认逐条 block 排版。52 已删，48 没动。check 103 / types 0 / build 过。
+
+## 2026-12-19 筛选表：Enter 保存后页面不再跳（写操作后的重读不再亮「正在打开…」）
+
+- 用户：「为什么每次输入 enter 之后就是页面跳一下」。
+- 原因：`setYield` / `applyEntryRename` 等保存完 `await load()`，`load()` 先 `loading.value=true` → 模板整张表被 `v-if=loading` 的「正在打开…」顶掉再挂回，页面闪/跳（用 MutationObserver 确认 `.sct-table` 会短暂消失）。initial 路由加载这样做没问题。
+- `ScreeningView.load(silent = false)`：`silent` 时不改 loading；`onMounted(() => load())` / `watch(id, () => load())` 仍非静默；写后刷新全部 `load(true)`（addRows / doMerge / setYield invalid & end / applyEntryRename / onNavChanged）。
+- 验证：500 高视口 `.single.scrollTop=300`，填非法 yield 按 Enter 触发原 load 路径 → 修后 MutationObserver `sawNoTable=false`，scroll 仍 300（修前 true）。check 103 / types 0 / build 过。
+
+## 2026-12-19 筛选表：Variations 里的条件分隔改 `/`
+
+- 用户：「条件之间的分隔用/」。
+- `ScreeningTable` 的 variation 显示：`varTokens(f, r).join(' · ')` → `.join(' / ')`（autoValue 内部仍 ` · ` 分隔，解析不变）。DOM 验证 /s/48：
+  `− Pivalic acid / CsOPiv 1.0 eq`、`Pd2(dba)3 5 mol% / HFIP`、`HFIP / Pd(OPiv)2 20 mol% / P(Cy)3 40 mol%`。其它列不变。check 103 / types 0 / build 过。
+
+## 2026-12-19 筛选表：Yield 输入框也收 ND / NR / Trace
+
+- 用户截图：Yield 填 ND 弹「产率需为数字（%）」；「需要能填入 ND 或者 NR 或者 Trace」。
+- `src/lib/sctfields.js` 新 `parseYieldInput(raw)`（带 test）：数字（可带 % 尾）/ empty / 文字 / invalid。
+  - 文字认：nd、n.d.、not detected、未检出/未检测 → `ND`；nr、n.r.、no reaction、未反应 → `NR`；trace、tr、痕量 → `Trace`（大小写不敏感，空格点自动忽略）。
+- ScreeningView `setYield(r, raw, fkey)`（模板 emit 多传 `f.key`）：
+  - 文字：写进这一行 `entry.cells[fkey]`（临时表自己的，不改共享记录）→ `await saveNow()`；同时把对应 `yield_pct`（cond 或实验）写 null，避免旧数值还留在记录里。
+  - 数字/清空：若原来有文字覆盖就删 `cells[fkey]` 并 `saveNow()`，再写数字/null。
+  - invalid：toast「产率填数字，或 ND / NR / Trace」后 `load()` 还原显示。
+- `ScreeningTable` 的 `cell(f,r)` 在 `f.source==='yield'` 时优先读 `r.cells[f.key]`（数字仍走 autoValue，自动加 `%`）；文字不再拼 `%`。
+- 验证：临时新建 duplicate exp 399 + screening 51（避免动用户记录）：依次输入 nd → cell='ND', yield_pct=null；trace→'Trace'；NR→'NR'；77.5→cell 清空, yield_pct=77.5；空→null。DOM 和 API 一致，无 toast。51、399 已删并清回收站，48 没动。check 103 / types 0 / build 过。
+
+## 2026-12-19 筛选表：Variations 列正文试左对齐
+
+- 用户：「你先试试，然后这列左对齐会不会比较好」。
+- `ScreeningTable` 的 td 加 `is-var` class（`f.source === 'variation'`）；CSS `.sct-table tbody td.is-var { text-align: left; }` 盖过之前全局 tbody 居中；表头 th 保持居中，其它列不变。
+- 截图 /s/48：8 行 variation 文本左侧对齐，长条 "Pd2(dba)3 5 mol% · HFIP" 等不再居中散开。check 102 绿 / check:types / build 过。
+
+## 2026-12-19 筛选表：给单个实验加行脚注（extra footnotes 加 row 锚点）
+
+- 用户：「所以怎么对单个实验添加脚注」——之前 extra 脚注只能整表，挂不到具体一行。
+- 数据：`footnotes.extra[]` 可带 `row`（= rowKey `exp_id:cond`）。server PUT 保留 `row`（≤80），`sctFootnotes` 读出 `row`（无则 `''` = 通用），`saveFootnotes` 写回。
+- 入口：行右键新增「给这一行加脚注」→ `openRowFootnote(r)` = `openFootnotes()` + `addFnExtra(rkey(r))`；自动取下一个未用字母（如 `[c]`），草稿里该条 `row` 预选此行。
+- 弹窗：每条补充脚注增加 `<select class="sct-fn-anchor">`「通用（不绑行）/ 1 · SJ-2-62 · SJ-2-62a …」可改挂哪一行；弹窗宽 620→760，grid 列变 `96px 70px minmax(0,1fr) 155px auto`。
+- 表格：`ScreeningTable` 新增 `extraByRow`、`rowMarks(r)`、`rowMarkTitle(r)`；Entry 号后的 `.sct-base-fn` 改为显示 `rowMarks(r)`（基准的 `[a]` ＋ 本行脚注标，合在一起仍绝对定位，不挤数字居中）；表下 extra 脚注照常显示。
+- 验证临时 50（48 副本）：右键 348:1 → 菜单有「给这一行加脚注」→ 弹窗 anchor=`348:1`、默认 mark `[c]` → 填 text 保存 → API extra={mark:'[c]',text:'Only this experiment: isolated side product.',row:'348:1'} → DOM `348:1` entry = `2[c]`、348:0=`1[a]`、footer 有 `[c]` 说明；刷新仍在。50 已删，48 没动。check 102 绿 / check:types 0 / build 过。
+
+## 2026-12-19 筛选表：删掉写死的 Table caption；就地改名输入框改成随字宽的下划线
+
+- 用户截图：双击 A 后的输入框是一条大框；「输入框好看一点，如果用那个作为表名的话，那个标题就不需要了吧，删掉一个」。
+- **删掉一条标题**：`ScreeningView` 传给 `ScreeningTable` 的 `:index="1"` / `:caption="'Optimization of reaction conditions'"` 去掉 → ScreeningTable 顶部 `<p class="sct-cap">` 不再渲染（Table 1. + 英文表题 + 它上面的 [a] 上标都没了）；最上面的筛选表名（现在是「全显示」）保留为唯一表名；A/B 是分节名，基准 Entry 号的 [a] 和表下 [a] 脚注仍在。
+- **输入框样式**（`.sct-inline` group/field/entry、`.scr-title-input`、`.sct-nav-edit`）：去掉白底 + 四周方框 → `border:0; border-bottom:1px solid var(--line-2); border-radius:0; background:transparent`；聚焦只把下划线换 `--accent`。
+- 宽度随字数：各 inline input 加 `:size="Math.max(…, [...draft].length + 1)"`（group 1/field4/entry4/title4/nav4），CSS `width:auto`；不再是 min(300px) / 100% / 12em 的大框。
+- 验证：截图（临时 49 给 48 的副本、重新分了 2 组）双击 group 名 → 输入框只是「A__________」一行下划线、窄；caption 不在了；检查 49 已删，48 没动。check 102 绿 / check:types 0 / build 过。
+
+## 2026-12-19 筛选表：所有简单改名改成就地编辑（不再弹 prompt）
+
+- 用户：「简单改名这种为什么还要出弹窗，直接就地修改不好吗」。
+- 表名：`ScreeningView` 标题 h1 双击 → 原位 input（`.scr-title-input`，「改名」按钮也进同一状态）；Enter/blur 提交、Esc 取消；提交后照旧 `save()`+800ms 刷侧栏。`commitScreenRename`；已无 prompt 引用（prompt import 删了）。
+- 子表名（A/B）：`ScreeningTable` 新增 `editingGroup/groupDraft` + `beginGroupRename/commitGroupRename/cancelGroupRename`；双击 `.sct-group-name` 或右键「修改分组名」→ 原处 `<input class="sct-group-input">`；提交 emit `rename-group(sec, v)` → `ScreeningView.applyGroupRename` 写 `g.title`+save。
+- 字段名：表头「改」/ 右键「改字段名」→ `editingField` 表头文字变 `<input class="sct-th-input">`（多组时各 copy 同步）；提交 emit `rename-field(f,label)` → `applyFieldRename` 写 vars。
+  **顺带修了旧 bug**：`labelOf` 之前永远优先 `EN_LABEL[source]`，改字段名后看不出；现在 `labelOf(f) = f.labelCustom ? f.label : EN_LABEL[f.source] || f.label`，改名保存 `labelCustom:true`。
+- Entry 名：右键「修改 Entry 名」/ 双击 Code 里的条件名 → `.sct-entry-input`，emit `rename-entry(r,v)` → `applyEntryRename`（原逻辑写回记录 conds[i].label）；清空 = 默认名。
+- 侧栏表名：`ScreeningNav` 右键「修改表名」→ `.sct-nav-edit` input 就地改（Enter/blur 保存，Esc 取消），不再 prompt。
+- 验证临时 47（+46 误建的也删了）：titleInput true 且 dialogCount 0，标题保存；groupInput true，组名「第一组」保存且 DOM 更新；field input 2 份、改名 `labelCustom:true` 落盘、表头显示新名；双击 Entry 名出现输入、Esc 取消（没去改共享实验结果）；侧栏改名 input + save，nav/页面标题同步「侧栏改名测试」。46/47 已删，39 未动。check 102 绿 / check:types 0 / build 过。
+
+## 2026-12-19 筛选表：拖拽落点放宽 / 不跳；子表名可双击改；Yield 输入不再变色
+
+- 用户：「拖拽时候会跳一下；拖拽必须到某个下面，不然不换位置；里面的子筛选表也需要能修改名字；产率输入框学习一下其他的，不要变那个颜色」。
+- **拖拽不跳**：`.sct-row-ghost` 作为 ghost 自己的 tbody 唯一一行，会被 `.sct-table tbody tr:last-child td { border-bottom: 2.5px }` 命中多出一条粗线、高度比原行多 1px，改成 `.sct-table.sct-row-ghost tbody tr td { border-top:0!important; border-bottom:0!important }` 并显式 `ghost.style.height = r.height`（实测 ghost 行 39.296 = 原行 39.296）。真误碰边界时落点也加 110ms hold（pointdrag 的 hold）不再中线来回弹。
+- **拖拽落点放宽**：同组内按**拖动方向**——往下拖进下面一行任意位置=到它后面，往上拖=它前面（不再等过中线；原来向下拖下一行的上半区=before=原位，不换位）。跨组仍中线分 before/after。快照带 group+idx 判方向。
+  验证临时 45（39 副本，[375,374,348:0,348:1,348:2]）：把 375 拖到 374 的 top+3px（原来 before 不动）→ 亮 `.is-drop-after`，等 180ms 后松手 → API 顺序 [374,375,348:0,…]；base 保持 374。
+- **子表名**：A/B 那行 `sct-group-name` 加 `title="双击修改分组名" @dblclick="emit('rename-group',sec)"`，ScreeningView `@rename-group="renameGroup"`；原有右键「修改分组名」仍在。临时 45 双击 → 弹「分组名」prompt → 填「第一组」→ 数组更新、API 标题=第一组。
+- **Yield 输入框**：按 `.rtable input` 的经验——focus/hover 不再改底色/边线：`.sct-cell:hover{border-color:transparent}`、`.sct-cell:focus{outline:none;border-color:transparent;background:transparent}`（Yield 的两个 override 同改）；文字仍 ink 14px/600 居中，4.2em 宽。focus 实测 bg/border 全透明、color rgb(23,24,26)。
+- 45 已删；39 未动。check 102 绿 / check:types 0 错 / build 过。
+
+## 2026-12-19 筛选表：脚注可添加/删除；拖拽改手柄并照 pointdrag 经验升级
+
+- 用户：「怎么添加角注，能不能做完善一点……拖拽是要拖拽手柄，看一下之前的拖拽的经验把这边的拖拽优化一下」。
+- **脚注添加**：`sctFootnotes` 返回 `extra: [{id,mark,text}]`（老数据没有 extra = []）；server PUT 收 `extra`（≤30 条，mark≤40/text≤2000，空行滤掉；id 缺省 xN）。
+  - 弹窗底部「＋ 添加脚注」→ `addFnExtra()` push `{id:'fn'+时间, mark:下一个未用字母（默认 [c]）, text:''}`；每行右边「删除」`removeFnExtra(id)`；`fnDraft.extra` / `saveFootnotes` 落库；说明 `v-for` 排在 [a][b] 后面（`.sct-note-item`）。
+  - 弹窗小字：`在单元格文字里写 ^{[c]} 可在文字右上角标出该角标。`（`splitScript` 本来就支持 `^{…}`，可用来引用新脚注）。
+  - 验证临时 44：加脚注默认 `[c]`、填 `Determined by HPLC after 24 h.` 保存 → API extra 1 条、`.sct-note` 第 3 条显示 `[c] …`，刷新仍在；`sct-fn-hint` 显示。44 已删。
+- **拖拽手柄**：Entry 列内新增 `<button class="sct-row-grip" title="拖动排序">⠿</button>`（绝对定位在左、hover 变亮，不挤数字居中）；`@mousedown` 从 td 移到这个 button，td 不再可拖。
+  - 照 `pointdrag.js` 的经验重写：移动 ≥6px 阈；拖起来时克隆一张整行 table 作 `.drag-ghost.sct-row-ghost`（复制原 colgroup 保列宽）跟手 translate3d；**起拖几何快照**（不再 elementFromPoint 实时测，落点不因布局抖）＋滚动量补偿；目标行中线判 before/after，源行淡出、目标上下 2px 强调线（td inset box-shadow）；
+  - **边缘自动滚**：rAF 里距 scrollParent（.single）上下 64px 内每帧 ±16px，滚了重算 hit；`dragstart` capture 里 preventDefault（WebKit 原生拖救命门）；window blur/Escape 取消；body.is-row-reordering 禁选/抓cursor；结束清光 ghost、类、raf。
+  - 验证临时 44：按手柄拖（ghost 1、`is-row-dragging`、`.is-drop-before`、body 类都对）；348:2 拖到 348:0 前 → API 顺序 `375,374,348:2,348:0,348:1`；500 高视口边缘自动滚 0→511，松手后 body 类清掉、ghost 移除。44 已删；39 没动。
+- `check` 102 绿 / `check:types` 0 错 / build 过。
+
+## 2026-12-19 筛选表：按住 Entry 列数字拖动排序（拖到别组行上就归那组）
+
+- 用户截图圈 Entry 列：「这边需要支持排序」。
+- `ScreeningTable`：`td.sct-c-entry`（`title="拖动排序"`，`cursor:grab`）`@mousedown="startRowDrag(r,$event)"` → window mousemove / mouseup；
+  移动 ≥4px 才进拖拽；`document.elementFromPoint(...).closest('tr[data-sct-row]')` 找目标行，以目标行中线分 before / after；
+  class `.is-row-dragging`（行淡出）/ `.is-drop-before` / `.is-drop-after`（td inset 2px 强调线）；`body.is-row-reordering` 全程 grabbing + 禁选字。
+  （写的时候踩了 `rows.value` 在这个组件不存在，应 `props.rows`——不加这修会 mousemove 抛错、只亮拖拽不出落点。）
+- emit `reorder-row {from,to,after}`（rowKey = `exp_id:cond`）→ `ScreeningView.reorderRow`：splice 取出 → 找 target → 按 after 插回；
+  **目标行隔组时把这一行的 `group` 改成目标组的 group**（即拖到 B 组的行上就归 B 组，可跨组移动）；如果有组被搬空，从 `s.groups` 过滤掉；然后 `save()` + `buildStandards()`。
+- 验证（临时 42 = 39 副本）：组内把 375 拖到 374 上（before）→ 顺序 374/375 → 375/374，拖拽期间 `is-row-dragging` 1 个、dropBefore 1 个；
+  再把 375 拖到 348:2 之后（跨组）→ rows 顺序 374,348:0,348:1,348:2,375，375 group 变成 B 组的 id；API 落盘一致，A/B 分组仍在。42 已删，39 未动。
+- 排序前 `pinDefaultBases()`：把 base=null（= 默认第一行）的组，先固定成当前 baseRow 的 `{exp_id,cond}` —— 排序后基准不会跟着换人（临时 43 实测：A 组 base null→{374,null}，375 排到 374 前，基准仍在 374）；跨组把基准带走时原组 `screeningBaseRow` 会退回新的第一行。
+- `check` 102 绿 / `check:types` 0 错 / build 过。
+
+## 2026-12-19 筛选表：Yield 输入框收窄居中 + 输入字体跟表内正文统一
+
+- 用户截图 Yield 输入框（正在输入、宽度 100% 的整格大框）：「产率那边输入框改一下，然后字体都统一」。
+- `.sct-yield-in`：`width:100%` → `display:block; width:4.2em; max-width:100%; margin:0 auto`，文本仍居中；输入框仍只在 hover/focus 出边框。
+- 字体：`.sct-cell`（手填列 / Yield 都用的输入类）由 11.5px、400、`ink-2` → **14px、600、`ink`**，跟表里 `.sct-var` 的 14px/600 一致；
+  `.sct-yield-in` 也补了 font-weight:600 / color:ink；family 还是 `--sct-serif`（Times/Songti）。实测 input 14px 600 20.3px line-height，w 59。
+- 验证 1568×1044 截图；check 102 / check:types / build 全过。
+
+## 2026-12-19 筛选表：Yield 输入框内容居中；左侧筛选表右键加「合并到当前表…」「修改脚注」
+
+- 用户截图圈 Yield 列：「这边都需要居中对齐」，并说「侧边栏那个右键菜单处理一下」。
+- `.sct-table .sct-cell.sct-yield-in` 还写着 `text-align:right; width:74px`（td 虽然 center 但 input 自己覆盖）→ 改 `text-align:center; width:100%`；
+  实测 /s/39 的 yield input computed textAlign=center（td 90，input 62 在 content box 内居中），其它列不变。
+- `ScreeningNav` 的 `defineEmits` 扩为 `['changed','merge-request','footnotes']`；`onItemMenu` 里 `isActive = activeId===t.id`：
+  - active 的这一项右键多「修改脚注」→ `emit('footnotes')` → ScreeningView `@footnotes="openFootnotes"`；
+  - 不是 active 的另一项（且 activeId 非 0）右键多「合并到当前表…」→ `emit('merge-request', t.id)` → ScreeningView `onNavMerge(sid)` → `openMerge(sid)`（合并弹窗、来源预选好）。
+  - `openScreeningMenu` 加可选 `onMerge`（只有传了才出那条）。其余原来的：设置基准条件 / 取消全部基准 / 取消全部分组 / 修改表名 / 删除表 都在。
+- 验证：/s/39 侧栏 active 右键 = 设置基准条件 / 取消全部基准 / 取消全部分组 / **修改脚注** / 修改表名 / 删除表，点修改脚注开 `.sct-fn-edit`；
+  临时 41 作为另一张表时其它项右键出现 **合并到当前表…**，点后合并弹窗里的 radio 预选 41。41 已删，39 未动；check 102 / types 0 / build 过。
+
+## 2026-12-19 筛选表：分组分隔线跟表头顶线同一套（1px solid ink-2）
+
+- 用户：「这边线的粗细一致一点」——分隔线是 1px 但颜色 `line-2` 浅灰，看上去比每节表头的 1px 顶线（`ink-2` 深灰）细。
+- `.sct-group-row td { border-top: 1px solid var(--ink-2) }`（与 `.sct-subhead th` 的 border-top 完全一致；首节 `is-first` 仍无顶线；表头下 2px 中线和表尾 2px 粗线没动）。
+- 验证 /s/39：group 第二行的 border-top = `1px solid rgb(92,91,87)`，head 也是 `1px solid rgb(92,91,87)`；第一组 `0 none`。build 过 / check 102 绿。
+
+## 2026-12-19 筛选表：分组之间改实线
+
+- 用户截图圈了 A/B 之间的分隔线：「实线」。`.sct-group-row td { border-top: 1px dashed var(--line-2) }` → `1px solid var(--line-2)`；首节 `is-first` 仍无顶线。
+- 验证：/s/39 的分组头 computed border-top-style = `none` / `solid`（第一节不画、后面的节是实线）。`check` 102 绿 / build 过。
+
+## 2026-12-19 筛选表：脚注角标 [a]/[b] 和脚注说明都能自己改
+
+- 用户：「那个角标能自己设置和角标的描述」。
+- 数据：新列 `screenings.footnotes_json`（`ensureColumn`，TEXT `''`）→ `parseScreening` 的 `s.footnotes`；PUT 收 `footnotes`（`std` / `yield` 两组，mark ≤40、text ≤2000）→ 写 `footnotes_json`；`screeningPayload()` 带上 `footnotes`（之前漏了，前端改了存不进去，补上）。
+- 新 `src/lib/sctfootnotes.js`：`SCT_FN_DEFAULTS`（std mark `[a]`；yield mark `[b]` + 默认说明）+ `sctFootnotes(saved, grouped)` —— `mark` 空串 = 隐藏该角标、`text` 空串 = 不显示该脚注；没存过/没字段 → 沿用原来的默认英文，并保留 grouped 的「with each group」/「above」差别。
+- `ScreeningTable` 里所有 `[a]`/`[b]`（caption 上标、Entry 号旁、Yield/Selectivity 表头右上、表下脚注）都读 `footnotes.std / footnotes.yield`；`showStdFn` / `showYieldFn` = 有反应式/有单位列 && 说明非空；说明空则那一整条不显示。
+- 编辑入口：表头新「脚注」按钮 → AppModal（620px）：两行（标准条件 / 产率·选择性）= 名称 + 角标 input + 说明 textarea；由 `openFootnotes` 用 `sctFootnotes(... grouped)` 预填，`saveFootnotes` 写 `s.value.footnotes` → 600ms 后 PUT。表空白右键多「修改脚注」（`openScreeningMenu` 加可选 `onFootnotes`；`ScreeningNav` 的菜单不传所以不出现）。
+- 验证（临时 40 = 36 副本）：默认预填 `[a]` / 原文；把 std mark 改 `[†]`、text `Standard conditions: see the scheme above.`；yield mark 改 `[c]` → API footnotes 保存成功，刷新后 caption `[†]`、base `[†]`、表头 `[c]`、脚注文字全变；右键菜单有「修改脚注」。40 已删。`check` 102 绿 / `check:types` 0 错 / build 过。
+
+## 2026-12-19 筛选表：列头跟着每一节走（A → 标准条件 → 列头 → 数据行；B 同样）
+
+- 用户：「不能按照我给你的截图吗，就是表头放下来吗」——即分组时那块 Entry/Code/… 表头要下放到每组自己的反应式后面，而不是只在最上面一次。
+- `ScreeningTable` 模板去掉了一个全局 `<thead>`；在每个 `sections` 循环里（分组行 / 标准条件行之后、数据行之前）放 `.sct-subhead` 的列头行（`<tr class="sct-subhead"><th data-col=…>`）。
+  - 没分组（一张表）时也只是走这一个循环 → 上方截图里原样（caption → scheme → header → rows）。
+  - 分组时：A → 该组反应式 → 列头 → 数据 → 虚线 → B → 该组反应式（若有）→ 列头 → 数据 …；`thead` 不再是唯一表头，**CSS 的 `thead th` 规则扩到 `tr.sct-subhead th`**（居中 / 三线上下线 / padding / hairline、hover 的改/×、has-colw 的 white-space）。
+  - 列宽拖拽的 startColResize 改从 `th[data-col]` 取每列第一份（多组会重复表头）再测宽；不是 `thead th` 了。`.sct-table tbody tr.sct-group-row td {text-align:left}` 保住字母 A/B 在左。
+- 验证（1566×952）：/s/36 两节各自出现列头，A 的列头在第 1 行上方、B 的列头在 5 号行上方；`/s/32` 单表截图不变；临时 38（32 副本）拖 f-var 60px → `49/159/267/102/129/28 → 49/159/325/44/129/28`（总 734 → 现在 733.999? 不变），has-colw 生效，6 个 col。临时 38 和 `colw:sct38` 都清掉；32/36 没动。
+- check 102 绿 / check:types 0 错 / build 过。
+
+## 2026-12-19 筛选表：加「合并表」入口（一键并另一张已有表）；分组头 A/B 回左对齐
+
+- 用户：分组截图（A/B 居中）+「不是，这样好丑，还有为什么不能两张表合起来」。
+- 丑：上一轮 `tbody td { text-align:center }` 把 `.sct-group-row` 的 A/B 也居中了 → 加 `.sct-table tbody tr.sct-group-row td { text-align:left }`（比 `.sct-table tbody td` 更具体）→ 分组字母回到最左。组头仍 Times 斜体粗 14、虚线分节不变。
+- **真·合并表**：`ScreeningView` 表头新「合并表」按钮 → AppModal 列同 project 其他筛选表（标题 + 条数）→ 选一张 → `doMerge()`：
+  - `api.screening(src)` 后按 `screeningSections` 遍历来源的节；用 `exp_id:cond` 做 key 全局去重（重复行跳过，不覆盖目标的手填 cells）。
+  - 来源还有新行的节：新 group id、title 沿用来源、base 带过来（`none` 保留；来源基准行若在 fresh 里 → `{exp_id,cond}`；否则 base null 以新组首行为默认）。
+  - 目标原无 groups：先把原全部行收成 A 节（base = 原 screening.base），再接来源的组；新行 append；`await saveNow(); await load();` toast「已合并：新增 N 行，跳过 M 行重复」。
+  - 不删来源、不联动；「从此行起另起一组」仍保留（手动切/改）。
+- 验证（临时 37=32 副本，来源 36）：弹窗两条（5条 / 8条）→ 选 36 → 新增 1 行（311 SJ-2-15），跳过 4 行重复；37 变 9 行 2 组：原 32 的 8 行 base `{348,cond0}` + 来源 B 311 base `{311,null}`；基准上标 `1[a]` / `9[a]`；A/B computed text-align left。toast 内容正确。37 已删，**32 / 36 没动**。
+- `check` 102 绿 / `check:types` 0 错 / build 过。
+
+## 2026-12-19 筛选表：Entry 数字 + Code 列全加粗
+
+- 用户：「那边都加粗看着会不会更清晰一点」。
+- `.sct-table td.sct-c-entry { font-weight:600 }`（原来只有 is-base 那一行粗，`1` 粗、2–8 细，不一致）；
+  `.sct-table .sct-c-fix { font-weight:600 }`（编号、`· Entry 名`、记录标题 `.sct-title` 一起粗；文字照旧 ChemText）。
+- 1566×952 截图：Entry、Code 两列都统一到半粗；其余列 / 三线表 / 居中不动。`check` 102 绿 / build 过。
+- 同一轮用户问「就是[]这个角标呢」→ 也把 `[a]` / `[b]` 上标统一到 600、颜色 ink-3 → ink-2（`.sct-cap-fn` / `.sct-th-fn` / `.sct-note sup` / `.sct-base-fn` 四处；实测 6 个上标全 600）。
+
+## 2026-12-19 筛选表：Entry 数字自己居中（[a] 不再挤偏）、Code / 标题也走上下标
+
+- 用户截图圈了 Entry 列：「这边再调一下，然后支持上下标什么的，就是类似文献那个」。
+- 原因：`1[a]` 的 `[a]` 是居中文本的一部分，把这一行的数字往左挤了（2–8 行的数字在同一位置，只有 1 偏了）。修法：
+  Entry 数字包 `.sct-entry-no`（inline-block）+ `.sct-base-fn` 改 absolute（`left:100%`，不占文本宽度），数字中心回到 `centerDelta=0`（实测 1–4 行全部 0）。
+- 上下标还没铺到 Code 列：`sct-title`（如 `PhC3C-Pd-[cAdd]`）、`exp.code`、`condName` 现在也包 `<ChemText>`（仍用 splitScript；原来的 variation / 自动列保持）。
+  实测 `.sct-title sub` 8 个 → 都是 `C₃C` 的 3；`1[a]` 的 sup 位置正确，仍指向表下标准条件脚注。
+- `check` 102 绿 / `check:types` 0 错 / build 过；1566×952 截图核对数字对齐、下标出现。
+
+## 2026-12-19 筛选表：行内容全列居中；standard conditions 文字撤掉 → Entry 号旁 [a]
+
+- 用户截图圈了 Entry / Code / Variations：「行内容也要居中对齐吧，然后那个标准条件那个不要写题」。
+- CSS：`.sct-table tbody td { text-align: center }`；把之前的 `td.sct-c-entry` 左对齐、`td.sct-num` 右对齐都改 center；
+  `.sct-c-entry` 的 `padding-right: 22px` → 0（不然居中会偏），第一列 `padding-left:0` 保留。表头仍居中、三线表/行 hover 不变。
+- 基准：Variation 列里的斜体 `standard conditions` 文字删了（`.sct-base-flag` 的标签和样式都删）；基准改在 **Entry 号旁挂脚注上标 `[a]`**
+  （`.sct-base-fn`，title「基准条件」），跟表下原有的 `[a] Standard conditions are shown above; …` 对上。基准行的变化列回到 `—`。
+- 验证（1503×904，`/s/32`）：前两行 6 个 td 的 computed text-align 全 center；tbody innerText 不再含 `standard conditions`；
+  `.sct-base-fn` 1 个，文本 `[a]`；**check 102 绿 / check:types 0 错 / build 过**。
+
+## 2026-12-19 筛选表：文献感收尾（英文 Table 标题、斜体 standard conditions、黑体变化列）
+
+- 用户：「就这个筛选表做成类似文献的那种感觉」。
+- `ScreeningView` 的 caption → `Optimization of reaction conditions`（原来写死中文「条件优化」）；仍是 `Table 1.` 起头。
+- 基准行在 Variation 列里的棕色 `基准` 小标 → 衬线斜体 **standard conditions**（无底色无边框，像论文里的 standard conditions 一行）；
+  `.sct-var` 从强调色改 `var(--ink)` 600 字重（仍醒目，但黑白印刷感）；分组头字母改 Times 斜体粗 14px（原来 sans 10px）；
+  表内 baseline 上的彩色块全部去掉。
+- 「Table 1.」标题、脚注、表头还是三线表（细顶线 + 表头下粗线 + 表尾粗线）；行 hover 淡底保留（用户要求）。图见 /tmp/eln-sct-paper.png（临时截图）。
+- `check` 102 绿 / `check:types` 0 错 / build 过；`/s/32` 截图复核：标题英文，standard conditions 斜体出现在第 1 行，黑体变化列，sub 下标还在。
+
+## 2026-12-19 筛选表：多基准分节（大表套小表）+ 行/列/组右键 + hover + 下标 + 列宽拖拽
+
+- 用户：「筛选表可以大表套小表吗…合并到一起看，但是需要多个基准」「行要 hover」「行内容 / 表内容 / 其他内容右键菜单要变」「基准标记位置合理点」「化合物下标处理」「支持拖拽字段宽度」「不要再加口语化描述」。
+- **多基准 / 分节**：新列 `screenings.groups_json`（`ensureColumn`）= `[{id,title,base}]`；`entries_json` 每行加 `group` = 某节 id（`normalizeEntries` 保住它，GET 行带 `group`，PUT 收 `groups`）。老表 groups 空 = 原样（整表一个 `screening.base`）。
+  - `sctfields.screeningSections(screening, rows)` → 每节 `{key,title,base,rows,baseRow}`（本节自己的 `screeningBaseRow`；baseNull = 本节第一行；不设 = baseRow null）。`ScreeningTable` 用它算 `rowBase`，逐行 `autoValue(source, exp, 本节基准, ...)`；
+    `hasBase` = 有任意一节的基准，“不设基准”那一节的变化列输出 —、不画该组反应式；所有节都无基准才隐藏 Variation 列。
+  - 一个表一个 `<thead>`，一个 `<tbody>` 里插 `.sct-group-row`（叶子字母 A/B/C，虚线 `border-top:1px dashed` 只在非首节）和 `.sct-std-row`（该节的基准反应式，`stdSvgs` 按节 key 传，
+    `ScreeningView.buildStandards()` 逐节 `schemeParts(condModel(...))`，带 seq 防串）。`stdSvg` 单值版删除。
+  - 操作都走右键：行 →「设为基准条件 / 取消本组基准」「修改 Entry 名」「从此行起另起一组」（组首行 disabled；新组 base=null → 第一行是基准；组内行从该行到本节末尾）；
+    分组头 →「修改分组名」「设置本组基准」「取消本组基准」「并入上一组」；表空白 →「设置基准条件」「取消全部基准」「取消全部分组」「修改表名」「删除表」。
+    `screeningSections` 分节 + `newGroupId`；`ungroupAll` 回 `base = 第一组.base` 并清掉各行 `group`。
+- **行 hover**：`.sct-table tbody tr:not(.sct-group-row):not(.sct-std-row):hover td { background:#f8f5ef }`（基准行也 hover；分组头/反应式行不算）。
+- **右键按对象分流**：`ScreeningView` 的 `setPageMenu` 按 target 找 `tr[data-sct-row]`（`rowByKey`）→ 行菜单；`tr[data-group-id]` → 分组；`th[data-field]` → 列菜单（修改字段名 / 删除这一列）；
+  其他 `sct-detail-card` 内 → 表菜单。新的公用件在 `src/lib/sctmenu.js`（`openScreeningMenu / RowMenu / GroupMenu / FieldMenu`）；`ScreeningNav` 也换成同一套：它传 `flat`、分组前缀 `A · 2 · …` 的 rowLabel、`hasGroups`、`onUngroup`，改完 `emit changed` → `ScreeningView.load()`。
+- **基准标**：从 Entry 格挪到 Variation 列（基准行在变化列里显示小标 `基准`; 之前挤在行号下面还会换行）；`.sct-group-row` 首行无虚线上边。
+- **下标**：新 `src/components/ChemText.vue` 复用 `scheme.splitScript`（字母/右括号后的数字→`<sub>`，+/-→上标；`5 mol%` / `12 h` / `-78 ℃` 不动；`_{3}` / `^{2}` 可强制）。
+  `ScreeningTable` 的 variation 文字、自动列文字（投料等）包 `<ChemText>`；**input 里仍是原字符**（原生 input 不能混排，编辑时不处理）；数据/复制/导出不变。`Me3SiOTf`、`Pd(OPiv)2`、`P(Cy)3`、`Pd2(dba)3` 渲染 6 个 `<sub>`（/s/34 实测）。
+- **列宽拖拽**：`ScreeningTable` 自管，不走 `lib/colresize`（那边的 order 在创建时固定，字段会增删）；表头每列右侧 `.sct-col-grip`（hover 出竖线），`<colgroup>` 只在全部列都有宽度时用（`.sct-table.has-colw {table-layout:fixed}`）。
+  `mousedown` 时把当前 `thead th` 宽度全固化成 %，在相邻两个数据列间搬（最后一列吃左边，x 列不参与）；最小 44px。宽度存 uiprefs **`colw:sct<id>`**（`UI_PREF_KEY_RE` 放宽成 `colw:[a-z0-9_-]{1,40}`），1.2s 后同步。
+  实测（/s/34）：拖 f-var 右边界 70px → `35/181/267/102/129/20 → 35/181/325/44/129/20`（总 734 不变），`has-colw` 有、`<colgroup>` 6 列；刷新后宽度仍在，boot 的 `uiPrefs['colw:sct34']` 有值。
+- **文案规则**：AGENTS §5 加「界面文案（2026-12-19 用户定）」——别写无信息量 / 口语化说明；必要就图标 / hover title 或一句严谨事实，不复述按钮。顺手把 TlcBoard 弹窗里的长说明压成「拖框圈点；『主化合物』同步到筛选表 Yield。」、空态等改成短句；`这张表还是空的…` → `空表。点「加实验」添加行。`。
+- **其他页面右键检查**：`SpectraView` 的 `setPageMenu` 在 `openCtxMenu()` 后 `return false`，结果 `openPageMenu()` 又落回通用菜单把它覆盖（右键永远是「刷新当前列表…」）→ 去掉 `return false`，现在谱图库右键是「刷新谱图库 / 导入谱图… / 全部课题」。其余：/reagents（刷新试剂库 / 全部核对 / 检索站点…）、/trash（刷新回收站 / 清空回收站）、/list 和 /compounds 的卡片菜单都正常；通用页面菜单其余页仍在。
+- 验证：`check` 102 绿（新增 `screeningSections` 测试）/ `check:types` 0 错 / build 过；WKWebView 1440×900 实测 34（UI 拆组：3+5 行，两节各 1 基准、2 个 .sct-group-row、2 个 .sct-std-row、2 个基准标；B 组取消基准 → 标剩 1、B 组行变 —；
+  给 B 第 5 行设基准 → API base {370,1}、基准标移到第 5 行）/ 35（截图）/ 取消全部分组后 0 组、base 保留第一组、8 行）。临时 34、35 已删，`colw:sct34` 已从 ui_prefs 清掉；**32 没动（base {348,0}、groups []、8 行）**。
+
+## 2026-12-19 TLC 点板 → 弹窗（左选图、右画板；记录页只留一行）
+
+- 用户（截图 `/e/129` 第 2 页）：「不要这样竖着展开，或者就单独放置一页，或者用弹窗的形式」。
+- **记录页不再竖着摊**：`TlcBoard.vue` 只留一行 `.tlc-board-bar`（`TLC 点板` + `N 张图 · M 个点` + 「打开点板」按钮，仍 `noprint`）；
+  去掉 `open` / `isOpen` / `toggle` 和原来的 `.tlc-board-item` 列表结构。
+- 点开 **`AppModal`**（`width="min(920px, 94vw)"`、`:show-footer="false"`、自己的「完成」）→ `.tlc-dlg`：
+  - 左边 196px `.tlc-dlg-tabs`：每张 TLC 一条（`labelOf(shot)` + `N 个点`，当前项强调色底 / 边），点一下改 `activeId`；
+  - 右边 `.tlc-dlg-main`：只画 `activeShot` 一张（弹窗里 `.tlc-board-canvas` 240px 宽、`display:block;width:100%`，不然百分比 img 只有 78px；
+    原 inline 是 220px）；拖框 / 选 mark / 编辑条照旧，`:disabled="locked"` 照旧；`tlc-mark-edit` 撑满右栏；
+  - `openBoard()` 先挑「有圈的那张」，没有就第一张；`.tlc-dlg { max-height:82vh; overflow-y:auto }` 防小屏溢出；
+  - 提示那句话搬到弹窗最上面（`.tlc-dlg-hint`），记录页看不到；`.tlc-dlg*` 新 CSS 在 `10-tail`，旧 `.tlc-board-item` 那两条删掉。
+- 验证（WKWebView：`/e/129?p=2`，1440×900 与 1260×931）：记录页一行 bar、`.tlc-board-item` 0；弹窗 920×716；
+  5 个 tab，打开先落在有圈的；切 tab → `img.src` 换成 `/api/files/80`；
+  画板 240×542（1260×931），图片 rect 对齐；点 mark → 编辑条出现；拖框能出 `.is-draw`（不 mouseup，不写库）；
+  点「完成」→ overlay 消失。`check` 101 绿 / `check:types` 0 错 / build 过；`check:pages --id 129` 第 1 页 1003、第 2 页 865（无基线）。
+- ⚠ 验证过程里发现附件 79（SJ-2-15 的「1.和氢化环化对比」）多了一个无名圈：`{x:.6349,y:.2047,w:.275,h:.1126}`（整条记录变成 2 个点）。
+  没敢删——不确定是不是用户自己刚点的；若不是，请跟用户确认再回滚这一条 spots。
+
+## 2026-12-19 筛选表：右键接管 + 表头居中 + 变化列改文字 + 行尾 × 收起来
+
+- 用户（截图 `/s/32`）：「筛选表那边的右键菜单也接管一下，设置和取消基准，然后修改名字和删除……1 去掉、2 表头文字居中、3 文字不要胶囊、4 稍微改一下」。
+- **右键菜单**：新 `src/lib/sctmenu.js` 的 `openScreeningMenu(ev, { rows, baseNone, onBase, onNoBase, onRename, onDelete })`
+  →「设置基准条件」子菜单（每行 `3 · SJ-2-62 · SJ-2-62c`）/「取消基准」（已经 `{none:true}` 时灰掉）/「修改名字」/「删除」。
+  - 详情页 `ScreeningView` 用 `setPageMenu` **只在 `.sct-detail-card` 里**接管（onBeforeUnmount 解绑）→ 改 `s.value.base` + `save()`（600ms 防抖）+ `buildStandard()`；改名 / 删除复用原函数。
+  - 左侧 `ScreeningNav` 每个 `.sct-nav-item` 加 `@contextmenu`：先 preventDefault，再 `api.screening(id)` 取 rows → 同一个菜单；改基准 / 改名后 `load()` + `emit('changed')`，`ScreeningView` 收到同一张就重读；删当前这张 → `router.replace('/screenings')`。删表前确认。
+- **1 去掉**：详情页说明段（`.page-desc`）和「基准条件」下拉整块（`.scr-base*` CSS）删掉；基准只走右键菜单（「基准」小标的 title 写着「表上右键可改 / 取消」）。
+- **2 表头居中**：`thead th { text-align:center }` + `.sct-th { justify-content:center }`；隐藏的「改 / ×」`.sct-th-acts` 改
+  `position:absolute`（不参与 flex，以前会把 Yield 等表头挤偏 / 换行撑高）；Entry 表头补 padding 居中；产率 / 选择性的**数字**仍右对齐。
+- **3** 变化列不再用 `.sct-var-chip`：`varTokens.join(' · ')` 一段文字（`--accent-ink` 600 字重）；`.sct-var-chip` CSS 删。
+- **4** 行尾 × 平时 `opacity:0`，悬停这一行 / `focus-within` / `focus-visible` 才出现（`hover:none` 的设备仍显示）；
+  `.sct-c-x` 居中并收紧 padding（列宽 44 → 20）。
+- 验证（WKWebView 1440，`/s/32`）：6 个 th 的 text-align 全 center；3 个 `.sct-th-label` 中心偏差 0px；表头高 38；
+  `sct-var-chip` 0 个；正文右键 menu = 设置基准条件 › / 取消基准 / 修改名字 / 删除，子菜单 8 行，左侧 nav 右键同一套；
+  点第 3 条 → API base `{exp_id:348,cond:2}`、基准标到第 3 行；取消 → `{none:true}`、反应式没了、Variation 列消失、取消项 disabled；
+  选第 2 条还原 `{exp_id:348,cond:1}`。临时表 33：左侧菜单改名 → 标题 / 左栏 / 详情都变；左侧选基准 → `{exp_id:370,cond:1}`、
+  第 5 行带基准；取消、删除（确认框）→ 404、hash 回 `#/s/32`、临时表已删。原 32 恢复 base `{exp_id:348,cond:1}`，8 行。
+- `check` 101 绿 / `check:types` 0 错 / build 过（只改前端；未重启服务）。
+
+## 2026-12-19 TLC 点表 → **TLC 点板**：图上拖框圈点，一圈 = 结构 + 产率 + 归属
+
+- 用户：「这边不好，类似画板…可以圈定点的区域，然后圈定出来之后对应一个结构和产率」；
+  追问回答：「可以圈一行和圈单条」「从化合物库选，也可手填名字」。
+- 新组件 `src/components/TlcBoard.vue`（**替换掉上一轮那张 TlcSpots 字符表**，`TlcSpots.vue` 已删；
+  EditorView 里 `<TlcBoard :shots :columns="tlcEntryCols" :locked @change>`）。
+  每张 TLC 图可以展开当画板：**在图上用鼠标拖一个框** → 新增一条 mark；宽 / 高 < 1.5% / 1.2% 的误点不算。
+- `attachments.spots_json` 的 shape 换成：`{x,y,w,h,name,compound_id,yield,entry,main}`（x/y/w/h 是 0–1 归一化坐标）。
+  `server/lib/normalize.js` 的 `normalizeTlcSpots` 跟着改（坐标夹 0–1 四位小数；无效框丢掉；yield 0–100 一位小数；
+  entry = null 或下标；main 0/1；name ≤80；compound_id 可空），`fill/refreshAttachments/saveNow` 的
+  `decorateAttachments` 把旧 shape（没有 x 的 `{name,main,ys}`）过滤掉。
+- 选中一圈 → 图下面一块编辑条：结构（**名字输入 + 从化合物库 select**；库里按名字 / 编号匹配就带 compound_id，
+  显示 34px 结构缩略图，查不到就只留手填名字）；产率（数字，%）；**归属** select：
+  `整行（全部 Entry）` / `Entry 1..n`（用 cond.label 或默认 Entry 名；`tlcEntryCols` 现在无条件组时返回 `[]`）；
+  「主化合物」checkbox；「删掉这一圈」。图上 mark 的画法：1.5px 强调色框 + 选中红框 + 左上角小签（`★ 名字 · 55%`）。
+- 同步（`EditorView.syncTlcMainYield`）：主化合物那圈——
+  归到某 Entry → `conds[i].yield_pct = yield`；**整行 → 所有 conds 同值**；无条件组的记录 → `fields.yield_pct`；（再 notify 自动保存）。
+  `normalizeTlcSpots` 测试改成新 shape。`check` 101 绿 / `check:types` 0 / build / 服务重启。
+- 实测（临时副本 397 + 上传 TLC 图；398 = API 直接写的已存圈点）：拖框 → mark 位置 `20% / 29.75% / 35% / 20.02%`；
+  name「产物点」+ yield 55 + 归属 Sj-2-64a + 主 → API conds `[55,null,null]`；改「整行」→ `[55,55,55]`；
+  从化合物库选 1 号 → name 丙炔基氨基环丁酮 / compound_id 80 / 结构图 `/api/compound-files/292`；
+  398 reload 后 mark 位置、tag「★ 产物点 · 42%」、name / yield / entry=1 / main / 结构图都对。无 console 报错。
+  临时记录已删（18 实验 / 0 回收站；用户 14:50 建的 screening 32 没动）。
+- ⚠ 记住：改这个板块时页面上的 `page` 可能在**第 1 页**（`.sheet-p2.is-hidden`），在隐藏页里
+  `getBoundingClientRect()` 是 0×0 —— 要测画板得用 `/#/e/:id?p=2`（或先切到第 2 页）。
+
+## 2026-12-19 条件筛选页改两栏：左栏 = 我的筛选表列表，右边 = 直接看筛选表
+
+- 用户（截图是旧 /screenings）：「这个要不就放在侧边栏吧，然后内容区就直接放筛选表」。
+  追问后：「左侧栏就直接是筛选表吧，然后内容区就是筛选表的内容部分」。
+- 新组件 `src/components/ScreeningNav.vue`（`.listpane`）：标题「条件筛选」+「＋ 新建筛选表」+
+  我的筛选表列表（title / N 条 · M 列；当前那张 `aria-current` 虚线圈）；点一项 → `/s/:id`；
+  新建走 ExpPick → createScreening → 跳 `/s/<新 id>`。
+  ⚠ `api.screenings(project)` **直接返回数组**（不是 `{items}`）；写成 `d.items` 导致左栏空、也不跳（踩过）。
+- `ScreeningsView` 重写：`.panes.sct-panes` = `<ScreeningNav>` + 空壳内容；onMounted 有筛选表就
+  `router.replace('/s/<最新>')`，没有就一句提示（store.project 变了也照做）。
+  **原来这页的「我的筛选表整张摊开 + 下面条件组卡片列表（存成筛选表 / 收成平行组）」整块撤掉**（按用户：左栏只放筛选表）。
+- `ScreeningView` 外面套 `.panes.sct-panes`（左边 `<ScreeningNav :active-id="id">`）；改名后 800ms 让 nav reload；
+  删除后回 `/screenings`（自动跳到剩下一张 / 空页）。
+- CSS 09-screening：`.sct-nav*` 列表项（白卡 + 投影、当前态虚线圈）、`.sct-panes > .single { min-width: 0 }`。
+- 验证（临时 screening 30 / 31，挂了 370 / 348，验完删；screenings 回到 0 张，与用户截图一致）：
+  `/screenings` → 自动 replace 到 `#/s/31`（最新），左栏 2 项、当前项 aria-current=true、右面 Table 1 内容；
+  点第 2 项 → `#/s/30` 标题 / 当前项切换；点「新建筛选表」弹 picker；删光后 /screenings 显示空提示。无 console 报错。
+  `check` 101 绿 / `check:types` 0 错 / build 过。
+
+## 2026-12-19 TLC 点表（一张 TLC 图一张表）+ 筛选表 Yield 列直接填
+
+- 用户：「产率可以在这边添加…或者可以弄一个 tlc 对应一个表格，然后内部是对应化合物点的产率」。
+  追问确认：行 = 化合物点（自己设，不自动识别）；列 = 这条板上的泳道 / 对应 Entry；格子填产率；
+  「主化合物」那一行按列同步到筛选表 Yield；主要给试反应 / 条件筛选用，原来的结果块产率留给原料。
+- 数据：`attachments.spots_json` 新列（db `ensureColumn`），`[{name, main, ys:[50,30,…]}]`；
+  `server/lib/normalize.js` 的 `normalizeTlcSpots`（name ≤80、ys 夹 0–100 留一位小数、空 = null）；
+  `PUT /api/attachments/:id` 收 `spots`。
+- UI：新组件 `src/components/TlcSpots.vue`（记录页 TLC 区下面，`noprint`）。每张 TLC 图一行摘要
+  （图注 / 文件名 + N 个点）→ 点开是点表：化合物点名输入；列 = 条件组每个 Entry 的名字
+  （`cond.label || entryName 默认格式`；没条件组的记录就一列「产率 / %」）；每格产率；「主」radio；＋加点 / × 删点。
+  改一下 debounce 500ms → `api.updateAttachment(id, { spots })`。
+- 同步（`EditorView.syncTlcMainYield`）：主化合物那行 `ys[i]` → `conds[i].yield_pct`；
+  没条件组的记录 → `fields.yield_pct`；然后 notify()（autosave）；筛选表 `autoValue('yield')` 本来就读这个字段。
+- 筛选表 Yield 列：`editable` 时从只读 span 改成 input（`sct-yield-in`，衬线 14px 右对齐），
+  `@change` → `ScreeningView.setYield(r, val)`：cond 行 → 读整条 experiment、改 `conds[cond].yield_pct`、PUT `{conds}`；
+  记录行 → PUT `{yield_pct}`；然后 `load()` 刷表。`ScreeningTable` 加 emit `yield`。
+- ⚠ 坑：`saveNow()` 的响应 `exp.value = { ...exp.value, ...e }` 里的 attachments 是原始行（带 spots_json、
+  **没有 spots 数组**）→ 自动保存一次后 TLC 点表就变回「0 个点」（reload 实测）。修：saveNow 之后
+  `exp.value.attachments = decorateAttachments(e.attachments)`；`fill` / `refreshAttachments` 也过同一个
+  `decorateAttachments`（JSON.parse spots_json → spots 数组）。
+- 验证（临时副本 395 / 396 + 临时筛选 29，验完已删，18 实验 / 0 回收站）：395（3 cond）列 = `Sj-2-64a/b/c`；
+  加点 / 名「产物点」/ 50,30,20 / 设主 → API conds yield_pct `[50,30,20]`、spots_json 存住；reload 后又显示
+  `产物点 / 50,30,20 / 主=✓`；筛选表里 Yield 显示 50 / 30 / 20，把第一格改 66 → API cond yield 66。
+  396（无 conds）列 = 「产率 / %」，填 42 设主 → 记录 `yield_pct=42`。370 没动（yield 仍 null，spots_json ''）。
+- `check` 101 绿（新增 normalizeTlcSpots 1 条）/ `check:types` 0 错 / build 过 / 服务重启过（db 加了列）。
+
+## 2026-12-19 换页回来保留视图状态：主滚动容器的 scrollTop
+
+- 用户（截图是 /list 表格视图）：「在切换页面的时候视图状态需要保留」。
+- 查：表格视图 / 排序 / 搜索词 / 分类状态筛选 / 列宽本来就留着（store / uiprefs；实测点进记录再后退，`table0=true`、
+  排序列还是 `日期 ↓`、搜索框值还在）。**只有主滚动容器（`.editor` / `.single`）的 scrollTop 回了 0**——
+  滚动在内层容器上、window 不滚，vue-router 的 scrollBehavior 管不到。
+- 改法：新增 `src/lib/scrollkeep.js`，`router.js` 末尾 `installScrollKeep(router)`：
+  `beforeEach` 用（还是旧页面的 DOM）读 `.editor` / `.single` 的 scrollTop 记到 `from.fullPath`；
+  `afterEach` 后 setTimeout(0) 试放回，每 60ms 一次、最多 2.5s（等异步内容把页撑起来），
+  放上了或用户一滚轮 / 一碰屏就停（不与用户抢滚动）。
+- 实测（WKWebView）：/list 表格滚到 388 → 点记录（/e/375）→ 浏览器后退 → `scrollAfterBack=388`（之前 0），
+  表格视图 / 排序 仍在；/e/370 滚 300 → 去 /list → 后退 → `scrollBack=300`。无 console 报错。
+- `check` 100 绿 / `check:types` 0 错 / build 过（前端改动，服务不用重启）。
+
 ## 待办（2026-12-15 交接，下一轮从这里起）
 
-- **变量签要「拼多一点」**：用户要的是侧边栏实验卡片上那句改动文案别只写 `[A]`，
-  写成带组分的形式（照他的原话「更换 Add 什么的」）。做法：服务端 `server/index.js:817`
-  拼 `reagent_sig` 的那段，`'[' || trim(r.variable) || ']'` 改成带 role 的
-  （`[A·添加剂]` 或英文简称 `[A·Add]`，名字用同 exp_id + 同 role 的非变量行）；
-  `src/lib/expDiff.js` 拼「改：X」的地方同步。三处文案要一致：侧边栏卡片 / 条件筛选项 / 筛选表。
+- ~~变量签要「拼多一点」~~（2026-12-14 已做：`换添加剂 3 个`，三处文案统一，见下条）。
 - **核对加冷却（只给自动核对）**：`reagent_lib.checked_at` 3 天内且状态没变就不再请求；
   **用户手动点「核对 / 查 MW」不算冷却，永远真去查**（`force` 那条路保持现状）。
 - **「移除 XXX」= 0 当量**（用户定的语义）：变量格里填「移除 xxx」时，把投料表里那一行按 0 当量处理
   （用量显示 0 / 划掉），不是只在文字上写一句。
-- **变量候选下拉删掉**：那个「本槽已有 / 试剂库」的候选菜单用户说没必要；保留**双击名字弹结构卡**就行。
-- **变量签「拼多一点」**（上一节第一条，两件事分开做：卡片文案带组分、候选菜单删除）。
+- ~~变量候选下拉删掉~~（2026-12-14 已删，见下条交接）。
+
+## 2026-12-19 筛选表：变化列做醒目小签 + 可设基准条件 / 不设 + 详情页整块卡片
+
+- 用户（截图是 /s/28「Table 1. 条件优化」）：「这边的条件变化明显一点」「筛选板内容区弄成卡片形式」「支持自己设置基准条件或者不设置」。
+- **变化列**（`ScreeningTable` + `sctfields`）：
+  - 以前只有整记录行跟第一行比；条件组行（cond）只写自己的槽值（`Pivalic acid 2.0` / `Pd(OPiv)2 0.1 · P(Cy)3 0.4`，还不折 %）→ 跟别的行口径不一致。
+    现在**所有行都跟基准比**：新增 `condModel(exp, cond)`（变量槽按 cond.vars/varEq 换进去、字段变量按 label 换）→
+    `variations(condModel(base), condModel(cur))`。例：选 SJ-2-62a 当基准后，64b 那一行变成 `HFIP · P(Cy)3 40 mol%`，64c 变成 `HFIP · Pd(OPiv)2 20 mol% · P(Cy)3 40 mol%`。
+  - `variations` 的当量比较改用 `eqNum`：`10%` 和 `0.1` 是同一个当量，不再当改动（修掉 64b/64c 多冒的假 `Pd(OPiv)2 10 mol%`；`eqSame` 只按数值）。
+  - 渲染：每个变化拆成 `.sct-var-chip` 强调色小签（font-weight 600），基准行 / 没变化显示 `—`；Entry 列挂「基准」小标；
+    `rows` 的 `:key` 补上 cond（同一条记录几个条件时不再撞 key）。
+- **基准条件**：`screenings.base_json` 新列（`ensureColumn`）：NULL = 老口径（第一行）/ `{exp_id,cond}` = 自己选的 / `{none:true}` = 不设。
+  - 详情页多一个「基准条件」下拉（`不设基准` + 每条 entry）。**不设** → 不画标准条件反应式、隐藏 variation 列（5 列 → 4 列 + ×）；
+    选某行 → 上面的「标准条件」反应式按那一行的 `condModel` 重画（选 SJ-2-64a 后箭头变成 Pd2(dba)3 5 mol% / P(Cy)3 20 mol% / CsOPiv 10% / HFIP 2.0 eq）；
+    表格里那一行有「基准」标。默认没设过（base null）还按第一行，和以前一样。
+  - 服务端：`/api/screenings/:id` 的 reagents SELECT 补 `variable`（原来没查这个字段 → condModel 换不动槽、全判 same）；
+    `parseScreening` 出 `base`；PUT 收 `base`（null / {none:true} / {exp_id,cond}）；列表接口的 `screening()` 也带着 base。
+  - ScreeningsView 列表的作用式也按 base 行（condModel）画。
+- **卡片**：详情页整块内容（标题 + 描述 + 基准下拉 + 表）套 `.page-card.sct-detail-card`。⚠ **别叫 `.scr-card`**——
+  `01-base.css` 里已有同名卡片（横向 flex）样式，撞过一次：标题 / 选择器 / 表格横着铺开、表格被挤出屏幕。
+- 验证（WKWebView，/s/28，验完把 base 复原成 null）：默认 base=第一行、8 行 13 → 12 个 chip（修 eqSame 后）、基准标在 Entry 1；
+  下拉选第 4 条（SJ-2-64 cond0）→ API `base={exp_id:370,cond:0}`、base 标移到 Entry 4、`stdText` 变 `Pd2(dba)3 (5 mol%), P(Cy)3 (20 mol%)…HFIP (2.0 eq)`；
+  选「不设基准」→ API `{none:true}`、chips 0、列数 6→5、`hasStd=false`；再 PUT `{base:null}` 复原。
+  无 console 报错；`check` 100 绿（新增 condModel / screeningBaseRow / autoValue 相对基准 / eqNum 同值 4 条）/ `check:types` 0 错 / build 过 / 服务重启。
+
+## 2026-12-15 Entry 默认名字可以设格式（{code} / {n} / {letter}）
+
+- 用户：「可以设置默认格式吗」。以前变量行没起名时写死 `Entry N`；现在全局一个格式（uipref `entryFmt`，默认
+  `Entry {n}`），占位符：`{code}` 实验编号、`{n}` 序号（从 1 起）、`{letter}` a、b、c…（26 以后 aa、ab…）。
+  比如 `{code}{letter}` → `SJ-2-64a` / `SJ-2-64b`。
+- 设置位置：`设置 › 05 记录页 → 变量行的 Entry 默认名字 → 默认名格式`（输入框 `@change` 保存，清空 = 回默认）。
+  纯函数在 `src/lib/entryname.js`（`entryName` / `entryLetter`）；`sheetprefs.js` 的 `entryNameFmt` 走
+  uiprefs（`UI_PREF_KEY_RE` 加了 `entryFmt`）。
+- 读取方：`EditorView.entryDefault(row)`（输入框默认值 / title / 「打回默认 = 存空」判断）、
+  `ScreeningTable.condName`、导出 Markdown（`experimentToMarkdown` 新参数 `entryFmt`，两条导出路由从
+  `readUiPrefs()` 读；`server/export.js` 有一份同套的 CJS 版本——服务端引不到 ESM）。
+  自己起过名字的行（`conds[].label`）不受影响。
+- 实测（临时副本 393，验完已删，18 实验 / 0 回收站 / 筛选表 1 张）：设置页改成 `{code}{letter}` →
+  本地 + 服务器 uiPrefs 都是 `{code}{letter}`；清掉临时行 label 后 Entry 显示 `SJ-2-65a/b/c`
+  （默认值聚焦仍全选）；导出条件组同样 `SJ-2-65a/b/c`；临时筛选表 `.sct-cond` 是 `· SJ-2-65b`。
+  测完把格式恢复默认 `Entry {n}`。
+- `check` 96 绿（新增 entryname 2 条 + 导出 1 条）/ `check:types` 0 错 / build 过 / 服务重启过。
+
+## 2026-12-15 Entry 名字：修编辑体验（草稿 / 输入法）+ 导出 / 筛选表也能读到
+
+- 用户：「再优化一下，还有点问题，然后就是确保这些能被读取」。
+- **编辑**（`EditorView`）：原来 `:value` + `@input` 直接绑 `c.label`——
+  ① 清空名字时当场跳回默认「Entry N」，想删掉重打会吃字；② 中文输入法组字时每次 input 都写模型，`:value`
+  会把候选词冲掉；③ 自定义名字聚焦也全选，改一个字就得重打。现在：编辑期走草稿 `entryEdit`（聚焦开始、
+  失焦 / 回车 `onEntryCommit` 落回 `c.label`，中间清空不跳默认；输入时照旧实时存，关页不丢），
+  `compositionstart/end` 期间不写模型；只有显示默认值时才 `select()`。
+- **读取**：
+  - 导出 Markdown（`server/export.js`）：`eqText()` 修当量列——`5%` / `10%` 这类带 `%` 的值以前被
+    `num()` 读成空（370 导出投料表催化剂 / 配体 / 碱当量全是空白），现在原样出来，`0.1` 按页面口径折 `10%`；
+    新增 **`## 条件组`**：每行 Entry 名字（`label` 或 `Entry N`）+ 各变量槽的值 / 当量 + 产率 / 选择性 / 质量 / 备注
+    （不写出来，变量行的当量在投料表里是空的，导出就读不到）。
+  - 筛选表（`ScreeningTable`）：编号后 `· N` 有名字时读条件名（`· 基准`），没名字回落 `· N`。
+    API 里 `cond_value` 早就带着 label，只是前端没用。
+- 实测（临时副本 392 + 临时筛选 26，验完已删，18 实验 / 0 回收站 / 筛选表 1 张）：
+  默认值聚焦选中 7 字、自定义名字聚焦光标 (8,8) 不全选；清空时框里空着、失焦回 `Entry 1`；
+  模拟组字 `jizhun` 中间态不进模型、compositionend 落 `基准`，API labels `["","基准",""]`；
+  370 导出条件组三行（`Sj-2-64a` / `Entry 2` / `Entry 3`）+ 投料表 `5% / 20% / 10%`；
+  临时筛选表里 `.sct-cond` 显示 `· 基准`。
+- `check` 93 绿（新增导出 2 条）/ `check:types` 0 错 / build 过 / 服务重启过（export 是服务端）。
+
+## 2026-12-15 变量行的「Entry N」可以自己起名字（存在 conds[].label）
+
+- 用户：「就这个 entry 可以自己设定名字吗」。原来变量行第一格写死 `Entry {{ i + 1 }}`，
+  `conds[].label` 只有「没开变量（自由写法）」那一支才显示。
+- 改法（`EditorView`）：**开了变量时**第一格改成 input，值 = `c.label || 'Entry N'`，
+  空着 / 打回默认写法「Entry N」按空存，自定义写进 `c.label`（服务端 `normalizeConds` 本来就保留 label ≤200）；
+  聚焦全选；打印 / 导出读 input 的 value，所以默认的「Entry N」也印得出来（不是靠 placeholder 灰字）。
+  未开变量的自由写法行不受影响。
+- CSS（10-tail）：`.var-idx-in` 9.5px mono、无内边距；默认显浅灰（ink-4），自定义深一点（ink-2）。
+- 实测（临时副本 391，生产 4780）：3 行初始 `Entry 1/2/3`；第 1 行改成 `A`（class `is-custom`）、
+  第 2 行打回 `Entry 2`、第 3 行改成 `基准`；自动保存后 API `conds[].label = ["A","","基准"]`，
+  刷新页面仍是 `A / Entry 2 / 基准`，控制台零报错。临时记录已删（18 实验 / 0 回收站）。
+- `check` 91 绿 / `check:types` 0 错 / build 过。
+
+## 2026-12-14 抬头「温度 / 湿度」输入自动带单位（20.4 → 20.4 ℃、24 → 24%）
+
+- 用户截图圈了抬头表格里的温度 `20.4`：「这边自动带单位」。
+- 改法（`EditorView.ambientStored(key, raw)`）：纯数字补单位——温度 `${n} ℃`、湿度 `${n}%`；
+  已经是带单位 / 非数字（`rt`、`干燥`）的原样。用在三处：`@blur` / `@change` 归一、`fill()` 读记录时归一
+  （老记录 `20.4` 一打开就显示成 `20.4 ℃`）、`payload()` 落库前归一（下次保存就写成带单位）。
+  没往输入框里塞固定后缀小字——抬头格很宽，单位直接跟在数字后面（跟用量 / 条件文本一个读法）。
+- 实测（临时副本 390，生产 4780，验完已删，18 实验 / 0 回收站）：初始显示 `20.4 ℃` / `24%`；
+  输 `25` → 失焦 `25 ℃`，输 `50` → 失焦 `50%`，API 存 `"25 ℃"` / `"50%"`；
+  `rt` 原样、清空为空；控制台零报错。374 的库值未动（仍是 `20.4` / `24%`，打开即显示带单位）。
+- `check` 91 绿 / `check:types` 0 错 / build 过。
+- 同一轮用户问的「操作 / 现象自由写」「按单条记录开关板块」：用户说「算了，还是保持目前这样吧」——没做。
+
+## 2026-12-14 催化剂 / 配体当量：纯数字直接按 mol%（20 → 20%）
+
+- 用户：「所以 20 和 30 不能直接变成百分比了吗」。上一条只把 `<1` 的折百分比，`20` / `30` / `40`
+  还是按 20 / 30 / 40 当量算（催化剂 20 eq、mmol 4.0 明显不对）。
+- 规则：`normalizeEqInput(v, role)`（`reagent.js`）——**只对 `催化剂` / `配体`**（含别名 `lig` / `ligand`）
+  且是 >1 的纯数字 → `20%`（`round(x,3)`）；已带 `%`、≤1（`0.2` 就是 20%）、别的组分（碱 / 添加剂 / 试剂…）
+  一律不动：实测碱 `2` 还是 `2.0`、HFIP `3` 还是 `3.0`（这些组分常有 1.2 / 2 / 3.5 当量）。
+- 用在：变量格失焦 `onVarEqBlur`；`fill()` 读记录时归一（老数据里的纯数字也按百分比显示）；
+  `payload()` 落库前归一（打开就会把老纯数字存成 `%`）；`onVarPicked` 试剂库默认当量也过一遍；
+  投料表 `ReagentTable.onEq()` 同一规则（跟变量格保持一致）。
+- 全库扫过 18 条：催化剂 / 配体里纯数字 >1 的只有 370 的变量格 `20` / `30` / `40`；其它组分的 1.2 / 1.6 / 2 / 3.5 不受影响。
+- 实测（临时副本 388 / 389，生产 4780，验完已删，18 实验 / 0 回收站）：变量格加载显示
+  `5% / 20%`、`20% / 30%`、`10% / 35%`，mmol 分别 0.01/0.04、0.04/0.06、0.02/0.07；输入 `25` 失焦变 `25%`
+  （mmol 0.05）、`45` → `45%`（0.09），API 已存 `%`。投料表催化剂 `10%` → 打 `20` → `20%`（mmol 0.04），
+  配体 `20%` → 打 `30` → `30%`（0.06）。控制台零报错，370 只读核对未改。
+- `check` 91 绿（新增 normalizeEqInput 用例）/ `check:types` 0 错 / build 过。
+
+## 2026-12-14 变量格当量改不动 + 报 `undefined.length`：`applyNumeric` 传错参数（事件 vs target）
+
+- 用户报：「当量改完还是不变，点击的时候就有这个报错 `Cannot read properties of undefined (reading 'length')`」。
+  两个症状是同一处：`EditorView.onVarEqInput()` 写成 `applyNumeric(ev, '%')`。
+  `applyNumeric(el)` 期望的是**输入框元素**，它先读 `el.value`，事件对象上没有这个属性 →
+  下一行 `el.selectionStart ?? before.length` 在 `before.length` 上崩（报错其实是打字触发 `input` 时出的）。
+  崩在 `setVarEq()` 之前，所以 `varEq` 从来没被改写；失焦 `notify()` 触发重渲染，输入框又按旧值画回 `5%`。
+- 改法：`applyNumeric(ev.target, '%')`（跟 `ReagentTable.onEqInput` 一致）；其余 14 个调用点本来都是 `ev.target` / `el`。
+- 实测（临时副本 387，生产 4780）：输入 `15` → 失焦变 `15.0`；API `conds[0].varEq.Cat = "15"`；
+  输入 `5` → `5.0`；控制台零报错。dev 5173 同样验过；临时记录已删（18 实验 / 0 回收站）。
+- `check` 90 绿 / `check:types` 0 错 / build 过。
+
+## 2026-12-14 变量格当量格：跟投料表同一套格式化 / 输入清洗
+
+- 用户截图圈了 Entry 2 的当量 `10`：同一列里上面是 `5%` / `20%`，这里却是 `10` / `20`——
+  变量格的当量格**只显示原文**，没走投料表的 `eqDisplay()`。
+- 改法（`EditorView`）：新增 `varEqText(row, ph)`，规则照抄投料表 `eqDisplay`：
+  带 `%` 的原样；`0<x<1` 写百分数（`0.1` → `10%`）；其余一位小数（`10` → `10.0`）；
+  有 `varEqEditing` 标记（聚焦那格）时留原文，避免边打边变光标乱跳。
+  输入走 `onVarEqInput()` → `applyNumeric(ev, '%')`（只留数字和 %，跟 `onEqInput` 一样），失焦再 `notify()`。
+- 实测（SJ-2-64 副本，3 条 Entry）：显示从 `5% / 20%`、`10 / 20`、`20 / 40` → `5% / 20%`、
+  **`10.0 / 20.0`**、**`20.0 / 40.0`**。
+- **注意语义没变**：`10` 就是 10 当量（mmol 2、用量 0.6173 g），投料表也是这个口径；
+  10 mol% 要写 `10%`（或 `0.1`，会显示成 `10%`）。要「不带 % 的 10 自动当 10%」得另说——
+  那样跟投料表不一致，没做。
+- `check` 90 绿 / `check:types` 0 错 / build 过；临时记录验完删干净（18 实验 / 0 回收站）。
+
+## 2026-12-14 变量格：槽标签 [Cat] 挪到名字后面，名字框与投料表左缘对齐
+
+- 用户：「不能 [] 和试剂名分开吗，试剂名对齐上面」。上一版把 `[Cat]` 放在名字**前面**，名字输入框
+  被顶到右边（758），跟投料表的试剂名输入框（724）差 34px。
+- 改成：`CondCand` 在前、`[Cat]` / `[L]` 小签挪到名字**后面**（`.var-val` 里顺序调换），
+  多槽时 `.cond-cand` 最大宽 150 → 104px，给小签留位置。
+- 顺手修：`.sheet .rtable tr.rt-var .var-vals { align-items: center }` 这条特异性更高，
+  把 `.var-vals.is-multi { align-items: flex-start }` 盖掉了——第二行名字被居中偏了 6px。
+  补一条 `.sheet .rtable tr.rt-var .var-vals.is-multi { align-items: flex-start }`。
+- 实测：投料表试剂名输入框左缘 **724**，变量两槽的名字输入框也都是 **724**；
+  `[Cat]` / `[L]` 小签在 847（名字后面）。
+- 临时记录验完删干净（18 实验 / 0 回收站）。`check` 90 绿 / `check:types` 0 错 / build 过。
+
+## 2026-12-14 回退「Entry 并进名字格」：改成压窄组分列（变量名字仍对齐试剂列）
+
+- 上一条把 Entry 并进了名字格（colspan 2），结果变量名字框**跑到「试剂」列外面**（跨到组分列），
+  用户圈了「试剂」列：变量名字得跟投料表的试剂列**对齐**。
+- 现在：**撤销并格**（`td.var-idx-cell` 回来，名字格 colspan 1 / 6），改**压窄 `c-role` 列**：
+  06-v2.css 里最后生效的那条 `.c-role { width: 66px }` → **56px**（实测 48px 时组分输入框
+  clientWidth == scrollWidth 刚好贴边，56 留余量，不截「Base」）。
+- 量到：组分/Entry 列 91 → **78px**，试剂列左缘 733 → **721**，投料表名字格和变量名字格
+  **都是 721**（对齐）；变量行 Entry 字 9px 贴左，名字从 758 起。列数还是 9。
+- 之前那条「当量右对齐」保留（`justify-content: flex-end`，右缘 1046）。
+- `check` 90 绿 / `check:types` 0 错 / build 过；临时记录验完删干净（18 实验 / 0 回收站）。
+
+## 2026-12-14 变量行：Entry 并进名字格（往左挤）+ 当量/数值右对齐投料表
+
+- 用户：「那个 [Pd] 框什么的可以向左一点，积压一点 entry，然后其他对齐上面投料表」。
+- 查下来两处：
+  ① 变量行的 Entry 单独占一整格（投料表「组分」列宽 91px），名字框压在「试剂」列上（左缘 733）。现在
+  **把 Entry 1 并进名字格**：`td.var-name-cell` colspan 1→2（字段变量 6→7）、删掉 `td.var-idx-cell`，
+  名字格左缘 733 → **642**；Entry 小字（`.var-idx-inline`，9px / 间距 0）贴着名字框，名字从 696 → **687** 起。
+  列数还是 9 格（grip + 2 + MW/当量/mmol/用量 + 说明 + ×）。
+  ② **当量输入框没右对齐**：`.var-eq-pair` 是 flex 容器，`justify-content` 默认 `flex-start`，
+  52px 的输入框挤在格子左边。加 `justify-content: flex-end` 后输入框右缘 **1046**，
+  跟投料表当量输入框（970→**1046**）对齐；MW 文字右缘 **964** 跟投料表（**964**）本来就对得上。
+- 验证：临时记录（SJ-2-65 副本）量到的就是上面这些数；`.rt-var` 高 57px、2 行都对。
+  验完删干净（18 实验 / 0 回收站）。`check` 90 绿 / `check:types` 0 错 / build 过。
+
+## 2026-12-14 变量行对齐投料表：说明格补 note + 「核对」挪进说明格
+
+- 用户：「字段尽量和投料表那边对齐，还有核对那些按钮什么的，也要和投料表那边的行为一致」。
+- 量过一次列宽：变量行的 9 格跟投料表**逐列对齐**（组分→Entry、试剂→名字、MW、当量、mmol、用量、说明、×），
+  所以问题不在列宽，在**说明格缺东西**：
+  ① 投料表 `td.note-td` 是「note 输入框 + 右侧一颗核对」；变量行原来没有 note 输入框，核对还在名字格里；
+  ② 现在补：`row.c.note` 输入框（`input.note-cell`，跟投料表同一个 class），核对按钮挪进说明格——
+  多槽时每槽一颗、按槽竖排（`.var-chk-line`），单槽时跟投料表一样绝对定位在说明格右侧；
+  ③ 核对浮层（`ReagentCheck.vue`）本来就是同一张 `.check-menu`（密度 / 固液 / 按 PubChem 重查 / 去试剂库），
+  挪过来后它的定位锚点也变成说明格（`.var-note-cell { position: relative }`）。
+- 原来说明格里那颗「查 MW」（`var-look`，只在单槽 + 缺 MW 时出现）去掉了——投料表的说明格没有这颗按钮；
+  缺 MW 时后台仍有自动查（`varRows` 的 watcher → `lookupVarName`），核对浮层里也有「按 PubChem 重查」。
+- 实测（临时记录 2 槽）：`.rt-var .note-check` 4 颗（2 行 × 2 槽），点第一颗弹出
+  `Pd2(dba)3 MW 915.70 密度 按固体记（不折体积） 形态 固体/液体 按 PubChem 重查 去试剂库`；
+  `input.note-cell` 在。验完删干净（18 实验 / 0 回收站）。
+- `check` 90 绿 / `check:types` 0 错 / build 过。
+
+## 2026-12-14 变量格多槽：松一松（「感觉有点挤」）
+
+- 用户贴了 [Cat] + [L] 两槽的截图：「这边稍微优化一下，感觉有点挤」。
+- 改动（纯排版，逻辑没动）：
+  ① 当量列**去掉 `[Cat]` / `[L]` 标签**——名字那一行已经有同样的标签了，并把 `cond-eq` 从 46px 放到 52px；
+  ② 行高：`.var-numline` / `.var-eq-pair` 1.55 → **1.85**，`.var-vals.is-multi` gap 1 → **3px**，
+  `.var-eq-pair + .var-eq-pair` 加 3px 上边距，变量行 `td` 内边距 2 → **4px**；
+  ③ 两槽时一行 Entry 高约 **57px**（原来更紧），MW / mmol / 用量 / 当量 四列各自两行、跟名字对齐。
+- 量到：`.rt-var` 2 条、第一条高 57px；cells 对齐正确（915.7 / 280.43、0.01 / 0.04、0.0092 g / 0.0112 g）。
+  临时记录验完删干净（18 实验 / 0 回收站）。`check` 90 绿 / build 过。
+
+## 2026-12-14 变量格对齐投料表（续）：逐槽双击出卡、每槽一行数值、单击不弹候选
+
+- 用户：「就是相当于原来的行挪到了下面…逻辑不要变，然后单击什么的就不要那个窗，就是要双击的那个窗」
+  「上下双击的时候出来的是一个框」。
+- 三条改动：
+  ① **单击（聚焦）不弹候选**：`CondCand.onFocus` 什么都不做，只有真的在打字才出 `.cmp-pick`
+  （跟投料表 `onNameInput` 那条路一致）。
+  ② **双击绑到每个槽的框上**：`.var-val @dblclick.stop="openVarCard(row, v.ph)"`，双击 `[Cat] Pd2(dba)3`
+  出 Pd2(dba)3 的卡、双击 `[L] P(Cy)3` 出 P(Cy)3 的卡（以前是 td 上一颗 dblclick，多槽时永远出第一个）。
+  td 上那颗去掉了；自由写法那个 input 自己挂 `openVarCard(row)`。
+  ③ **每槽一行数值**：`varSlotInfo(c, slot)` 按槽算 MW / 当量 / mmol / 用量（跟投料表同一套
+  `derive` / `amountText`，**role 用这一槽自己的组分**——配体 / 催化剂不按密度折体积，跟 `VOLUME_ROLES` 一致），
+  `varRows.slotInfos` 给模板，多槽时 MW / mmol / 用量 三格各按槽竖着排一行（`.var-numline`），
+  以前多槽时这三格是「—」。
+- 实测（临时记录，两槽 [Cat] + [L]）：`Pd2(dba)3 915.7 / 0.01 mmol / 0.0092 g`、
+  `P(Cy)3 280.43 / 0.04 mmol / 0.0112 g`；单击变量格 `.cmp-pick` 数 0；双击第一槽出
+  `C51H42O3Pd2 · MW 915.73`、第二槽出 `C18H33P · MW 280.43`。验完删干净（18 实验 / 0 回收站）。
+- `check` 90 绿 / `check:types` 0 错 / build 过。
+
+## 2026-12-14 变量格输入行为对齐投料表名字格（候选下拉改回来）
+
+- 用户：「这边的行为需要和投料表那边单元格的一致，之前弄错一个会话去改动了」。
+  指的是我之前那轮把 `CondCand` 削成了光板输入框（「候选菜单删掉」）——**那是误删**，投料表名字格
+  是有候选下拉的，变量格也该有。
+- 现在 `CondCand.vue` 自己弹 `.cmp-pick`：
+  - 候选 = 化合物库（按名字 / 编号）+ 「用过的试剂」（同一份 `compoundDict()` / `reagentDict()`，跟投料表一个来源）；
+    同组分（这一槽是配体 → 配体）排前面，最多 8 条；结构缩略图 + 编号 / 用过 + 名字 + 分子量；
+  - 打字出、失焦 / 点外面收；↑↓ 选、Enter 选、Esc 关；Enter 会 `stopPropagation`，别让外层「回车退出」先跑；
+  - 双击出结构卡（`.cmp-pop`）还是原来那套。
+- **顺带修一个类名撞车**：`10-tail.css` 里对照页留下的全局 `.cmp-pick` 胶囊样式跟投料表候选下拉的
+  `.cmp-pick` 同名，会把下拉压成 `inline-flex`、把**名字那一列挤没**（实测下拉只剩「用过 / MW …」）。
+  对照页早撤了，那条死样式删掉（`.cmp-picks` / `.cmp-pick-title` / `.cmp-pick-x` 在模板里全无引用）。
+- 另外注意到**另一个会话**在同一时间给变量格加了 `ReagentPick.vue` / `ReagentCheck.vue`
+  （「从试剂库选一个 / 核对」两个按钮 + `onVarKeydown` 键盘行为），`HISTORY` 里没记——我**没动**它们，
+  这次只补了「候选下拉 + 对齐」。
+- 验证：临时记录（复制 SJ-2-64）里在变量格打 `Pd` → 下拉 2 条（`Pd2(dba)3 MW 915.70 · 催化剂`、
+  `Pd(OPiv)2 MW 308.67 · 催化剂`），名字可见；点外面 / 失焦收；验完删干净（18 实验 / 0 回收站）。
+- `check` 90 绿 / `check:types` 0 错 / build 过。
+
+## 2026-12-14 变量可以同时开好几个（不再「一次只筛一样」）
+
+- 用户：「如果我要同时改两个条件怎么办」。以前是硬规则——`onReagentVarToggled` / `toggleFieldVar` 会把
+  别的变量收掉，`condVars` 也只取第一个槽。现在放开了：**几个变量同时开着，互不打扰**。
+- 改法：
+
+  - `condVars` 按「先投料行（表里顺序）→ 再字段变量」全部返回；`onReagentVarToggled` / `toggleFieldVar`
+  不再收别的变量。新开的槽会把该行的「标准条件」值补进**每一行**（`seedVarSlot`）。
+  - 变量头每个槽一颗 `[L] ×` 胶囊，点 × 只取消这一槽（`dropVariable(ph)`，值也从各行里摘掉）；
+  只有一个槽时取消才收掉空候选行（`pruneOrphanConds` 逻辑没动）。
+  - 每行名字格里每槽一个输入框、前面带 `[L]` / `[A]` 标签，多个变量时**一格一行**（`.var-vals.is-multi`）；
+  当量那列每个试剂类槽一个输入框（`[L] 20%` / `[A] 2.0`）。
+  - 多个变量时 **MW / mmol / 用量 显示「—」**（一行两种物质，没法只算一个数）；单个变量时跟以前一样算。
+  - 双击出结构卡：多槽时取第一个有值的。
+  - 新变量占位符用 `freeVarSlot()` 挑一个没被占的（同角色第二行不会也叫 `[A]`）；
+  **同角色新行不再自动继承变量**（`inheritedVar()` 恒返回空，否则会撞槽）。
+- 注意：连开 3 个时，变量行会变高（每槽一行），反应式上会同时写 `[Cat] [L] [A]`；
+  侧栏/条件筛选的「改了什么」会同时列出几条（`换配体 2 个、换添加剂 3 个`）——这是数据的真实样子。
+- 验证：临时记录上通过 UI 点了「设为变量」加出第二、第三个槽，3 行 Entry 的输入框 / 当量都对
+  （`[Cat] [L] [A]` → `Pd(OPiv)2 10%` / `P(Cy)3 20%` / `Pivalic acid 2.0` 等）；验完删干净（16 实验 / 0 回收站）。
+- `check` 90 绿 / `check:types` 0 错 / build 过。**前端改了，build 已同步**。
+
+## 2026-12-14 结果块：候选表整张拿掉，回到一行产物
+
+- 用户接着上一条：「或者说就是直接去掉这个表格」。理由是**条件已经在上面的「变量」块里一行一条写着了**，
+  这张表把同一批 Entry 又复述一遍、四列全空，看着像没加载完。
+- 关法：`ResultBlock` 里加 `const CAND_TABLE = false`，`candMode = computed(() => CAND_TABLE && …)`。
+  **要回来只改这一行**（模板、`cands` prop、`rollup()` 都还在，没删）。候选的逐条质量 / 产率**仍存在
+  `conds_json` 里**，只是暂时没有界面入口了。
+- 顺手修：单行那套的「质量 / g」占位原来**写死成 `2.3975`**（不知道哪一版留下的，灰字看着像已经填了数），
+  改成 `—`。
+- 结果块现在是一行：`产物名称 | 性状 | 产物 MW | 质量 / g | 产率 / % | dr·ee`（+ TLC 列，有板的时候）。
+- 验证：临时记录里 `.res-table.is-cand` 数到 0、`.res-table` 就 1 张、一行 8 格；验完删干净（16 实验 / 0 回收站）。
+
+## 2026-12-14 结果块：删掉「理论产量 … g（x mmol）」那一行
+
+- 用户：「就下面这个可以删除吗」——指的是结果块最底下那行复述。删了：数和算式本来就在表里
+  （质量 → 产率 / `base_mmol × 产物 MW`），这行只是把同一个数又说一遍。
+- **只保留一种情况**：称到的质量 > 理论产量（`info.over`）时冒一行红字警告——不然会算出一个 >100% 的产率还没人发现。
+  「不计产率」那句也一并没了（表头那颗 `∅ / 不计` 开关本身就说明了状态）。
+- 单行模式（非候选表）同一条 `res-note`，所以两边都清掉了。
+- 验证：临时记录里 `.res-note` 数到 0、表格到 Entry 3 就结束；验完删干净（16 实验 / 0 回收站）。
+
+## 2026-12-14 结果块候选表：四格占位统一成 `—`
+
+- 用户又贴了那张表：「这边可能需要改一下」。看上轮改过头了——把 `自动` / `> 20:1` 两个冒充数据的占位删掉之后，
+  一行只剩**两颗**横杠（质量、备注），中间 产率 / dr·ee 两格空着，看起来像表格缺了东西。
+- 改成四格都是 `—`（`placeholder="—"`，`.rtable input.n` 右对齐）：
+  `Entry 1  Pivalic acid · 2.0 eq    —  —  —  —`。
+- 注意：**别再加回 `自动` / `> 20:1`**（那两行灰字看着像已经填了数，上一轮就是为这个删的）；`—` 读作「空」是安全的。
+- 验证：复制 SJ-2-23 成临时记录截图（三行都是 `[—] [—] [—] [—]`），验完 `DELETE` + 清回收站，回到 16 实验 / 0 回收站。
+
+## 2026-12-14 试剂库：变量格里的试剂也算「用过」
+
+- 用户圈了 `Dcpf` / `Pivalic acid` 两行：「这边没有显示用量」。查下来不是折算列没算，而是**这两条只出现在变量格里**
+  （`conds[].vars`），以前保存记录时只登记投料表那几行 → `reagent_uses` / `reagent_variant_uses` 里没有它们，
+  所以用法小签空着、次数 0、在用 0、最近使用「—」，看着像没用过。
+- 改法三条：
+  ① 保存记录时把条件组里的值也走一遍 `touchReagentLib`（新函数 `touchCondVarUses()`，从 `conds_json`
+     取 `vars` + `varEq`，角色用「变量槽 → 投料行里 `variable` 相同的那个角色」）——于是小签变成
+     `20%×1` / `2×1`、次数 1；
+  ② 「在用 / 最近使用」原来只查 `reagents` 表，改成 `IN_USE_SQL`：**投料表里有这一行 或 条件组里写着它**
+     （`json_each(conds_json, '$.vars')`，JSON1 带 `json_valid` 兜底，48 行量到 2 ms）；
+  ③ 老记录一次性回填 5 条（SJ-2-8 两个配体候选、SJ-2-23 三个添加剂候选），并在 `server/db.js` 里加了
+     **幂等迁移 `migr:condvar_uses`**，以后从备份恢复也能自愈。
+- 结果：`Dcpf` 次数 1 / 在用 1 / 最近使用 SJ-2-8 2026-11-10；`Pivalic acid` 次数 1 / 在用 1 / SJ-2-23 2026-12-10；
+  试剂库顶部「当前在用」22 → **25**。
+- 注意口径：`used`（次数）是**历史累计**（`reagent_uses` 只在删库条目时清），`live`（在用）是当前还有几条记录用着；
+  两者不一致是正常的（比如 TsOH 次数 2 / 在用 0，那两条记录已删）。
+- `check` 90 绿。服务端改了，重启过 4780。
+
+## 2026-12-14 试剂库：进库就把信息查准，固/液判对
+
+- 用户：「进入试剂库的话，必要信息需要查询好，然后就是固体和液体需要正确，不要出现后期需要频繁修改的情况」。
+  照着查了一圈，真正的病根有五个，逐个修掉：
+- **① 中文名根本查不到**（甲苯 / 苯甲醛 → 12 秒后 miss）。改两处：
+  `LAB_ALIAS` 补了常见中文俗名（苯甲醛 / 甲苯 / 二氯甲烷 / 四氢呋喃 / 乙酸乙酯…）和 Buchwald 配体
+  （`RuPhos` / `SPhos` / `PCy3` / `PPh3`），**按名字查时先翻成英文再敲 PubChem**（中文名它基本不认，
+  英文名那条能一次把 MW / 熔点 / 密度 / 性状全带回来）；含中文的名字，备用源顺序改成
+  **Wikidata 先、OPSIN 后**（OPSIN 只认系统命名，拿中文去问必然白等 7 秒）。实测甲苯 / 苯甲醛 **1.5 s 出结果**。
+- **② Wikidata 会认错「包含查询词」的条目**：查「苯甲醛」第一条给的是「4-羟基苯甲醛」（C7H6O2，MW 122），
+  差 16。现在要求**标签或别名跟查询词完全相等**才收，否则宁可 miss——错数会一路进投料表的用量，比查不到糟得多。
+- **③ 「查不到」被写进 30 天缓存**：一次网络抖动就把 DCM 存成 miss，之后每次都要手点重查（这就是「频繁修改」的主因）。
+  现在只缓存**查到的**结果；顺手清掉了 `.cache/lookup/` 里 64 条历史负缓存。
+- **④ 固/液判定只有熔点一条证据**，PubChem 不给熔点的（P(Cy)3 / TsNH2）一律默认成液体。改成按证据强弱：
+  **熔点 → 性状那句（`Crystalline powder` / `Clear colorless liquid`，`descPhase()`）→ 溶剂默认液体 → 否则「未知」**。
+  判定未知时**不写密度**（结晶密度折体积就是 TsCl 4.29 g → 3.22 mL 那个老坑），新条目未知存 `NULL`，
+  界面上是虚线框的「?」，点一下就能定；表头多了「固液待定 N 个」。
+- **⑤ 核对会把已经对的值来回翻**：HFIP 手头是 1.62，PubChem 给 1.46，每核一次就翻一遍。
+  现在**已经有数、新数又差 >15% 就不覆盖**（只当细化：差 15% 以内才写）；手动点「核对」（`force`）是显式意图，照写。
+  另外「查不到」的条目只要库里已有 MW 就不再显示 `!`。
+- 顺带：**自动核对放宽**到「没核过就核」（以前还要求这一行没填 MW，于是填了 MW 但固液没查的永远停在待核对）；
+  1–2 个字符的名字不自动查（PubChem 会把 `Ho` 认成钬、写出 164.93 的假 MW）。
+- **溶剂密度常识表**（`SOLVENT_DENSITY`，20 条）：DCM / 甲苯这种 PubChem「实验性质」那一节是空的，
+  查不到密度投料表就只能写克；只在联网一条密度都没给、且确认是液体时才用。
+- **数据侧改完的样子**（27 条）：DCM 83.95→**84.93** + ρ1.3255；甲苯补上 92.14 / ρ0.8623；苯甲醛补 106.12；
+  RuPhos 456.54→**466.63**（原来被认成一条磷连二硫化物，MW 差 20）；P(Cy)3 280.4→280.43 且**改成固体**；
+  TsNH2 从 `miss`→ok 且固体；Cs2CO3 / TsCl 清掉了固体上残留的结晶密度；CsOPiv、Pd(OPiv)2 标成固体
+  （查不到熔点，PubChem 也没有它们）；删了 5 条垃圾条目（`Ho` 钬 164.93 / `Pd` 钯 / `ZZ-FP` / `ZZ-FP2` /
+  `临时-缩写缓存测试`，都不在任何记录里）。
+  **现在：27 条 = 11 固 / 16 液 / 0 未知，无缺 MW，液体无缺密度，表头「都核对过了」。**
+- 验证：`check` 90 绿 / `check:types` 0 错 / build 过；接口逐个核过（`/api/lookup` + `/api/reagents/verify`），
+  `/reagents` 在真 WebKit 里量到 11 个「固」签、0 个「?」。**服务端改了，重启过 4780**（不设 `ELN_OPEN`）。
+
+## 2026-12-14 组员行「改了什么」：`[L]` / `[A]` 改成「换配体 2 个」
+
+- 用户截图圈了组员行上两颗光秃秃的签（`[L]`、`[A]`）：「这边拼出来的有点简陋」。这正是交接待办第一条。
+- 现在变量行（投料表里 `variable` 有值的那一行，签名里是 `[A]` / `[L]` 占位符）写**角色 + 候选数**：
+  `换配体 2 个` / `换添加剂 3 个`；只有一个候选就只写 `换添加剂`；当量也变了才尾巴带 `3.0 eq`。
+  反方向（基准在筛、这条固定成某个试剂）写 `固定添加剂 HFIP`；变量被撤掉写 `不筛添加剂`。
+- **三处文案一起改**（待办要求一致）：
+  ① 侧栏中栏列表 `src/lib/expDiff.js` 的 `listDiff`；
+  ② 条件筛选页 / 筛选表 `server/index.js` 的 `diffItems`（`varChangeText()`）；
+  ③ 文献式筛选表 `src/lib/sctfields.js` 的 `variations`（`varMapOf()` 认变量行，`nCands` 数候选）。
+- **候选数从哪来**：列表 SQL 加了 `cond_count`（`CASE WHEN json_valid(e.conds_json) THEN
+  json_array_length(e.conds_json) ELSE 0 END`），两条查询都要加——`listExperiments`（侧栏）和
+  `listGroupTables`（条件筛选）；筛选表那边用的是完整 exp，直接数 `cur.conds.length`。
+  **JSON1 万一不可用会退成 0**，那就只写「换配体」，不会报错。
+- 实测（真 WebKit + 真接口）：侧栏与条件筛选页都是 `换配体 2 个`（SJ-2-8，cond_count=2）、
+  `换添加剂 3 个`（SJ-2-23，cond_count=3）；`check` 90 绿（新加 6 条：4 条 listDiff、2 条 variations）。
+- **服务端改了 SQL，必须重启 4780**：`kill` 旧进程 + `NODE_OPTIONS=--disable-warning=ExperimentalWarning
+  node server/index.js`（不设 `ELN_OPEN=1`，别再弹一个浏览器窗）。重启后 tailnet 那条监听照旧起来。
+
+## 2026-12-14 外部库站点 +2：化源网、麦克林（ChemicalBook 中文页）
+
+- 用户：「站点多一点，chemicalbook，化源网什么的都可以加上」。原表 5 家（PC / CB / NI / TC / CAS），
+  现在 7 家。
+- 新加的两家**都在真 WebKit（`jsrun` 改一版支持 await）里试过才加**——这行的规矩是「别只看 curl 状态码」：
+  - **化源网**：`https://search.chemsrc.com/api/search?keyword=<CAS|中文名|SMILES>&source=chemsrc&page=1`
+    （首页那个搜索框是 POST 表单，做不了链接；搜索域名是 GET）。三种标识都实测能落到化合物页：
+    `75-98-9` → 「三甲基乙酸_MSDS_用途_密度_CAS号【75-98-9】_化源网」，
+    `1504-58-1` → 「3-苯基-2-丙炔-1-醇_MSDS_密度_沸点…」。
+  - **麦克林**：SPA 的客户端路由就是 `/search/<关键词>`（`https://www.macklin.cn/search/1504-58-1`
+    → 标题「1504-58-1 - 搜索结果 | 麦克林试剂」）。
+- ChemicalBook 顺手分了个页：**中文名走 `Search.aspx`（中文搜索页）、英文名 / CAS 走 `Search_EN.aspx`**，
+  两个页面都实测 200 且有结果。
+- 站点一多，化合物页那行（左栏只有 148px）flex 换行会剩一个孤儿（`CAS` 单独一行），
+  改成 **4 列网格**（`.cmp-lookup-links`，`grid-template-columns: repeat(4, max-content)`）：
+  量到盒子 111×35，两行是 `PC CB 化源 麦克林` / `NI TC CAS`。
+- **试过但没加的**（都记在 `lookup.js` 的注释里，免得下一轮再试一遍）：化工百科 chembk（这台机器连不上，
+  curl 000、WKWebView 卡在加载）、摩贝 molbase（搜索是 POST，且 WAF 跳 `key.molbase.com` 挑战页）、
+  960 化工网（搜索参数不是 GET，`?keyword=` 一律 0 条）、盖德 guidechem（404）、
+  阿拉丁 aladdin-e / 毕得 bidepharm / Ambeed（搜索要 POST 或 404）、Sigma-Aldrich（区域 Access Denied）、
+  百度百科（安全验证 403）、维基百科（连不上）、ChemSpider / eMolecules（404）。
+  另外复核发现 **TCI 现在连 WKWebView 也吃 Access Denied**（以前 curl 403、浏览器能开），先留着不删。
+- `check` 84 绿 / `check:types` 0 错 / build 通过，4780 已同步；化合物页 `/c/94` 量到 7 个链接、地址都对。
+- 顺便把教程里那句站点清单（`lib/tours.js`）和 AGENTS 的 `LOOKUP_SITES` 那条一起更新了。
+
+## 2026-12-14 变量格双击 = 投料表那张结构卡；候选菜单删掉
+
+- 用户：「条件那边的试剂双击改成这样，然后就是条件那边的试剂单击就会消失，这个解决一下」
+  （截图两张：①双击现在弹的是居中的模态「Pivalic acid / 取消」；②想要投料表里双击 dioxane 出来的那张小卡）。
+- **双击改成那张卡**：`EditorView` 里删掉 `structModal` + `showStructByName`（居中 AppModal，点背景就关、
+  还得摸「取消」），换成 `varCard` + `openVarCard(row)`——**模板直接复用 `.cmp-pop` 那套 class**
+  （`td.var-name-cell` 本来就有 `position: relative`，卡片落格子下面，220×172）。挂库的化合物走
+  `/api/compound-files/:structure_id`，没挂库的按名字查 SMILES（`nameInfo`）再本地画（`svgDataUri`），
+  查不到就写在卡里 `hint`（不弹空卡）。`varCardSeq` 防「连着双击两条、慢的那次回来盖掉新的」。
+- **单击不再弄没东西**：关卡的入口只有两个——卡右上角 `×`、或点别处。点卡片本身 / 点那几何名字格都不关
+  （挂在 `closeMenus` 那个捕获阶段 click 里，跟投料表 `.cmp-pop` 同一个口径）。**验证**（真 WebKit，
+  `jsrun` 改一版支持 await）：单击 → 没有菜单、光标进框、值不动；双击 → `.cmp-pop.var-pop` 出来，
+  `Pivalic acid / 2,2-dimethylpropanoic acid / C5H10O2 · MW 102.13 / PubChem`，结构是本地 SVG；
+  换库里的名字（`丙炔基氨基环丁酮`）→ 编号 1 / `C27H29NO2S · MW 431.6` / 图走 `/api/compound-files/292`；
+  点格子卡还在、点页面别处才关。
+- **候选下拉（`CondCand` 那个「本槽已有 / 试剂库」菜单）删干净**：用户早说过没必要，上一轮
+  `98fc87fe` 用 `v-if="open && active.length"` 停用——`active` 这个变量根本不存在，模板一渲染就抛
+  `Cannot read properties of undefined (reading 'length')`，于是 `56633343` 又回退了。
+  这次直接把组件削成「一个 `.cond-in` 输入框」（`role` / `cands` / `pick` 三个 props 和 `pickCondCand` 一起删，
+  `10-tail.css` 里 `.condc-*` 那三十行也删）。**单击 = 只放光标**。
+- **那次控制台报错不是本子的**：截图左下角那串 `Cannot read properties of undefined (reading 'length')`
+  来自 `https://unpkg.org/.../reference-frontend-*.js`（浏览器插件），跟 4780 无关；本子自身的报错要认
+  `127.0.0.1:4780` 的 assets。`check` 84 绿 / `check:types` 0 错 / `build` 通过，4780 已同步。
+- 验证用的是临时记录（复制 `SJ-2-23` → `SJ-2-24`），验完 `DELETE` + 清回收站，库里回到 15 实验 / 12 化合物。
+
+## 2026-12-14 结果块「一行一个候选」：把灰字占位清掉、条件列写成人话
+
+- 用户贴了候选结果表（Entry 1/2/3 三行）：`[A] Pivalic acid · 2.0 | — | 自动 | > 20:1 | —`，
+  说「这边看看怎么优化」。那一排 `— / 自动 / > 20:1 / —` **全是 placeholder**——
+  三行都写「自动」「> 20:1」，看着像三行都填过产率和选择性，其实一个数都没有
+  （跟 `CondRow` 那次「placeholder 长得跟真值一样」是同一个坑，这是第二处）。
+- 改了三样：
+  ① **条件列**（`EditorView.condWhat`）：只开一个变量槽时不写 `[A]` 前缀（每行都一样＝噪声）；
+  当量走 `eqLabel()`（唯一出处，`2.0 eq` / `20 mol%`），0 当量写成 `HFIP（不加）`
+  （用户定的语义：0 = 这条不加进去，`· 0` 读不出来）。
+  ② **dr / ee 那格**去掉 `> 20:1` 占位（灰字冒充数据，最容易被误读成「三条都测了 >20:1」）。
+  ③ **产率那格**去掉 `自动` 占位；「填了质量就自动算 / 能手填」这句话挪到表头 `title` 上。
+  `质量 / 备注` 的 `—` 留着（那本来就是「空」的写法）。
+- 量到的：`Entry 1 | Pivalic acid · 2.0 eq`、`Entry 3 | HFIP（不加）`，产率 / dr·ee 两格现在真空着。
+  `check` 84 绿 / `check:types` 0 错 / build 通过，4780 已同步。
+- **注意**：这轮做一半时用户正在用本子（他自己删了我复制的临时记录、从 SJ-2-23 新开了一条平行实验
+  `SJ-2-24 PhC3C-Pd-[cPd]`，id 370），所以最后那处 `HFIP（不加）` 的小改只过了测试没再上页面复看——
+  **别再往他的库里造临时记录**，要验就等他不在。
 
 ## 2026-12-10 拖拽：整摞（含展开的组员行）就是并组落点
 

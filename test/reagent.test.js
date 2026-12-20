@@ -13,6 +13,7 @@ import {
   num,
   eqNum,
   eqLabel,
+  normalizeEqInput,
   round,
   saneDensity,
   densityUsable,
@@ -49,6 +50,18 @@ test('eqLabel：不到 1 的写 mol%，其余一位小数的 eq', () => {
   assert.equal(eqLabel('2.5'), '2.5 eq');
   assert.equal(eqLabel(''), '');
   assert.equal(eqLabel('乱写'), '');
+});
+
+test('normalizeEqInput：催化剂 / 配体里 20 直接按 20% 存，其它组分照旧', () => {
+  assert.equal(normalizeEqInput('20', '催化剂'), '20%');
+  assert.equal(normalizeEqInput(' 30 ', '配体'), '30%');
+  assert.equal(normalizeEqInput('2.5', '催化剂'), '2.5%');
+  assert.equal(normalizeEqInput('0.2', '催化剂'), '0.2');
+  assert.equal(normalizeEqInput('10%', '配体'), '10%');
+  assert.equal(normalizeEqInput('20', '添加剂'), '20');
+  assert.equal(normalizeEqInput('2', '碱'), '2');
+  assert.equal(normalizeEqInput('20', 'lig'), '20%');
+  assert.equal(normalizeEqInput('', '催化剂'), '');
 });
 
 test('round：不返回 NaN，空值返回空串', () => {

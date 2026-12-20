@@ -9,6 +9,10 @@ import { store } from '../store.js';
 import { confirm, prompt, toast } from '../lib/feedback.js';
 import { downloadBlob } from '../lib/print.js';
 import { BOARD_CSS, itemHtml } from '../lib/board.js';
+import { screeningSnapshotHtml, SCT_SNAP_CSS, SCT_SNAP_PREVIEW_CSS } from '../lib/sctsnapshot.js';
+import { screeningSections, condModel } from '../lib/sctfields.js';
+import { schemeParts } from '../lib/expScheme.js';
+import { sheetSchemeFmt } from '../lib/sheetprefs.js';
 import { uiGet } from '../lib/uiprefs.js';
 
 /** 截图用的样式：跟纸上一样，但**不带** body 那个 0.7498 缩放 */
@@ -497,6 +501,37 @@ function toggleDrawer() {
 const tlcByExp = ref({});
 const q = ref('');
 const busyKeys = ref(new Set()); // 同时可以放好几个（各点各的，别把整栏都禁用）
+const matTab = ref('exp');
+const compounds = ref([]);
+const screeningList = ref([]);
+const pickedMat = ref(new Set());
+const dragMat = ref(null);
+let suppressSidebarClickUntil = 0;
+let sidebarDragClean = null;
+const matTabs = computed(() => [
+  { key: 'exp', label: '实验', n: exps.value.length },
+  { key: 'cmp', label: '化合物', n: compounds.value.length },
+  { key: 'scr', label: '筛选表', n: screeningList.value.length },
+]);
+const matCountText = computed(() => {
+  if (busyKeys.value.size) return '放上去中…';
+  if (matTab.value === 'cmp') return `${compounds.value.length} 个化合物`;
+  if (matTab.value === 'scr') return `${screeningList.value.length} 张筛选表`;
+  return `${exps.value.length} 条记录`;
+});
+watch(matTab, () => { q.value = ''; });
+/** 化合物也拆成可单独拖的素材块（有内容的才给） */
+function cmpChipsOf(c) {
+  const out = [{ key: 'code', label: '编号' }];
+  if (c.structure_id) out.push({ key: 'structure', label: '结构' });
+  out.push({ key: 'info', label: '信息' });
+  if (c.formula) out.push({ key: 'formula', label: '分子式' });
+  if (c.mw) out.push({ key: 'mw', label: 'MW' });
+  if (c.smiles) out.push({ key: 'smiles', label: 'SMILES' });
+  if (c.appearance) out.push({ key: 'appearance', label: '性状' });
+  if (c.tlc_rf) out.push({ key: 'tlc', label: 'TLC' });
+  return out;
+}
 
 const CHIPS = [
   { key: 'title', label: '编号' },
@@ -544,6 +579,31 @@ const shown = computed(() => {
   const k = q.value.trim().toLowerCase();
   return k ? exps.value.filter((e) => hayOf(e).includes(k)) : exps.value;
 });
+const hayCmp = (c) =>
+  `${c.code || ''} ${c.name || ''} ${c.formula || ''} ${c.kind || ''} ${c.category_name || ''} ${c.smiles || ''}`.toLowerCase();
+const shownCmp = computed(() => {
+  const k = q.value.trim().toLowerCase();
+  return k ? compounds.value.filter((c) => hayCmp(c).includes(k)) : compounds.value;
+});
+const shownScr = computed(() => {
+  const k = q.value.trim().toLowerCase();
+  return k ? screeningList.value.filter((s) => `${s.title || ''} ${s.id}`.toLowerCase().includes(k)) : screeningList.value;
+});
+/** 化合物按分类分段（跟实验素材同一种 bd-sec-head）；「未分类」放最后 */
+const cmpSections = computed(() => {
+  const list = shownCmp.value || [];
+  const map = new Map();
+  for (const c of list) {
+    const k = c.category_name || '';
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(c);
+  }
+  const out = [];
+  for (const [k, rows] of [...map]) if (k) out.push({ key: `c:${k}`, name: k, rows });
+  const unc = map.get('') || [];
+  if (unc.length) out.push({ key: 'c:none', name: out.length ? '未分类' : '', rows: unc });
+  return out;
+});
 
 /** 把删掉的元素原样放回来（位置、图片都还是原来的） */
 function restoreDeleted() {
@@ -567,6 +627,9 @@ async function loadDrawer() {
   } catch {
     /* 素材读不到不影响画布 */
   }
+  const project = board.value && board.value.project;
+  try { compounds.value = await api.compounds(project ? { project } : {}); } catch { compounds.value = []; }
+  try { screeningList.value = await api.screenings(project || ''); } catch { screeningList.value = []; }
 }
 
 /**
@@ -586,6 +649,8 @@ function nextPos(wPx, hPx) {
     return { x: 60, y: 40 + k * 14 };
   }
 }
+/** 拖素材到板上：中心放在松手处；单击（没有 at）仍是原来的视口正中。 */
+const placePos = (at, w, h) => (at ? { x: Math.round(at.x - w / 2), y: Math.round(at.y - h / 2) } : nextPos(w, h));
 
 const newGroupId = () => `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -657,7 +722,9 @@ async function insertSkeletons(sk, group = false) {
   // 新图的二进制必须先塞进 Excalidraw 的文件表，否则元素只是张「破图」占位
   if (fresh.length) exApi.addFiles(fresh.splice(0));
   const cur = exApi.getSceneElements();
-  exApi.updateScene({ elements: [...cur, ...els], captureUpdate: 'IMMEDIATELY' });
+  const sel = {};
+  for (const e of els) sel[e.id] = true;
+  exApi.updateScene({ elements: [...cur, ...els], appState: { selectedElementIds: sel }, captureUpdate: 'IMMEDIATELY' });
   // 只在落点看不见时才挪视口，而且不做动画（每次插入都飞一下很晃）
   try {
     const st = exApi.getAppState();
@@ -774,6 +841,8 @@ function schedulePeek(p) {
  */
 watch(peek, async (p) => {
   if (!p) return;
+  if (p.kind === 'scr' && !p.html) await loadPeekScreening(p);
+  if (peek.value !== p) return;
   await nextTick();
   const el = peekEl.value;
   if (!el) return;
@@ -792,6 +861,43 @@ function peekTlc(e, t, ev) {
   schedulePeek({ kind: 'tlc', tlc: t, code: e.code, ...peekAt(ev) });
 }
 
+/* 新素材（化合物拆块 / 筛选表）的悬停预览 */
+const escPeek = (v) =>
+  String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function peekCompound(c, part, ev) {
+  schedulePeek({
+    kind: 'cmp',
+    cmpId: c.id,
+    part: part.key,
+    code: c.code || '',
+    head: part.label,
+    ...peekAt(ev, part.key === 'structure' ? 360 : 460),
+  });
+}
+const peekScrCache = new Map();
+function peekScreening(sc, ev) {
+  schedulePeek({
+    kind: 'scr',
+    scrId: sc.id,
+    version: sc.updated_at || '',
+    code: '筛选表',
+    head: sc.title || '未命名条件筛选',
+    ...peekAt(ev, 760),
+  });
+}
+async function loadPeekScreening(p) {
+  const key = `${p.scrId}:${p.version}`;
+  if (peekScrCache.has(key)) { p.html = peekScrCache.get(key); return; }
+  try {
+    const d = await api.screening(p.scrId);
+    const html = await screeningSnapWithSchemes(d);
+    peekScrCache.set(key, html);
+    if (peek.value === p) p.html = html;
+  } catch {
+    if (peek.value === p) p.html = '<div class="bd-ph">读不到筛选表</div>';
+  }
+}
+
 function unpeek() {
   clearTimeout(peekTimer);
   peek.value = null;
@@ -799,13 +905,27 @@ function unpeek() {
 
 const peekHtml = computed(() => {
   const p = peek.value;
-  if (!p || p.kind !== 'block') return '';
-  const d = expCache[p.expId];
-  if (!d) return '<div class="bd-ph">读取中…</div>';
-  const it = { type: 'block', block: p.key, ref: p.expId, w: CHIP_W[p.key] || 1300 };
-  // 反应式是张图，直接按浮卡宽度给（给毫米宽会溢出去被裁）
-  const w = p.key === 'react' ? `${p.w - 22}px` : `${(CHIP_W[p.key] || 1300) / 10}mm`;
-  return `<div class="bd-body" style="width:${w}">${itemHtml(it, d, ctxOf())}</div>`;
+  if (!p) return '';
+  if (p.kind === 'block') {
+    const d = expCache[p.expId];
+    if (!d) return '<div class="bd-ph">读取中…</div>';
+    const it = { type: 'block', block: p.key, ref: p.expId, w: CHIP_W[p.key] || 1300 };
+    // 反应式是张图，直接按浮卡宽度给（给毫米宽会溢出去被裁）
+    const w = p.key === 'react' ? `${p.w - 22}px` : `${(CHIP_W[p.key] || 1300) / 10}mm`;
+    return `<div class="bd-body" style="width:${w}">${itemHtml(it, d, ctxOf())}</div>`;
+  }
+  if (p.kind === 'cmp') {
+    const c = compounds.value.find((x) => String(x.id) === String(p.cmpId));
+    if (!c) return '<div class="bd-ph">读不到这个化合物</div>';
+    if (p.part === 'structure' && c.structure_id) return `<img src="/api/compound-files/${c.structure_id}" alt="">`;
+    const text = compoundPartText(c, p.part);
+    return `<div style="white-space:pre-wrap;font-family:var(--sct-serif, 'Times New Roman', serif);font-size:14px;line-height:1.55;padding:2px 4px">${escPeek(text || '—')}</div>`;
+  }
+  if (p.kind === 'scr') {
+    if (!p.html) return '<div class="bd-ph">读取中…</div>';
+    return `<style>${SCT_SNAP_PREVIEW_CSS}</style>${p.html}`;
+  }
+  return '';
 });
 
 /** 预览按「真实毫米宽」排完再缩到浮卡宽度 */
@@ -818,7 +938,7 @@ const peekZoom = computed(() => {
 
 const chipLabel = (key) => (CHIPS.find((c) => c.key === key) || {}).label || '块';
 
-async function addBlock(e, key) {
+async function addBlock(e, key, at = null) {
   const bk = `${e.code}-${key}`;
   if (!exApi || busyKeys.value.has(bk)) return;
   busyKeys.value.add(bk);
@@ -827,13 +947,13 @@ async function addBlock(e, key) {
     if (key === 'react') {
       const f = await addFile(`/api/experiments/${e.id}/scheme.svg`, `${ck}:svg`);
       const w = 520;
-      const { x, y } = nextPos(w, 120);
+      const { x, y } = placePos(at, w, 120);
       await insertSkeletons([{ type: 'image', x, y, width: w, height: Math.round((w * f.size.h) / f.size.w), fileId: f.id, status: 'saved' }]);
     } else {
       const it = { block: key, ref: e.id, code: e.code, w: CHIP_W[key] || 1300 };
       const f = await rasterBlock(it, ck); // 3 倍像素的表格 / 文字块
       const w = it.w * K;
-      const { x, y } = nextPos(w, 160);
+      const { x, y } = placePos(at, w, 160);
       await insertSkeletons([{ type: 'image', x, y, width: Math.round(w), height: Math.round((w * f.size.h) / f.size.w), fileId: f.id, status: 'saved' }]);
     }
   } catch (err) {
@@ -843,7 +963,7 @@ async function addBlock(e, key) {
   }
 }
 
-async function addTlc(e, t) {
+async function addTlc(e, t, at = null) {
   const bk = `tlc-${t.id}`;
   if (!exApi || busyKeys.value.has(bk)) return;
   busyKeys.value.add(bk);
@@ -851,7 +971,7 @@ async function addTlc(e, t) {
     const f = await addFile(`/api/files/${t.id}`, `tlc:${t.id}`);
     const w = 220;
     const hPx = Math.round((w * f.size.h) / f.size.w);
-    const { x, y } = nextPos(w, Math.min(hPx, 900));
+    const { x, y } = placePos(at, w, Math.min(hPx, 900));
     const sk = [{ type: 'image', x, y, width: w, height: hPx, fileId: f.id, status: 'saved' }];
     // 图注跟着图一起落：图注是附件里早就写好那句（老画布也是这么干的）
     const cap = String(t.note || '').trim();
@@ -868,6 +988,276 @@ async function addText() {
   if (!exApi) return;
   const { x, y } = nextPos(220, 40);
   await insertSkeletons([{ type: 'text', x, y, text: '写点什么', fontSize: 16, fontFamily: 2 }]);
+}
+
+/** 化合物拆开的素材块：结构图（带 caption）或各字段文字块；at 为松手中心 */
+function compoundPartText(c, part) {
+  if (part === 'code') return c.code || '—';
+  if (part === 'info') {
+    const a = [c.code, c.name].filter((x) => x && String(x).trim()).join(' · ');
+    const b = [c.kind, c.formula, c.mw ? `MW ${c.mw}` : ''].filter((x) => x && String(x).trim()).join(' · ');
+    return [a, b].filter(Boolean).join('\n') || '（未命名化合物）';
+  }
+  if (part === 'formula') return `分子式 ${c.formula || '—'}`;
+  if (part === 'mw') return `MW ${c.mw ?? '—'}`;
+  if (part === 'smiles') return `SMILES ${c.smiles || '—'}`;
+  if (part === 'appearance') return `性状：${c.appearance}`;
+  if (part === 'tlc') return `TLC  Rf ${c.tlc_rf}`;
+  return '';
+}
+async function addCompoundPart(c, part, at = null) {
+  const bk = `cmp-${c.id}-${part}`;
+  if (!exApi || busyKeys.value.has(bk)) return;
+  busyKeys.value.add(bk);
+  try {
+    if (part === 'structure' && c.structure_id) {
+      const f = await addFile(`/api/compound-files/${c.structure_id}`, `cmpfile:${c.structure_id}`);
+      const w = 240;
+      const h = Math.max(40, Math.round((w * (f.size.h || 1)) / (f.size.w || 1)));
+      const { x, y } = placePos(at, w, h + 36);
+      const cap = [c.code, c.name, c.formula].filter((x) => x && String(x).trim()).join(' · ');
+      const sk = [{ type: 'image', x, y, width: w, height: h, fileId: f.id, status: 'saved' }];
+      if (cap) sk.push(...captionSk(cap, x, y + h + 4, w));
+      await insertSkeletons(sk, sk.length > 1);
+    } else {
+      const text = compoundPartText(c, part);
+      if (!text) return;
+      const w = part === 'smiles' ? 330 : 260;
+      const { x, y } = placePos(at, w, 60);
+      await insertSkeletons([{ type: 'text', x, y, text, fontSize: 16, fontFamily: 2 }]);
+    }
+  } catch (err) {
+    toast(err.message || '放不上去', 'err');
+  } finally {
+    busyKeys.value.delete(bk);
+  }
+}
+
+/** 与 ScreeningView.buildStandards 同一套：为每个有基准行的分组画标准条件反应式（画不出就跳过） */
+async function screeningSnapWithSchemes(d) {
+  const schemes = {};
+  const jobs = screeningSections(d.screening, d.rows || []).filter((sec) => sec.baseRow?.exp);
+  if (jobs.length) {
+    try {
+      const cmps = await api.compounds();
+      const { composeSchemeSvg } = await import('../lib/scheme.js');
+      for (const sec of jobs) {
+        try {
+          const row = sec.baseRow;
+          const parts = schemeParts(condModel(row.exp, row.cond_value), cmps);
+          if (!parts.reactants.length || !parts.product) continue;
+          schemes[sec.key] = await composeSchemeSvg({
+            reactants: parts.reactants,
+            reactantIds: parts.reactantIds,
+            product: parts.product,
+            productId: parts.productId,
+            above: parts.above,
+            below: parts.below,
+            background: false,
+            fmt: sheetSchemeFmt.fmt,
+          });
+        } catch { /* 这一组画不出来，别的组照常 */ }
+      }
+    } catch { /* 化合物库没读到：不画反应式 */ }
+  }
+  return screeningSnapshotHtml(d, schemes);
+}
+
+async function addScreeningBlock(s, at = null) {
+  const bk = `scr-${s.id}`;
+  if (!exApi || busyKeys.value.has(bk)) return;
+  busyKeys.value.add(bk);
+  try {
+    const d = await api.screening(s.id);
+    const html = await screeningSnapWithSchemes(d);
+    const width = 840;
+    const res = await fetch('/api/snapshot/png', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        html,
+        css: `${SNAP_CSS}\n${SCT_SNAP_CSS}`,
+        width,
+        snapWidth: Math.min(3200, width * 3),
+        filename: 'screening.png',
+      }),
+    });
+    if (!res.ok) throw new Error('筛选表渲图失败');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    let f;
+    try { f = await addFile(url); } finally { URL.revokeObjectURL(url); }
+    const w = 600;
+    const h = Math.max(160, Math.round((w * (f.size.h || 1)) / (f.size.w || 1)));
+    const { x, y } = placePos(at, w, h);
+    await insertSkeletons([{ type: 'image', x, y, width: w, height: h, fileId: f.id, status: 'saved' }]);
+  } catch (err) {
+    toast(err.message || '放不上去', 'err');
+  } finally {
+    busyKeys.value.delete(bk);
+  }
+}
+
+/* ---------------- 素材栏拖到画布：mousedown→拖到板上松手就落在松手处 ----------------
+   不依赖 HTML5 原生拖放（Safari 对 button 的 draggable 经常不起拖），走 window mouse 事件。
+   单击（没挪动 >6px）仍旧走原来的 @click → 放到视口正中；挪动了就吞掉那一下 click。 */
+function materialSpecFromKey(key) {
+  const [kind, id, extra] = String(key || '').split(':');
+  if (kind === 'block') {
+    const e = exps.value.find((x) => String(x.id) === String(id));
+    const c = e ? chipsOf(e).find((x) => x.key === extra) : null;
+    if (!e || !c) return null;
+    return { label: `${e.code} · ${c.label}`, run: (at) => addBlock(e, c.key, at) };
+  }
+  if (kind === 'tlc') {
+    const e = exps.value.find((x) => String(x.id) === String(id));
+    const t = (tlcByExp.value[id] || []).find((x) => String(x.id) === String(extra));
+    if (!e || !t) return null;
+    return { label: `${e.code} · TLC`, run: (at) => addTlc(e, t, at) };
+  }
+  if (kind === 'cmp') {
+    const c = compounds.value.find((x) => String(x.id) === String(id));
+    if (!c) return null;
+    const part = cmpChipsOf(c).find((x) => x.key === extra);
+    if (!part) return null;
+    return { label: `${c.code || ''} ${c.name || ''} · ${part.label}`.trim(), run: (at) => addCompoundPart(c, part.key, at) };
+  }
+  if (kind === 'scr') {
+    const sc = screeningList.value.find((x) => String(x.id) === String(id));
+    if (!sc) return null;
+    return { label: sc.title || '未命名条件筛选', run: (at) => addScreeningBlock(sc, at) };
+  }
+  return null;
+}
+function drawerDragSpec(el) {
+  return materialSpecFromKey(el?.dataset?.matkey);
+}
+/** 松手那一下的 client 坐标 → Excalidraw 场景坐标（中心点）；不在画布上就取消 */
+function scenePointFromClient(clientX, clientY) {
+  const rect = document.querySelector('.bv2-canvas')?.getBoundingClientRect();
+  if (!rect || !exApi) return null;
+  if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
+  const st = exApi.getAppState();
+  const zoom = (st.zoom && st.zoom.value) || 1;
+  return { x: (clientX - rect.left) / zoom - st.scrollX, y: (clientY - rect.top) / zoom - st.scrollY };
+}
+function togglePickedKey(key) {
+  const s = new Set(pickedMat.value);
+  if (s.has(key)) s.delete(key);
+  else s.add(key);
+  pickedMat.value = s;
+}
+function clearPicked() {
+  pickedMat.value = new Set();
+}
+
+/** 多选后一起拖：全部放到落点，然后按高度竖着排成一列（在落点处居中） */
+async function dropSelectedMaterials(specs, at) {
+  const units = [];
+  for (const spec of specs) {
+    const before = new Set((exApi.getSceneElements() || []).map((e) => e.id));
+    await spec.run(at);
+    const added = (exApi.getSceneElements() || []).filter((e) => !before.has(e.id) && !e.isDeleted);
+    if (added.length) units.push(added);
+  }
+  if (units.length <= 1) return;
+  const GAP = 24;
+  const boxOf = (u) => {
+    const x0 = Math.min(...u.map((e) => e.x));
+    const y0 = Math.min(...u.map((e) => e.y));
+    const x1 = Math.max(...u.map((e) => e.x + (e.width || 0)));
+    const y1 = Math.max(...u.map((e) => e.y + (e.height || 0)));
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  };
+  const boxes = units.map(boxOf);
+  const totalH = boxes.reduce((n, b) => n + b.h, 0) + GAP * (boxes.length - 1);
+  let cursor = at.y - totalH / 2;
+  const moved = new Map();
+  for (let i = 0; i < units.length; i += 1) {
+    const b = boxes[i];
+    const dx = at.x - (b.x + b.w / 2);
+    const dy = cursor - b.y;
+    for (const e of units[i]) moved.set(e.id, { x: e.x + dx, y: e.y + dy });
+    cursor += b.h + GAP;
+  }
+  const sel = {};
+  for (const u of units) for (const e of u) sel[e.id] = true;
+  const out = (exApi.getSceneElements() || []).map((e) => (moved.has(e.id) ? { ...e, ...moved.get(e.id) } : e));
+  exApi.updateScene({ elements: out, appState: { selectedElementIds: sel }, captureUpdate: 'IMMEDIATELY' });
+}
+
+function onDrawerMouseDown(ev) {
+  if (ev.button !== 0) return;
+  const el = ev.target.closest?.('[data-matkey]');
+  if (!el || el.disabled) return;
+  const key = el.dataset.matkey;
+  const baseSpec = materialSpecFromKey(key);
+  if (!baseSpec) return;
+  if (sidebarDragClean) sidebarDragClean();
+  ev.preventDefault(); // 拖动时不要选字 / 起原生拖放；单击仍会正常派发
+  const x0 = ev.clientX;
+  const y0 = ev.clientY;
+  let moved = false;
+  let specs = null;
+  const move = (e) => {
+    if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
+    if (!moved) {
+      moved = true;
+      // 拖未选中的素材 = 只拖它自己；拖已选中的 = 把选中的全部拖过去
+      if (!pickedMat.value.has(key)) pickedMat.value = new Set([key]);
+      specs = [...pickedMat.value].map(materialSpecFromKey).filter(Boolean);
+      document.body.classList.add('is-bd-dragging');
+    }
+    dragMat.value = {
+      x: e.clientX,
+      y: e.clientY,
+      label: specs.length > 1 ? `${specs.length} 项素材` : baseSpec.label,
+    };
+  };
+  const up = (e) => {
+    const did = moved;
+    const list = specs ? specs.slice() : [];
+    cleanup();
+    if (did) {
+      suppressSidebarClickUntil = Date.now() + 400;
+      const at = scenePointFromClient(e.clientX, e.clientY);
+      if (at && list.length) {
+        clearPicked();
+        void dropSelectedMaterials(list, at);
+      }
+    }
+  };
+  const cancel = () => { cleanup(); };
+  const blockNative = (e) => e.preventDefault();
+  function cleanup() {
+    window.removeEventListener('mousemove', move, true);
+    window.removeEventListener('mouseup', up, true);
+    window.removeEventListener('blur', cancel, true);
+    document.removeEventListener('keydown', onKey, true);
+    document.removeEventListener('dragstart', blockNative, true);
+    document.body.classList.remove('is-bd-dragging');
+    dragMat.value = null;
+    sidebarDragClean = null;
+  }
+  function onKey(e) { if (e.key === 'Escape') cancel(); }
+  window.addEventListener('mousemove', move, true);
+  window.addEventListener('mouseup', up, true);
+  window.addEventListener('blur', cancel, true);
+  document.addEventListener('keydown', onKey, true);
+  document.addEventListener('dragstart', blockNative, true);
+  sidebarDragClean = cleanup;
+}
+function onDrawerClickCapture(ev) {
+  if (Date.now() < suppressSidebarClickUntil) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    return;
+  }
+  const el = ev.target.closest?.('[data-matkey]');
+  if (!el) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  togglePickedKey(el.dataset.matkey);
 }
 
 /* ---------------- 存回场景（防抖 800ms） ---------------- */
@@ -1065,6 +1455,7 @@ function flushOnPageHide() {
 window.addEventListener('pagehide', flushOnPageHide);
 
 onBeforeUnmount(() => {
+  if (sidebarDragClean) sidebarDragClean();
   window.removeEventListener('pagehide', flushOnPageHide);
   if (sizeWatch) clearInterval(sizeWatch);
   if (panelWatch) panelWatch.disconnect();
@@ -1080,20 +1471,45 @@ load();
 <template>
   <div class="single bv2">
     <!-- 素材：点一个块 / 一张板就放到纸上（表格类是 3 倍像素的图，其它是原生对象） -->
-    <aside class="board-drawer bv2-drawer" :class="{ 'is-closed': !drawerOpen }" @mouseleave="unpeek">
+    <aside class="board-drawer bv2-drawer" :class="{ 'is-closed': !drawerOpen }" @mouseleave="unpeek" @mousedown="onDrawerMouseDown" @click.capture="onDrawerClickCapture">
       <div class="board-drawer-top">
         <div class="board-drawer-t">
-          素材<span class="board-drawer-n">{{ busyKeys.size ? '放上去中…' : exps.length + ' 条记录' }}</span>
+          素材<span class="board-drawer-n">{{ matCountText }}</span>
           <button class="bv2-dtoggle" title="收起素材栏（画布更宽）" @click="toggleDrawer">‹</button>
+        </div>
+        <div class="bv2-mattabs" role="tablist">
+          <button
+            v-for="tab in matTabs"
+            :key="tab.key"
+            type="button"
+            role="tab"
+            class="bv2-mattab"
+            :class="{ 'is-on': matTab === tab.key }"
+            :aria-selected="matTab === tab.key ? 'true' : 'false'"
+            @click="matTab = tab.key"
+          >
+            {{ tab.label }} <em>{{ tab.n }}</em>
+          </button>
         </div>
         <div class="searchbox bd-q">
           <Icon name="search" :size="12" />
-          <input v-model="q" type="text" spellcheck="false" placeholder="搜编号 / 题目 / 产物" />
+          <input
+            v-model="q"
+            type="text"
+            spellcheck="false"
+            :placeholder="matTab === 'exp' ? '搜编号 / 题目 / 产物' : matTab === 'cmp' ? '搜编号 / 名称 / 分子式' : '搜筛选表名'"
+          />
+        </div>
+        <div v-if="pickedMat.size" class="bv2-pickedbar">
+          <span>已选 {{ pickedMat.size }} 项</span>
+          <span class="bv2-pickedhint">拖到画布</span>
+          <button type="button" @click="clearPicked">清除</button>
         </div>
       </div>
       <div class="board-drawer-body" @scroll="unpeek">
         <!-- 仿照实验记录 / 化合物库的中栏：按分类分段，一条一张小卡（编号 · 状态 · 分类 · 日期 + 题目），
              下面的胶囊才是「往纸上放哪一块」 -->
+        <template v-if="matTab === 'exp'">
         <template v-for="sec in drawerSections" :key="sec.key">
           <div v-if="sec.name" class="bd-sec-head">
             <span class="bd-sec-name">{{ sec.name }}</span>
@@ -1111,8 +1527,12 @@ load();
               v-for="c in chipsOf(e)"
               :key="c.key"
               class="bd-chip"
-              :class="{ 'is-busy': busyKeys.has(`${e.code}-${c.key}`) }"
-              @click="addBlock(e, c.key)"
+              data-mat="block"
+              :data-id="e.id"
+              :data-key="c.key"
+              :data-matkey="`block:${e.id}:${c.key}`"
+              :aria-pressed="pickedMat.has(`block:${e.id}:${c.key}`) ? 'true' : 'false'"
+              :class="{ 'is-busy': busyKeys.has(`${e.code}-${c.key}`), 'is-picked': pickedMat.has(`block:${e.id}:${c.key}`) }"
               @mouseenter="peekBlock(e, c.key, $event)"
               @mouseleave="unpeek"
             >
@@ -1124,7 +1544,12 @@ load();
               v-for="t in tlcByExp[e.id]"
               :key="t.id"
               class="bd-thumb"
-              @click="addTlc(e, t)"
+              data-mat="tlc"
+              :data-id="t.id"
+              :data-exp="e.id"
+              :data-matkey="`tlc:${e.id}:${t.id}`"
+              :aria-pressed="pickedMat.has(`tlc:${e.id}:${t.id}`) ? 'true' : 'false'"
+              :class="{ 'is-picked': pickedMat.has(`tlc:${e.id}:${t.id}`) }"
               @mouseenter="peekTlc(e, t, $event)"
               @mouseleave="unpeek"
             >
@@ -1134,6 +1559,75 @@ load();
           </div>
         </template>
         <div v-if="!exps.length" class="board-drawer-empty">这个课题还没有实验记录</div>
+        </template>
+
+        <template v-else-if="matTab === 'cmp'">
+          <template v-for="sec in cmpSections" :key="sec.key">
+          <div v-if="sec.name" class="bd-sec-head">
+            <span class="bd-sec-name">{{ sec.name }}</span>
+            <span class="bd-sec-n">{{ sec.rows.length }}</span>
+          </div>
+          <div v-for="c in sec.rows" :key="`cmp:${c.id}`" class="bd-rec bd-cmp">
+            <div class="bd-cmp-top">
+              <div class="bd-cmp-fig">
+                <img v-if="c.structure_id" :src="`/api/compound-files/${c.structure_id}`" alt="" loading="lazy" />
+                <span v-else class="mono">—</span>
+              </div>
+              <div class="bd-cmp-info">
+                <div class="bd-rec-head">
+                  <span class="mono">{{ c.code }}</span>
+                  <span v-if="c.kind" class="bd-cmp-kind">{{ c.kind }}</span>
+                </div>
+                <div class="bd-rec-title">{{ c.name || '（未命名化合物）' }}</div>
+                <div class="bd-cmp-formula">{{ c.formula || '' }}<span v-if="c.mw"> · MW {{ c.mw }}</span></div>
+              </div>
+            </div>
+            <div class="bd-rec-chips">
+              <button
+                v-for="part in cmpChipsOf(c)"
+                :key="part.key"
+                class="bd-chip"
+                data-mat="cmp"
+                :data-id="c.id"
+                :data-part="part.key"
+                :data-matkey="`cmp:${c.id}:${part.key}`"
+                :aria-pressed="pickedMat.has(`cmp:${c.id}:${part.key}`) ? 'true' : 'false'"
+                :class="{ 'is-busy': busyKeys.has(`cmp-${c.id}-${part.key}`), 'is-picked': pickedMat.has(`cmp:${c.id}:${part.key}`) }"
+                :disabled="busyKeys.has(`cmp-${c.id}-${part.key}`)"
+                @mouseenter="peekCompound(c, part, $event)"
+                @mouseleave="unpeek"
+              >{{ part.label }}</button>
+            </div>
+          </div>
+          </template>
+          <div v-if="!compounds.length" class="board-drawer-empty">这个课题还没有化合物</div>
+          <div v-else-if="!shownCmp.length" class="board-drawer-empty">没搜到化合物</div>
+        </template>
+
+        <template v-else>
+          <div v-for="s in shownScr" :key="`scr:${s.id}`" class="bd-rec bd-scr">
+            <div class="bd-rec-head">
+              <span class="bd-scr-t">{{ s.title || '未命名条件筛选' }}</span>
+              <span class="bd-rec-date">{{ s.entryCount }} 条 · {{ s.varCount }} 列</span>
+            </div>
+            <div class="bd-rec-chips">
+              <button
+                class="bd-chip"
+                data-mat="scr"
+                :data-id="s.id"
+                :data-matkey="`scr:${s.id}`"
+                :aria-pressed="pickedMat.has(`scr:${s.id}`) ? 'true' : 'false'"
+                :class="{ 'is-busy': busyKeys.has(`scr-${s.id}`), 'is-picked': pickedMat.has(`scr:${s.id}`) }"
+                :disabled="busyKeys.has(`scr-${s.id}`)"
+                @mouseenter="peekScreening(s, $event)"
+                @mouseleave="unpeek"
+              >{{ busyKeys.has(`scr-${s.id}`) ? '生成中…' : '表格' }}</button>
+            </div>
+          </div>
+          <div v-if="!screeningList.length" class="board-drawer-empty">这个课题还没有筛选表</div>
+          <div v-else-if="!shownScr.length" class="board-drawer-empty">没搜到筛选表</div>
+        </template>
+
         <div class="bd-rec-chips" style="margin-top: 10px">
           <button class="btn btn-sm btn-ghost" @click="addText">
             <Icon name="plus" :size="12" /> 文字
@@ -1152,11 +1646,19 @@ load();
       >
         <div class="bd-peek-h">
           <span class="mono">{{ peek.code }}</span>
-          <span>{{ peek.kind === 'tlc' ? 'TLC' : chipLabel(peek.key) }}</span>
+          <span>{{ peek.head || (peek.kind === 'tlc' ? 'TLC' : chipLabel(peek.key)) }}</span>
         </div>
         <img v-if="peek.kind === 'tlc'" class="bd-peek-img" :src="`/api/files/${peek.tlc.id}`" alt="" />
         <div v-else class="bd-peek-body" :style="{ zoom: peekZoom }" v-html="peekHtml" />
       </div>
+    </Teleport>
+
+    <Teleport to="body">
+      <div
+        v-if="dragMat"
+        class="bd-drag-ghost"
+        :style="{ left: dragMat.x + 'px', top: dragMat.y + 'px' }"
+      >{{ dragMat.label }}</div>
     </Teleport>
 
     <div class="bv2-stage">
@@ -1345,4 +1847,51 @@ load();
 .bv2-menu.is-on { color: var(--accent-ink); border-color: var(--accent); background: #fdf7f3; }
 .bv2-canvas :deep(.App-menu_top) { display: flex; justify-content: flex-start; gap: 0; }
 .bv2-canvas :deep(.shapes-section) { justify-content: flex-start; }
+
+/* 素材栏数据源 tabs：实验 / 化合物库 / 筛选表 */
+.bv2-mattabs { display: flex; gap: 4px; margin: 2px 0 8px; }
+.bv2-mattab {
+  flex: 1 1 0; min-width: 0; border: 1px solid var(--line-2); border-radius: 6px;
+  background: #fff; padding: 4px 3px; font-size: 10.5px; color: var(--ink-3); cursor: pointer;
+  white-space: nowrap;
+}
+.bv2-mattab em { font-style: normal; font-family: var(--mono); font-size: 9px; color: var(--ink-4); margin-left: 2px; }
+.bv2-mattab:hover { color: var(--ink); }
+.bv2-mattab.is-on { color: var(--accent-ink); border-color: var(--accent); background: #fdf7f3; }
+.bv2-mattab.is-on em { color: var(--accent-ink); }
+.bd-cmp-top { display: flex; gap: 9px; align-items: center; margin-bottom: 6px; }
+.bd-cmp-fig {
+  flex: 0 0 64px; height: 46px; border: 1px solid var(--line); border-radius: 4px;
+  background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.bd-cmp-fig img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.bd-cmp-fig .mono { font-size: 10px; color: var(--ink-4); }
+.bd-cmp-info { flex: 1 1 auto; min-width: 0; }
+.bd-cmp-kind { font-size: 9px; padding: 0 5px; border-radius: 999px; background: #f2efe9; color: var(--ink-3); }
+.bd-cmp-formula { margin-top: 2px; font-family: var(--mono); font-size: 9.5px; color: var(--ink-3); }
+.bd-scr-t { flex: 1 1 auto; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 从素材栏拖到画布：跟手的标题小条 + 拖拽时 cursor */
+body.is-bd-dragging, body.is-bd-dragging * { cursor: grabbing !important; user-select: none !important; }
+.bd-drag-ghost {
+  position: fixed; z-index: 9999; pointer-events: none;
+  transform: translate(-50%, -150%);
+  max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 4px 10px; border-radius: 5px;
+  background: rgba(30, 27, 22, 0.88); color: #fff; font-size: 11px;
+  box-shadow: 0 8px 20px rgba(20, 18, 14, 0.25);
+}
+
+/* 素材单击=选中；is-picked 是选中的那一个/多个 */
+.bd-chip.is-picked { background: var(--accent-ink); color: #fff; }
+.bd-chip.is-picked:hover { background: var(--accent-ink); color: #fff; }
+.bd-thumb.is-picked { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bv2-pickedbar {
+  display: flex; align-items: center; gap: 6px; margin: 7px 0 0;
+  font-size: 10.5px; color: var(--accent-ink);
+}
+.bv2-pickedhint { color: var(--ink-3); }
+.bv2-pickedbar button { margin-left: auto; border: 0; background: none; padding: 0; font: inherit; font-size: 10.5px; color: var(--ink-3); cursor: pointer; }
+.bv2-pickedbar button:hover { color: var(--ink); }
 </style>

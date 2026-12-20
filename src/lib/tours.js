@@ -128,7 +128,7 @@ export const TOURS = {
     {
       target: '.rl-tools',
       title: '右上这几颗',
-      text: '「全部核对」重新比对分子量；「检索站点」挑要在每行后面显示哪几个外部库（PubChem / ChemBook / NIST / TCI / CAS）。',
+      text: '「全部核对」重新比对分子量；「检索站点」自己加外部库；内置那几家（PubChem / ChemicalBook / 化源网 / 麦克林 / NIST / TCI / CAS）一直挂着。',
       place: 'bottom',
     },
     {

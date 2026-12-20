@@ -67,6 +67,22 @@ export function eqLabel(v) {
   return `${x.toFixed(1)} eq`;
 }
 
+/**
+ * 催化剂 / 配体的当量习惯按 mol% 写（5%、20%）：这两类组分里直接打 `20`（>1 的纯数字）
+ * 就按 `20%` 理解并存成 `20%`；别的组分照旧（`20` = 20 eq）。≤1 的（`0.2`）本来就是
+ * 「0.2 当量 = 20%」，不动。`%` 结尾的原样。输入框失焦 / 读记录时调用。
+ */
+const MOL_PERCENT_ROLES = new Set(['催化剂', '配体']);
+export function normalizeEqInput(v, role) {
+  const s = String(v ?? '').trim();
+  if (!s || s.endsWith('%')) return s;
+  const r = String(role ?? '').trim();
+  if (!MOL_PERCENT_ROLES.has(ROLE_ALIAS[r] || r)) return s;
+  const x = num(s);
+  if (x === null || !(x > 1)) return s;
+  return `${round(x, 3)}%`;
+}
+
 export const round = (v, d = 2) => {
   const x = num(v);
   if (x === null) return '';

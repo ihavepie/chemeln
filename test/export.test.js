@@ -51,6 +51,43 @@ test('experimentToMarkdown：没填的部分不硬造小标题', () => {
   assert.ok(!md.includes('## 结论'));
 });
 
+test('experimentToMarkdown：带 % 的当量能读出来（以前当量列是空的）', () => {
+  const md = experimentToMarkdown(baseExp, {
+    reagents: [{ role: '催化剂', name: 'Pd(OPiv)2', mw: 308.67, eq: '10%', mmol: 0.02, position: 1, step: 1 }],
+  });
+  assert.match(md, /Pd\(OPiv\)2 \| 308\.67 \| 10% \| 0\.02 \|/);
+});
+
+test('experimentToMarkdown：条件组写出 Entry 名字 / 变量与当量', () => {
+  const md = experimentToMarkdown(
+    {
+      ...baseExp,
+      conds: [
+        { label: 'Sj-2-64a', vars: { Cat: 'Pd2(dba)3', L: 'P(Cy)3' }, varEq: { Cat: '5%', L: '0.2' } },
+        { label: '', vars: { Cat: 'Pd(OPiv)2', L: 'P(Cy)3' }, varEq: { Cat: '0.1', L: '0.4' } },
+      ],
+    },
+    {
+      reagents: [
+        ...reagentRows,
+        { role: '催化剂', name: 'Pd2(dba)3', eq: '5%', variable: 'Cat' },
+        { role: '配体', name: 'P(Cy)3', eq: '20%', variable: 'L' },
+      ],
+    }
+  );
+  assert.match(md, /## 条件组/);
+  assert.match(md, /- \*\*Sj-2-64a\*\*：\[Cat\] 催化剂 Pd2\(dba\)3 · 5%；\[L\] 配体 P\(Cy\)3 · 20%/);
+  assert.match(md, /- \*\*Entry 2\*\*：\[Cat\] 催化剂 Pd\(OPiv\)2 · 10%；\[L\] 配体 P\(Cy\)3 · 40%/);
+});
+
+test('experimentToMarkdown：Entry 默认名按 entryFmt 格式（{code}{letter}）', () => {
+  const md = experimentToMarkdown(
+    { ...baseExp, conds: [{ label: '', vars: { Cat: 'Pd2(dba)3', L: 'P(Cy)3' }, varEq: {} }] },
+    { reagents: [], entryFmt: '{code}{letter}' }
+  );
+  assert.match(md, /- \*\*SJ-2-8a\*\*：\[Cat\] Pd2\(dba\)3；\[L\] P\(Cy\)3/);
+});
+
 test('screeningToCsv：表头固定带单位，格子只放数字 / 字，BOM + CRLF', () => {
   const s = {
     vars: ['相对标准条件', '温度'],

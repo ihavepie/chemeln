@@ -110,6 +110,34 @@ function parseFieldVars(text) {
   }
 }
 
+/* ---------------- TLC 点表（attachments.spots_json） ----------------
+   一张 TLC 图一张表：行 = 板上的化合物点（自己起名），ys = 每个条件 / Entry 的产率（%）。
+   `[{name, main, ys:[50, 30, ...]}]`，main = 主化合物（它的产率同步到筛选表的 Yield 列）。 */
+function normalizeTlcSpots(list) {
+  if (!Array.isArray(list)) return [];
+  const unit = (v) => {
+    const n = numOrNull(v);
+    return n === null ? null : Math.round(Math.max(0, Math.min(1, n)) * 10000) / 10000;
+  };
+  return list
+    .slice(0, 60)
+    .map((one) => {
+      const o = one && typeof one === 'object' ? one : {};
+      const x = unit(o.x), y = unit(o.y), w = unit(o.w), h = unit(o.h);
+      if (x === null || y === null || w === null || h === null || w <= 0 || h <= 0) return null;
+      const n = numOrNull(o.yield);
+      return {
+        x, y, w, h,
+        name: str(o.name).slice(0, 80),
+        compound_id: numOrNull(o.compound_id) === null ? null : Math.max(1, Math.round(Number(o.compound_id))),
+        yield: n === null ? null : Math.max(0, Math.min(100, Math.round(n * 10) / 10)),
+        entry: o.entry === null || o.entry === undefined || o.entry === '' ? null : Math.max(0, Math.floor(Number(o.entry) || 0)),
+        main: o.main ? 1 : 0,
+      };
+    })
+    .filter(Boolean);
+}
+
 module.exports = {
   str,
   numOrNull,
@@ -121,4 +149,5 @@ module.exports = {
   FIELD_VAR_LABEL,
   normalizeFieldVars,
   parseFieldVars,
+  normalizeTlcSpots,
 };

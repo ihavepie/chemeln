@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { variations, autoValue, reagentText } from '../src/lib/sctfields.js';
+import { variations, autoValue, reagentText, condModel, screeningBaseRow, screeningSections, parseYieldInput } from '../src/lib/sctfields.js';
 
 const exp = (over = {}) => ({
   id: 1,
@@ -121,4 +121,106 @@ test('reagentText：投料表拼成一行「名 eq + 名 eq」', () => {
   assert.equal(reagentText(e), 'RuPhos 20 mol% · Cs2CO3 1.2 eq');
   // 变量行（那一槽是「换什么」的）不进「Reagents」这一格
   assert.equal(reagentText(exp({ reagents: [{ role: '配体', name: 'RuPhos', eq: '20%', variable: 1 }] })), '');
+});
+
+/* ---- 变量行（`L` / `A` 这种在筛的槽）：筛选表里也要写「换配体」，不能写成「RuPhos」 ---- */
+
+test('variations：基准固定配体、这条在筛配体 → 「换配体 2 个」', () => {
+  const base = exp({ reagents: [{ role: '配体', name: 'P(Cy)3', eq: '20%' }, { role: '溶剂', name: 'dioxane', eq: '' }] });
+  const cur = exp({
+    conds: [{ vars: { L: 'RuPhos' } }, { vars: { L: 'dppe' } }],
+    reagents: [{ role: '配体', name: 'RuPhos', eq: '20%', variable: 'L' }, { role: '溶剂', name: 'dioxane', eq: '' }],
+  });
+  assert.deepEqual(variations(base, cur), ['换配体 2 个']);
+});
+
+test('variations：只有一个候选就不写个数', () => {
+  const base = exp({ reagents: [{ role: '添加剂', name: 'HFIP', eq: 2 }, { role: '溶剂', name: 'dioxane', eq: '' }] });
+  const cur = exp({
+    conds: [{ vars: { A: 'Pivalic acid' } }],
+    reagents: [{ role: '添加剂', name: 'Pivalic acid', eq: 2, variable: 'A' }, { role: '溶剂', name: 'dioxane', eq: '' }],
+  });
+  assert.deepEqual(variations(base, cur), ['换添加剂']);
+});
+
+test('condModel：变量槽换成这一行条件的值；字段变量按标签换', () => {
+  const e = exp({
+    field_vars: [{ key: 'temperature', label: 'T' }],
+    temperature: '110 °C',
+    reagents: [
+      { role: '催化剂', name: 'Pd(OPiv)2', eq: '10%', variable: 'Cat' },
+      { role: '溶剂', name: 'dioxane', eq: '' },
+    ],
+  });
+  const m = condModel(e, { vars: { Cat: 'Pd2(dba)3', T: '80 °C' }, varEq: { Cat: '5%' } });
+  assert.equal(m.reagents[0].name, 'Pd2(dba)3');
+  assert.equal(m.reagents[0].eq, '5%');
+  assert.equal(m.reagents[0].variable, '');
+  assert.equal(m.temperature, '80 °C');
+  assert.equal(e.reagents[0].name, 'Pd(OPiv)2'); // 不改原对象
+});
+
+test('autoValue：设了基准，条件组那行也按「相对基准」写变化（不是绝对取值）', () => {
+  const base = exp({
+    reagents: [{ role: '添加剂', name: 'HFIP', eq: 2, variable: 'A' }, { role: '溶剂', name: 'dioxane', eq: '' }],
+    field_vars: [],
+    temperature: '110 °C',
+  });
+  const cond0 = { vars: { A: 'Pivalic acid' }, varEq: { A: '2.0' } };
+  const cond1 = { vars: { A: 'Me3SiOTf' }, varEq: { A: '2.0' } };
+  assert.equal(autoValue('variation', base, base, cond0, cond0), 'none');
+  assert.equal(autoValue('variation', base, base, cond1, cond0), 'Me3SiOTf');
+});
+
+test('screeningBaseRow：默认第一行 / 指定行 / 不设 / 找不到退回第一行', () => {
+  const rows = [
+    { exp_id: 1, cond: 0, exp: { id: 1 } },
+    { exp_id: 1, cond: 1, exp: { id: 1 } },
+    { exp_id: 2, cond: null, exp: { id: 2 } },
+  ];
+  assert.equal(screeningBaseRow(rows, null), rows[0]);
+  assert.equal(screeningBaseRow(rows, { exp_id: 1, cond: 1 }), rows[1]);
+  assert.equal(screeningBaseRow(rows, { exp_id: 2, cond: null }), rows[2]);
+  assert.equal(screeningBaseRow(rows, { none: true }), null);
+  assert.equal(screeningBaseRow(rows, { exp_id: 99, cond: null }), rows[0]);
+});
+
+test('variations：`10%` 和 `0.1` 是同一个当量，不算改动（别每行都冒假变化）', () => {
+  const base = exp({ reagents: [{ role: '催化剂', name: 'Pd(OPiv)2', eq: '10%' }] });
+  const cur = exp({ reagents: [{ role: '催化剂', name: 'Pd(OPiv)2', eq: '0.1' }] });
+  assert.deepEqual(variations(base, cur), []);
+});
+
+test('screeningSections：有大表分组时每组各自一个基准；没有 groups 沿用整张表的 base', () => {
+  const r1 = { exp_id: 1, cond: null, exp: { id: 1 } };
+  const r2 = { exp_id: 2, cond: null, exp: { id: 2 }, group: 'g2' };
+  const r3 = { exp_id: 3, cond: null, exp: { id: 3 }, group: 'g2' };
+  const legacy = screeningSections({ base: { exp_id: 1 } }, [r1, r2]);
+  assert.equal(legacy.length, 1);
+  assert.equal(legacy[0].key, '');
+  assert.equal(legacy[0].baseRow, r1);
+
+  const groups = [
+    { id: 'g1', title: '', base: { none: true } },
+    { id: 'g2', title: 'B', base: { exp_id: 2, cond: null } },
+  ];
+  const secs = screeningSections({ groups, base: { exp_id: 1 } }, [{ ...r1, group: 'g1' }, r2, r3]);
+  assert.equal(secs.length, 2);
+  assert.equal(secs[0].key, 'g1');
+  assert.equal(secs[0].baseRow, null); // 不设基准
+  assert.equal(secs[1].rows.length, 2);
+  assert.equal(secs[1].baseRow, r2); // 第二节用自己的基准，不回退第一行
+});
+
+
+test('parseYieldInput：数字 / ND / NR / Trace / 空 / 非法', () => {
+  assert.deepEqual(parseYieldInput('76.5'), { kind: 'number', value: 76.5, text: '' });
+  assert.deepEqual(parseYieldInput('76.5 %'), { kind: 'number', value: 76.5, text: '' });
+  assert.equal(parseYieldInput('nd').text, 'ND');
+  assert.equal(parseYieldInput('N.D.').text, 'ND');
+  assert.equal(parseYieldInput('NR').text, 'NR');
+  assert.equal(parseYieldInput('trace').text, 'Trace');
+  assert.equal(parseYieldInput('痕量').text, 'Trace');
+  assert.equal(parseYieldInput('').kind, 'empty');
+  assert.equal(parseYieldInput('abc').kind, 'invalid');
 });

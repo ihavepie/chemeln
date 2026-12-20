@@ -28,6 +28,17 @@ const rxnType = (m) => String(m.rxn_type || '').trim();
  * 都是被动变化；真要比较浓度，看组员行那颗「放大 ×N」的悬停提示就够了，不要让它冒充「改了条件」。
  */
 
+/** 变量行（`[L]` / `[A]` 这种占位符）在列表里要写成人话。
+ *  只写 `[L]` 没人知道 L 是哪个组分（用户：「[L] 这边拼出来的有点简陋」）——
+ *  用签名里的角色写成「换配体」，条件组里有几个候选就说几个（`换添加剂 3 个`）。 */
+const isVarName = (name) => /^\[.+\]$/.test(String(name || ''));
+function varText(r, count) {
+  const role = String(r.role || '').trim();
+  const n = Number(count) || 0;
+  const head = role ? `换${role}` : '换变量';
+  return n > 1 ? `${head} ${n} 个` : head;
+}
+
 /** 当量差在 2%（且 ≤0.005）以内算同一个条件——放大/取整常让当量差一点点 */
 function eqSame(a, b) {
   const x = Number(a);
@@ -91,14 +102,20 @@ function listDiff(base, m) {
       const eqA = String(ra.eq ?? '').trim();
       const eqB = String(rb.eq ?? '').trim();
       const sameEq = eqSame(eqA, eqB) || (!eqA && !eqB);
-      // 变量行（`[L]` 这种占位符）：只写占位符——它代表「这一格在筛」，具体哪几个值在条件组里；
-      // 「P(Cy)3 → RuPhos」会被读成「换了配体」，跟「这条记录扫了两种配体」不是一回事
-      const isVar = /^\[.+\]$/.test(String(rb.name || ''));
-      if (isVar) diffs.push(sameEq ? String(rb.name) : `${rb.name} ${eqTxt(eqB)}`);
+      // 变量行（`[L]` 这种占位符）：写成「换配体 / 换添加剂 3 个」——
+      // 「P(Cy)3 → RuPhos」会被读成「换了配体」，跟「这条记录扫了两种配体」不是一回事，
+      // 所以只说「换了哪一格、扫了几个」，具体哪几个值在条件组里
+      if (isVarName(rb.name)) diffs.push(sameEq ? varText(rb, m.cond_count) : `${varText(rb, m.cond_count)} ${eqTxt(eqB)}`);
+      // 反方向：基准那一格在筛（`[A]`），这条把它固定回某个试剂
+      else if (isVarName(ra.name)) diffs.push(`固定${rb.role || '变量'} ${nm(rb)}${sameEq ? '' : ` ${eqTxt(eqB)}`}`);
       else diffs.push(sameEq ? `${nm(ra)} → ${nm(rb)}` : `${nm(ra)} ${eqTxt(eqA)} → ${nm(rb)} ${eqTxt(eqB)}`);
     }
     for (const [k, r] of added) if (!usedAdd.has(k)) diffs.push(`加 ${nm(r)}${r.eq ? ` ${eqTxt(r.eq)}` : ''}`);
-    for (const [k, r] of removed) if (!usedDel.has(k)) diffs.push(`去 ${nm(r)}`);
+    for (const [k, r] of removed) {
+      if (usedDel.has(k)) continue;
+      // 变量行被撤掉 = 这一格不筛了，别写「去 [A]」
+      diffs.push(isVarName(r.name) && r.role ? `不筛${r.role}` : `去 ${nm(r)}`);
+    }
     const volTxt = (v) => {
       const n = Number(String(v ?? '').trim());
       if (!Number.isFinite(n) || n <= 0) return '—';
@@ -117,7 +134,9 @@ function listDiff(base, m) {
         diffs.push(`${nm(rb)} ${volTxt(ra.ul)} → ${volTxt(rb.ul)}`);
         continue;
       }
-      if (!eqSame(ra.eq, rb.eq)) diffs.push(`${nm(rb)} ${eqTxt(ra.eq)} → ${eqTxt(rb.eq)}`);
+      if (!eqSame(ra.eq, rb.eq)) {
+        diffs.push(isVarName(rb.name) ? `${varText(rb, m.cond_count)} ${eqTxt(rb.eq)}` : `${nm(rb)} ${eqTxt(ra.eq)} → ${eqTxt(rb.eq)}`);
+      }
       const ca = Number(String(ra.conc ?? '').trim());
       const cb = Number(String(rb.conc ?? '').trim());
       if (Number.isFinite(ca) && Number.isFinite(cb) && ca !== cb) {

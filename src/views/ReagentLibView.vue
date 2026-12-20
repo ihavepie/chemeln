@@ -249,10 +249,12 @@ async function toggleSolid(it) {
   }
 }
 
-const solidCount = computed(() => items.value.filter((it) => it.mw && !it.per_mmol_ul).length);
+const solidCount = computed(() => items.value.filter((it) => it.solid === 1).length);
+/** 固液还没判出来、也还没人点过的 */
+const unknownSolid = computed(() => items.value.filter((it) => it.solid == null).length);
 const liveCount = computed(() => items.value.filter((it) => it.live > 0).length);
 /** 还没联网核对过、MW 又空着的（「全部核对」要挨个查的就是这些） */
-const pendingCount = computed(() => items.value.filter((it) => it.mw == null && !it.checkedAt).length);
+const pendingCount = computed(() => items.value.filter((it) => !it.checkedAt && it.role !== '底物').length);
 /** 核过了、但三个库都没有的 */
 const missCount = computed(() => items.value.filter((it) => it.checkState === 'miss').length);
 
@@ -473,6 +475,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
         <div class="rl-sum">
           {{ items.length }} 个试剂（输入过的都留着）· 当前在用 {{ liveCount }} 个 · 固体 {{ solidCount }} 个
           <span v-if="pendingCount">· 待核对 {{ pendingCount }} 个</span>
+          <span v-if="unknownSolid">· 固液待定 {{ unknownSolid }} 个</span>
           <span v-if="q.trim()">· 筛出 {{ shown.length }} 个</span>
           <!-- 图注：名字前面那个点是什么意思 -->
           <span class="rl-legend">
@@ -557,10 +560,16 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                 <button
                   type="button"
                   class="rl-solid"
-                  :class="{ 'is-solid': it.solid }"
-                  :title="it.solid ? '现在按固体记（不折体积）；点一下改成液体' : '现在按液体记（会按密度折体积）；点一下改成固体'"
+                  :class="{ 'is-solid': it.solid === 1, 'is-unknown': it.solid == null }"
+                  :title="
+                    it.solid == null
+                      ? '固液还没判出来（联网没给熔点 / 性状）；点一下按固体记'
+                      : it.solid
+                        ? '现在按固体记（不折体积）；点一下改成液体'
+                        : '现在按液体记（会按密度折体积）；点一下改成固体'
+                  "
                   @click.stop="toggleSolid(it)"
-                >{{ it.solid ? '固' : '液' }}</button>
+                >{{ it.solid == null ? '?' : it.solid ? '固' : '液' }}</button>
               </td>
               <td class="n mono rl-edit" title="点一下自己填（填过就不再被核对覆盖）" @click.stop="editNumber(it, 'mw')">
                 <span v-if="it.mw == null" class="rl-miss">缺 MW</span>
