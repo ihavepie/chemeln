@@ -310,6 +310,16 @@ async function rememberRxnType() {
 function applyKindBlocks(kind) {
   useSheetBlocks(kind);
 }
+/** 第 2 页的编号按这一条实际显示的块数：关掉「后处理」时，TLC 不该还从「三」开始。 */
+const p2SecNo = computed(() => {
+  const out = {};
+  const nums = ['一', '二', '三', '四'];
+  let i = 0;
+  for (const k of ['procedure', 'workup', 'tlc', 'conclusion']) {
+    if (sheetPrefs[k]) out[k] = nums[i++] || '';
+  }
+  return out;
+});
 function pickKind(v) {
   kindMenu.value = false;
   if (fields.kind === v) return;
@@ -3691,7 +3701,7 @@ const previewMeta = computed(() => ({
           </div>
 
           <section v-if="sheetPrefs.procedure" class="sec">
-            <h2 class="sec-title"><span class="num">一</span>实验操作与现象</h2>
+            <h2 class="sec-title"><span class="num">{{ p2SecNo.procedure }}</span>实验操作与现象</h2>
             <div class="op-grid">
               <div class="op-cell">
                 <span class="op-cap">操作</span>
@@ -3722,11 +3732,11 @@ const previewMeta = computed(() => ({
             </div>
           </section>
           <section v-if="sheetPrefs.workup" class="sec">
-            <h2 class="sec-title"><span class="num">二</span>后处理</h2>
+            <h2 class="sec-title"><span class="num">{{ p2SecNo.workup }}</span>后处理</h2>
             <textarea class="sheet-text" rows="2" v-autogrow v-model="fields.workup" :disabled="exp.locked" placeholder="淬灭、萃取、干燥、柱层析（洗脱剂配比、Rf）" />
           </section>
           <section v-if="sheetPrefs.tlc" class="sec sec-tight sec-tlc sec-tlc-board">
-            <h2 class="sec-title"><span class="num">三</span>TLC 点板</h2>
+            <h2 class="sec-title"><span class="num">{{ p2SecNo.tlc }}</span>TLC 点板</h2>
             <TlcBoard :shots="tlcShots" :columns="tlcEntryCols" :locked="exp.locked" @change="onTlcSpotsChange" />
             <div class="block-head">
               <span class="lbl">TLC</span>
@@ -3789,7 +3799,7 @@ const previewMeta = computed(() => ({
             />
           </section>
           <section v-if="sheetPrefs.conclusion" class="sec">
-            <h2 class="sec-title"><span class="num">四</span>讨论与结论</h2>
+            <h2 class="sec-title"><span class="num">{{ p2SecNo.conclusion }}</span>讨论与结论</h2>
             <textarea class="sheet-text" rows="2" v-autogrow v-model="fields.conclusion" :disabled="exp.locked" placeholder="本组条件的结论与下一轮拟考察的变量" />
           </section>
 
