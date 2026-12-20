@@ -2793,11 +2793,12 @@ body.is-board-dragging { cursor: grabbing; }
 .tlc-dlg-tab-t { display: block; font-size: 12px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
 .tlc-dlg-tab-n { display: block; margin-top: 1px; font-family: var(--mono); font-size: 10px; color: var(--ink-4); }
 .tlc-dlg-tab.is-on .tlc-dlg-tab-n { color: var(--accent-ink); }
-.tlc-dlg-main { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.tlc-dlg-main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px; min-width: 0; }
+.tlc-dlg-view { flex: 0 0 240px; min-width: 0; }
 .tlc-dlg .tlc-board-wrap { max-width: 240px; width: 100%; }
 .tlc-dlg .tlc-board-canvas { display: block; width: 100%; }
 .tlc-dlg .tlc-board-canvas > img { width: 100%; }
-.tlc-dlg .tlc-mark-edit { width: 100%; max-width: none; }
+.tlc-dlg .tlc-mark-edit { flex: 1 1 260px; width: auto; min-width: 260px; max-width: none; margin-top: 0; }
 .tlc-dlg-foot {
   display: flex; align-items: center; gap: 8px;
   border-top: 1px solid var(--line); padding-top: 10px;

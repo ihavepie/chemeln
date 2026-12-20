@@ -206,6 +206,7 @@ defineExpose({ open: openBoard });
         </div>
 
         <div class="tlc-dlg-main">
+          <div class="tlc-dlg-view">
           <div class="tlc-board-wrap">
             <div class="tlc-board-canvas" :class="{ 'is-locked': locked }" @mousedown="startDraw(activeShot, $event)">
               <img :src="`/api/files/${activeShot.id}`" alt="" draggable="false" />
@@ -223,6 +224,7 @@ defineExpose({ open: openBoard });
             </div>
           </div>
           <p v-if="!marksOf(activeShot).length" class="tlc-board-empty">拖框圈点</p>
+          </div>
 
           <div v-if="curMark(activeShot)" class="tlc-mark-edit">
             <div class="tlc-mark-row">

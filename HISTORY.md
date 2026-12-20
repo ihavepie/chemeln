@@ -1,3 +1,8 @@
+## 2026-12-20 TLC 点板：选中的点编辑条从图下移到图右侧
+
+- `TlcBoard` 把图包进 `.tlc-dlg-view`；`.tlc-dlg-main` 改横向 flex（可换行），`.tlc-mark-edit` 在右边吃掉剩余宽度（`flex:1 1 260px; min-width:260px`），窄了自动落回图下。
+- 验证副本 `/e/129`：选中第一张图的点 → `.tlc-dlg-view` 右 819、编辑条左 837，宽 398，和图并排；`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-20 TLC 缩略图单击 → 对应那张的点板
 
 - `TlcBoard.openBoard(shotId)` 可带图片 id（`defineExpose({ open })`），`EditorView` 的 `tlcBoardRef` 从 TLC 缩略图点击传 id；打开后左侧标签和画布都定位到这张图。只有 TLC 的 `TlcStrip.on-open` 换了，照片 / 文献图仍是 `openAttachment` 大图预览。
