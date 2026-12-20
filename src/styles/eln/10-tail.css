@@ -2833,11 +2833,12 @@ body.is-board-dragging { cursor: grabbing; }
 .tlc-mark-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11px; color: var(--ink-2); }
 .tlc-edit-k { font-size: 10.5px; color: var(--ink-4); }
 .tlc-edit-k2 { margin-left: 8px; }
-.tlc-compound-in, .tlc-y-in, .tlc-compound-sel, .tlc-entry-sel {
+.tlc-compound-in, .tlc-desc-in, .tlc-y-in, .tlc-compound-sel, .tlc-entry-sel {
   border: 1px solid var(--line-2); border-radius: 4px; background: #fff;
   padding: 3px 5px; font: inherit; font-size: 11.5px; color: var(--ink);
 }
 .tlc-compound-in { width: 170px; }
+.tlc-desc-in { flex: 1 1 160px; min-width: 0; }
 .tlc-compound-sel { max-width: 175px; }
 .tlc-y-in { width: 52px; text-align: right; }
 .tlc-y-pct { margin-left: -2px; color: var(--ink-4); }

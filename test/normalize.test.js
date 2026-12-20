@@ -110,13 +110,13 @@ test('normalizeFieldVars：只认白名单四个键，重复的只留第一个�
 
 test('normalizeTlcSpots：圈点区域 {x,y,w,h,name,compound_id,yield,entry,main}，坐标夹 0–1', () => {
   const out = normalizeTlcSpots([
-    { x: '0.1', y: 0.2, w: 0.3, h: 0.1, name: '产物点', compound_id: '80', yield: '50.25', entry: 1, main: true },
+    { x: '0.1', y: 0.2, w: 0.3, h: 0.1, name: '产物点', compound_id: '80', yield: '50.25', entry: 1, main: true, note: '主产物' },
     { x: null, y: 0, w: 1, h: 1, name: '坏' },
     { x: 2, y: -1, w: 0.5, h: 0.01, yield: 120 },
   ]);
   assert.equal(out.length, 2);
   assert.deepEqual(out[0], {
-    x: 0.1, y: 0.2, w: 0.3, h: 0.1, name: '产物点', compound_id: 80, yield: 50.3, entry: 1, main: 1,
+    x: 0.1, y: 0.2, w: 0.3, h: 0.1, name: '产物点', compound_id: 80, yield: 50.3, entry: 1, main: 1, note: '主产物',
   });
   assert.equal(out[1].x, 1);
   assert.equal(out[1].y, 0);

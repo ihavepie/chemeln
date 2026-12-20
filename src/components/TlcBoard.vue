@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, ref } from 'vue';
 import { store } from '../store.js';
 import AppModal from './AppModal.vue';
 
@@ -23,6 +23,9 @@ const sel = reactive({}); // { [shotId]: markIndex }
 const drawing = ref(null);
 const boardOpen = ref(false);
 const activeId = ref(null);
+const mainEl = ref(null);
+const wireLines = ref([]);
+let wireRaf = 0;
 
 const marksOf = (shot) => {
   if (!Array.isArray(shot.spots)) shot.spots = [];
@@ -59,11 +62,52 @@ const markStyle = (m) => ({
   width: `${(Number(m.w) || 0) * 100}%`,
   height: `${(Number(m.h) || 0) * 100}%`,
 });
-function tagOf(m) {
-  const n = String(m.name || '').trim() || '？';
-  const y = m.yield !== null && m.yield !== undefined && String(m.yield).trim() !== '' ? ` · ${m.yield}%` : '';
-  return (m.main ? '★ ' : '') + n + y;
+function yieldText(m) {
+  const v = String(m?.yield ?? '').trim();
+  if (!v) return '';
+  return v.endsWith('%') ? v : `${v}%`;
 }
+function tagOf(m) {
+  const n = String(m.note || '').trim() || String(m.name || '').trim() || '？';
+  const y = yieldText(m);
+  return (m.main ? '★ ' : '') + n + (y ? ` · ${y}` : '');
+}
+
+/* 从每个点框拉一条线到右侧对应的小卡（结构 / 产率 / 描述）；位置每次渲染 / resize 后按实际 DOM 量。 */
+function collectWires() {
+  wireRaf = 0;
+  const root = mainEl.value;
+  const shot = activeShot.value;
+  if (!root || !shot) return;
+  const rr = root.getBoundingClientRect();
+  const out = [];
+  marksOf(shot).forEach((m, i) => {
+    const a = root.querySelector(`.tlc-mark[data-tlc-i="${i}"]`);
+    const b = root.querySelector(`.tlc-callout[data-tlc-i="${i}"]`);
+    if (!a || !b) return;
+    const ar = a.getBoundingClientRect();
+    const br = b.getBoundingClientRect();
+    out.push({
+      x1: Math.round(ar.right - rr.left),
+      y1: Math.round(ar.top + ar.height / 2 - rr.top),
+      x2: Math.round(br.left - rr.left),
+      y2: Math.round(br.top + br.height / 2 - rr.top),
+      sel: sel[shot.id] === i,
+      main: !!m.main,
+    });
+  });
+  if (JSON.stringify(out) !== JSON.stringify(wireLines.value)) wireLines.value = out;
+}
+function scheduleWires() {
+  if (wireRaf) return;
+  wireRaf = requestAnimationFrame(collectWires);
+}
+onUpdated(scheduleWires);
+onMounted(() => window.addEventListener('resize', scheduleWires));
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', scheduleWires);
+  if (wireRaf) cancelAnimationFrame(wireRaf);
+});
 
 /* ---- 在图上拖框圈点 ---- */
 function startDraw(shot, ev) {
@@ -148,6 +192,10 @@ function onYield(shot, m, ev) {
   m.yield = ev.target.value;
   emit('change', shot);
 }
+function onNote(shot, m, ev) {
+  m.note = ev.target.value;
+  emit('change', shot);
+}
 function onEntry(shot, m, ev) {
   m.entry = ev.target.value === '' ? null : Number(ev.target.value);
   emit('change', shot);
@@ -216,6 +264,7 @@ defineExpose({ open: openBoard });
                 class="tlc-mark"
                 :class="{ 'is-sel': sel[activeShot.id] === i, 'is-main': m.main }"
                 :style="markStyle(m)"
+                :data-tlc-i="i"
                 @mousedown.stop="select(activeShot, i)"
               >
                 <span class="tlc-mark-tag">{{ tagOf(m) }}</span>
@@ -259,6 +308,16 @@ defineExpose({ open: openBoard });
                 <input type="checkbox" :checked="!!curMark(activeShot).main" :disabled="locked" @change="onMain(activeShot, curMark(activeShot), $event)" />
                 主化合物
               </label>
+            </div>
+            <div class="tlc-mark-row">
+              <span class="tlc-edit-k">描述</span>
+              <input
+                class="tlc-desc-in"
+                :value="curMark(activeShot).note || ''"
+                placeholder="主产物 / 拖尾 / 副产物"
+                :disabled="locked"
+                @input="onNote(activeShot, curMark(activeShot), $event)"
+              />
             </div>
           </div>
         </div>

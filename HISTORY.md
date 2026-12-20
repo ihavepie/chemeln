@@ -1,3 +1,9 @@
+## 2026-12-20 TLC 点：给每个框选点加「描述」
+
+- `TlcBoard` 编辑条加「描述」输入（存 mark 的 `note`）；`server/lib/normalize.js` 的 `normalizeTlcSpots` 认 `note`（≤120 字），测试同步。
+- 图上点框的小标签优先显示 `note`，否则还是 `name`；后面带产率；右侧 `name` 仍保留在编辑条。
+- 验证：`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-20 TLC 点板：选中的点编辑条从图下移到图右侧
 
 - `TlcBoard` 把图包进 `.tlc-dlg-view`；`.tlc-dlg-main` 改横向 flex（可换行），`.tlc-mark-edit` 在右边吃掉剩余宽度（`flex:1 1 260px; min-width:260px`），窄了自动落回图下。

@@ -133,6 +133,7 @@ function normalizeTlcSpots(list) {
         yield: n === null ? null : Math.max(0, Math.min(100, Math.round(n * 10) / 10)),
         entry: o.entry === null || o.entry === undefined || o.entry === '' ? null : Math.max(0, Math.floor(Number(o.entry) || 0)),
         main: o.main ? 1 : 0,
+        note: str(o.note).slice(0, 120),
       };
     })
     .filter(Boolean);
