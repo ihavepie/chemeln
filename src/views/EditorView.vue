@@ -561,10 +561,11 @@ async function lookupVarName(name0, { force = false, role = '' } = {}) {
 /** 变量行（连下标 / 算好的数一起给模板）；`isMol` = 这一槽是「试剂类」，才显示 MW / 当量 / mmol / 用量 */
 const varRows = computed(() => {
   const slots = condVars.value;
-  const single = slots.length === 1 ? slots[0] : null;
   // 只要有一槽是「试剂类」（配体 / 添加剂…），就保留 MW / 当量 / mmol / 用量 那几列；
   // 多个槽时**每槽一行**（名字 / 当量 / MW / mmol / 用量 都各一行，跟投料表算法一致）
   const molSlots = slots.filter((v) => v.role);
+  // 只有一个试剂槽（可以同时还有温度这类字段槽）时仍走单槽列，别把它当成「多槽」漏掉
+  const single = molSlots.length === 1 ? molSlots[0] : null;
   const isMol = molSlots.length > 0;
   return conds.value.map((c, i) => ({
     c,
@@ -771,7 +772,7 @@ const FIELD_VAR_NAME = { temperature: '反应温度', duration: '时间节点', 
 /** 输入停下来就自己查一次（只在本地确实没有 MW 时发请求） */
 let varLookTimer = 0;
 watch(
-  () => varRows.value.filter((r) => r.isMol).map((r) => `${r.ph}\u0000${r.c.vars?.[r.ph] || ''}`),
+  () => varRows.value.flatMap((r) => r.molSlots.map((v) => `${v.ph}\u0000${r.c.vars?.[v.ph] || ''}`)),
   (list) => {
     clearTimeout(varLookTimer);
     varLookTimer = setTimeout(() => {
