@@ -2836,8 +2836,9 @@ body.is-board-dragging { cursor: grabbing; }
 .tlc-board-canvas > img { display: block; width: 220px; max-width: 100%; height: auto; pointer-events: none; }
 .tlc-mark {
   position: absolute; box-sizing: border-box; border: 1.5px solid rgba(168, 71, 31, 0.85);
-  border-radius: 4px; background: rgba(168, 71, 31, 0.07); cursor: pointer;
+  border-radius: 4px; background: rgba(168, 71, 31, 0.07); cursor: grab;
 }
+.tlc-mark:active { cursor: grabbing; }
 .tlc-mark.is-sel { border-color: #b91c1c; box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.2); background: rgba(168, 71, 31, 0.14); }
 .tlc-mark.is-main { border-width: 2px; }
 .tlc-mark.is-draw { border-style: dashed; background: rgba(168, 71, 31, 0.05); pointer-events: none; }

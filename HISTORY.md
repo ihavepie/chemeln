@@ -1,3 +1,8 @@
+## 2026-12-20 TLC 点板：框支持拖动移动
+
+- `TlcBoard` 新增 `startMove(shot, i, ev)`；已有框的 `@mousedown.stop` 从 `select` 改走它。拖动超过 4px 才改 `x/y`，`w/h` 不变，位置夹在图片内；松手 `emit('change')` 走原来的 500ms 保存。`.tlc-mark` 光标改 grab，并加 title「拖动移动这个框」。
+- 验证副本 `/e/129`：第一张图第 1 个框 `left 63.49% / top 20.47%` → `72.5% / 26.01%`（40×30px 拖动，x 被右边界夹住）；点还是 2 个，`spots_json` 已存新坐标；引线左端跟着从 (218,141) 变到 (240,171)。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-20 TLC 点：右侧空白区展示对应点的结构式 / 产率 / 描述，引线连回框
 
 - `TlcBoard` 的 `.tlc-dlg-main` 改成「图列 + side 列」：side 列上面是选中点的编辑条，下面是 `tlc-callouts`。每个点一张卡：结构缩略图、名字、产率、`note`；点卡等同选中那个框。

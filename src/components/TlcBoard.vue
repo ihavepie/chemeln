@@ -148,6 +148,42 @@ function startDraw(shot, ev) {
   window.addEventListener('mouseup', up);
 }
 
+/* ---- 点到已有的框上拖动：移动这个框；位置一直夹在图内 ---- */
+function startMove(shot, i, ev) {
+  if (props.locked || ev.button !== 0) return;
+  const m = marksOf(shot)[i];
+  const cv = ev.currentTarget.closest?.('.tlc-board-canvas');
+  const rect = cv?.getBoundingClientRect();
+  if (!m || !rect?.width || !rect?.height) return;
+  select(shot, i);
+  ev.preventDefault();
+  const x0 = ev.clientX;
+  const y0 = ev.clientY;
+  const ox = Number(m.x) || 0;
+  const oy = Number(m.y) || 0;
+  const maxX = Math.max(0, 1 - (Number(m.w) || 0));
+  const maxY = Math.max(0, 1 - (Number(m.h) || 0));
+  let moved = false;
+  const move = (e) => {
+    if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return;
+    moved = true;
+    m.x = round4(Math.max(0, Math.min(maxX, ox + (e.clientX - x0) / rect.width)));
+    m.y = round4(Math.max(0, Math.min(maxY, oy + (e.clientY - y0) / rect.height)));
+  };
+  const cleanup = () => {
+    window.removeEventListener('mousemove', move);
+    window.removeEventListener('mouseup', up);
+    window.removeEventListener('blur', up);
+  };
+  const up = () => {
+    cleanup();
+    if (moved) emit('change', shot);
+  };
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+  window.addEventListener('blur', up);
+}
+
 /* ---- 结构：从化合物库挑，或者手填名字 ---- */
 const compoundOpts = computed(() => store.boot?.compoundDict || []);
 const compoundMap = computed(() => new Map(compoundOpts.value.map((c) => [Number(c.id), c])));
@@ -265,7 +301,8 @@ defineExpose({ open: openBoard });
                 :class="{ 'is-sel': sel[activeShot.id] === i, 'is-main': m.main }"
                 :style="markStyle(m)"
                 :data-tlc-i="i"
-                @mousedown.stop="select(activeShot, i)"
+                title="拖动移动这个框"
+                @mousedown.stop="startMove(activeShot, i, $event)"
               >
                 <span class="tlc-mark-tag">{{ tagOf(m) }}</span>
               </div>
