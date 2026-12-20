@@ -1,3 +1,9 @@
+## 2026-12-20 TLC 点：右侧空白区展示对应点的结构式 / 产率 / 描述，引线连回框
+
+- `TlcBoard` 的 `.tlc-dlg-main` 改成「图列 + side 列」：side 列上面是选中点的编辑条，下面是 `tlc-callouts`。每个点一张卡：结构缩略图、名字、产率、`note`；点卡等同选中那个框。
+- `.tlc-wires` 绝对定在 main 上，`collectWires()` 按 `.tlc-mark[data-tlc-i]` 的右中点到 `.tlc-callout[data-tlc-i]` 的左中点画 SVG 线，选中的线加粗；onUpdated + window resize 重算，窄屏 side 换行时线也跟着走。
+- 验证副本 `/e/129`：打开点板 2 个 callout / 2 条 wire；选中点后编辑条出现，线 y 终点从 27 → 172（跟着卡下移）。「描述」写「主产物」后，框上标签变「主产物」、右侧卡多一行描述、`spots_json` 里 `note:"主产物"`；`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-20 TLC 点：给每个框选点加「描述」
 
 - `TlcBoard` 编辑条加「描述」输入（存 mark 的 `note`）；`server/lib/normalize.js` 的 `normalizeTlcSpots` 认 `note`（≤120 字），测试同步。

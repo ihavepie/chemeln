@@ -253,7 +253,7 @@ defineExpose({ open: openBoard });
           </button>
         </div>
 
-        <div class="tlc-dlg-main">
+        <div ref="mainEl" class="tlc-dlg-main">
           <div class="tlc-dlg-view">
           <div class="tlc-board-wrap">
             <div class="tlc-board-canvas" :class="{ 'is-locked': locked }" @mousedown="startDraw(activeShot, $event)">
@@ -275,6 +275,7 @@ defineExpose({ open: openBoard });
           <p v-if="!marksOf(activeShot).length" class="tlc-board-empty">拖框圈点</p>
           </div>
 
+          <div class="tlc-dlg-side">
           <div v-if="curMark(activeShot)" class="tlc-mark-edit">
             <div class="tlc-mark-row">
               <span class="tlc-edit-k">结构</span>
@@ -320,6 +321,42 @@ defineExpose({ open: openBoard });
               />
             </div>
           </div>
+
+            <div v-if="marksOf(activeShot).length" class="tlc-callouts">
+              <button
+                v-for="(m, i) in marksOf(activeShot)"
+                :key="i"
+                type="button"
+                class="tlc-callout"
+                :class="{ 'is-sel': sel[activeShot.id] === i, 'is-main': m.main }"
+                :data-tlc-i="i"
+                @click="select(activeShot, i)"
+              >
+                <span class="tlc-callout-struct">
+                  <img v-if="structUrl(m)" :src="structUrl(m)" alt="" />
+                  <span v-else>—</span>
+                </span>
+                <span class="tlc-callout-body">
+                  <span class="tlc-callout-name">{{ m.name || `点 ${i + 1}` }}</span>
+                  <span class="tlc-callout-meta">产率 <b>{{ yieldText(m) || '—' }}</b></span>
+                  <span v-if="m.note" class="tlc-callout-note">{{ m.note }}</span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <svg v-if="wireLines.length" class="tlc-wires" aria-hidden="true">
+            <line
+              v-for="(w, i) in wireLines"
+              :key="i"
+              class="tlc-wire"
+              :class="{ 'is-sel': w.sel, 'is-main': w.main }"
+              :x1="w.x1"
+              :y1="w.y1"
+              :x2="w.x2"
+              :y2="w.y2"
+            />
+          </svg>
         </div>
       </div>
 
