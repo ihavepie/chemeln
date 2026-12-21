@@ -6213,6 +6213,32 @@ function mwFromFormula(formula) {
   return Math.round(total * 100) / 100;
 }
 
+/** 改试剂别名后，把所有记录的条件组（`conds[].vars`）里同名的变量格也一起改掉。 */
+function renameReagentInConds(oldName, newName) {
+  const oldK = str(oldName).trim().toLowerCase();
+  if (!oldK) return 0;
+  let changed = 0;
+  const rows = db.prepare('SELECT id, conds_json FROM experiments').all();
+  const up = db.prepare('UPDATE experiments SET conds_json = ?, updated_at = ? WHERE id = ?');
+  for (const row of rows) {
+    const conds = parseConds(row.conds_json);
+    let hit = 0;
+    for (const c of conds) {
+      if (!c || typeof c !== 'object' || !c.vars) continue;
+      for (const [ph, val] of Object.entries(c.vars)) {
+        if (str(val).trim().toLowerCase() === oldK) {
+          c.vars[ph] = newName;
+          hit += 1;
+        }
+      }
+    }
+    if (!hit) continue;
+    up.run(JSON.stringify(conds), nowISO(), row.id);
+    changed += hit;
+  }
+  return changed;
+}
+
 /** 核对一个试剂（key 或名字都行）。返回 { ok, state: 'ok'|'miss'|'error', mw, density, … } */
 async function verifyReagent(name, opts = {}) {
   const raw = str(name).trim();
@@ -6272,6 +6298,7 @@ async function verifyReagent(name, opts = {}) {
         db.exec('BEGIN');
         try {
           db.prepare('UPDATE reagents SET name = ? WHERE lower(trim(name)) = ?').run(autoAlias, key);
+          renameReagentInConds(key, autoAlias);
           db.prepare('UPDATE OR REPLACE reagent_uses SET key = ? WHERE key = ?').run(autoKey, key);
           db.prepare('UPDATE OR REPLACE reagent_variant_uses SET key = ? WHERE key = ?').run(autoKey, key);
           if (byAlias) {
@@ -6543,6 +6570,7 @@ route('PATCH', '/api/reagents/:key', async (req, res, params) => {
   db.exec('BEGIN');
   try {
     db.prepare("UPDATE reagents SET name = ? WHERE lower(trim(name)) = ?").run(name, key);
+    renameReagentInConds(key, name);
     db.prepare('DELETE FROM reagent_lib WHERE key = ?').run(nextKey);
     db.prepare('UPDATE reagent_lib SET key = ?, name = ?, updated_at = ? WHERE key = ?').run(nextKey, name, ts, key);
     db.prepare('UPDATE OR REPLACE reagent_uses SET key = ? WHERE key = ?').run(nextKey, key);

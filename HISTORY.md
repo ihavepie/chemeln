@@ -1,3 +1,9 @@
+## 2026-12-21 试剂库双击就地改；改名同步到实验记录条件组
+
+- `ReagentLibView`：单击行延迟 220ms 复制（双击会吃掉单击计时）；双击 实际名字 / 别名（简写）/ CAS / 分子量 / 密度 直接变当前格的 `input`，Enter / blur 保存，Esc 取消。别名走 `api.reagentRename`；其他字段走 `api.reagentPatch`；MW/密度空串=null、非数字拦下。
+- 服务端新增 `renameReagentInConds()`：改名时除了 `reagents.name` / uses / variant_uses，还遍历 `experiments.conds_json` 的 `conds[].vars` 把同名变量格一起改；`PATCH /api/reagents/:key` 和 CAS→别名自动改名两条路都调它。
+- 验证副本：把 P(Cy)3 双击改名为 `PCy3_test`，`reagents` 10 行、`conds_json` 1 条一起变，旧名 0；`full_name` 双击改成 `tricyclohexylphosphane test` 保存成功；双击 MW 改成 281.5 同步写 `reagents.mw` 且 `manual=mw`。单击非字段区仍走复制（无头浏览器里只因没剪贴板权限提示「复制不了」）。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 输入 CAS 不再把 CAS 当别名：自动查常用别名和全名
 
 - `pubchemLookup` 从 synonyms 里取第一个可读同义词当 `alias`（剔掉 CAS / 分子式 / InChIKey / MFCD 等货号 / 全大写代码 / 带 ; 的系统名）；加 `aliasVer` 让老缓存重查一次。`/api/lookup` 也带回 `alias`。

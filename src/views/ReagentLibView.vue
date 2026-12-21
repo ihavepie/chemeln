@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import Icon from '../components/Icon.vue';
 import { api } from '../api.js';
 import { store } from '../store.js';
@@ -215,25 +215,87 @@ async function saveSites() {
   }
 }
 
-/** 手填 MW / 密度：写回库条目，并标记成 manual（以后核对不再覆盖） */
-async function editNumber(it, field) {
-  const isDensity = field === 'density';
-  const cur = isDensity ? it.density : it.mw;
-  const v = await prompt({
-    title: isDensity ? `「${it.name}」的密度（g/mL）` : `「${it.name}」的分子量`,
-    placeholder: isDensity ? '例如 1.21；不确定就留空' : '例如 280.43',
-    value: cur == null ? '' : String(cur),
-    confirmText: '保存',
-    allowEmpty: true,
+/** 单击行延迟复制，等一等双击；双击字段就变成对应的小输入框（就地改） */
+const edit = reactive({ key: '', field: '', value: '' });
+let rowCopyTimer = 0;
+function stopCopyTimer() {
+  if (rowCopyTimer) {
+    clearTimeout(rowCopyTimer);
+    rowCopyTimer = 0;
+  }
+}
+function onRowClick(it) {
+  stopCopyTimer();
+  rowCopyTimer = setTimeout(() => {
+    rowCopyTimer = 0;
+    void copyName(it);
+  }, 220);
+}
+const isEditing = (it, field) => edit.key === (it.key || it.name.toLowerCase()) && edit.field === field;
+function startEdit(it, field) {
+  stopCopyTimer();
+  const key = it.key || it.name.toLowerCase();
+  if (edit.key === key && edit.field === field) return;
+  edit.key = key;
+  edit.field = field;
+  edit.value = field === 'mw'
+    ? (it.mw == null ? '' : String(it.mw))
+    : field === 'density'
+      ? (it.density == null ? '' : String(it.density))
+      : String(it[field] || '');
+  nextTick(() => {
+    const el = tableEl.value && tableEl.value.querySelector('.rl-inline-edit');
+    if (el) {
+      el.focus();
+      if (el.select) el.select();
+    }
   });
-  if (v === null) return;
-  const patch = field === 'density' ? { density: v.trim() === '' ? null : Number(v) } : { mw: v.trim() === '' ? null : Number(v) };
-  if (field !== 'density' && v.trim() !== '' && !Number.isFinite(patch.mw)) return toast('分子量要是个数字', 'warn', 2000);
-  if (field === 'density' && v.trim() !== '' && !Number.isFinite(patch.density)) return toast('密度要是个数字', 'warn', 2000);
+}
+function cancelEdit() {
+  edit.key = '';
+  edit.field = '';
+  edit.value = '';
+}
+/** 双击保存：别名走全部记录同步的改名；MW/密度写库并标 manual；名字 / CAS 写库。 */
+async function commitEdit(it) {
+  if (!edit.key) return;
+  const field = edit.field;
+  const raw = edit.value;
+  const key = edit.key;
+  cancelEdit();
+  if (field === 'name') {
+    const name = String(raw).trim();
+    if (!name) return toast('别名不能为空', 'warn', 2000);
+    if (name === it.name) return;
+    try {
+      await api.reagentRename(key, name);
+      await load();
+      toast(`别名改为「${name}」`, 'ok', 2200);
+    } catch (e) {
+      toast(e.message || '没改成', 'err');
+    }
+    return;
+  }
+  if (field === 'mw' || field === 'density') {
+    const v = String(raw).trim();
+    const n = v === '' ? null : Number(v);
+    if (v !== '' && !Number.isFinite(n)) return toast(field === 'mw' ? '分子量要是个数字' : '密度要是个数字', 'warn', 2200);
+    if (n === (it[field] == null ? null : Number(it[field]))) return;
+    try {
+      await api.reagentPatch(key, { [field]: n });
+      await load();
+      toast('已保存（以后核对不会再覆盖它）', 'ok', 2200);
+    } catch (e) {
+      toast(e.message || '没存上', 'err');
+    }
+    return;
+  }
+  const value = String(raw).trim();
+  if (value === String(it[field] || '').trim()) return;
   try {
-    await api.reagentPatch(it.key || it.name.toLowerCase(), patch);
+    await api.reagentPatch(key, { [field]: value });
     await load();
-    toast('已保存（以后核对不会再覆盖它）', 'ok', 2200);
+    toast('已保存', 'ok', 1800);
   } catch (e) {
     toast(e.message || '没存上', 'err');
   }
@@ -420,6 +482,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   if (offPageMenu) offPageMenu();
+  stopCopyTimer();
 });
 watch(() => store.project, load);
 watch(shown, () => void fillIds());
@@ -580,7 +643,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
             </tr>
           </thead>
           <tbody>
-            <tr v-for="it in shown" :key="it.name" @click="copyName(it)" :title="`点一下复制「${it.name}」`" @contextmenu.stop.prevent="rowMenu($event, it)">
+            <tr v-for="it in shown" :key="it.name" @click="onRowClick(it)" :title="`单击复制「${it.name}」，双击字段就地修改`" @contextmenu.stop.prevent="rowMenu($event, it)">
               <td class="rl-name">
                 <span class="rl-name-top">
                   <button
@@ -596,7 +659,18 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                     :title="checking === it.name ? '查询中…' : it.checkState === 'miss' ? '查不到（三个库都没有）：点一下重查' : it.checkedAt ? '已核对：点一下重查' : '待核对：点一下按 PubChem / OPSIN 查'"
                     @click.stop="verify(it)"
                   >{{ it.checkState === 'miss' ? '!' : it.checkedAt ? '✓' : '?' }}</button>
-                  <span class="rl-nm">{{ it.full_name || '—' }}</span>
+                  <input
+                    v-if="isEditing(it, 'full_name')"
+                    v-model="edit.value"
+                    class="rl-inline-edit rl-inline-main"
+                    spellcheck="false"
+                    @click.stop
+                    @dblclick.stop
+                    @keydown.enter.prevent.stop="commitEdit(it)"
+                    @keydown.esc.prevent.stop="cancelEdit"
+                    @blur="commitEdit(it)"
+                  />
+                  <span v-else class="rl-nm" @dblclick.stop="startEdit(it, 'full_name')">{{ it.full_name || '—' }}</span>
                   <button
                     v-if="it.checkState === 'miss'"
                     type="button"
@@ -632,8 +706,34 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                   </span>
                 </span>
               </td>
-              <td class="rl-alias">{{ it.name || '—' }}</td>
-              <td class="rl-cas mono">{{ it.cas || '—' }}</td>
+              <td class="rl-alias" @dblclick.stop="startEdit(it, 'name')">
+                <input
+                  v-if="isEditing(it, 'name')"
+                  v-model="edit.value"
+                  class="rl-inline-edit"
+                  spellcheck="false"
+                  @click.stop
+                  @dblclick.stop
+                  @keydown.enter.prevent.stop="commitEdit(it)"
+                  @keydown.esc.prevent.stop="cancelEdit"
+                  @blur="commitEdit(it)"
+                />
+                <template v-else>{{ it.name || '—' }}</template>
+              </td>
+              <td class="rl-cas mono" @dblclick.stop="startEdit(it, 'cas')">
+                <input
+                  v-if="isEditing(it, 'cas')"
+                  v-model="edit.value"
+                  class="rl-inline-edit mono"
+                  spellcheck="false"
+                  @click.stop
+                  @dblclick.stop
+                  @keydown.enter.prevent.stop="commitEdit(it)"
+                  @keydown.esc.prevent.stop="cancelEdit"
+                  @blur="commitEdit(it)"
+                />
+                <template v-else>{{ it.cas || '—' }}</template>
+              </td>
               <td class="rl-role">
                 <span class="rl-role-txt" :data-tone="roleTone(it.role)" :title="it.role || ''">{{ ROLE_EN[it.role] || it.role || '—' }}</span>
                 <button
@@ -650,14 +750,40 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                   @click.stop="toggleSolid(it)"
                 >{{ it.solid == null ? '?' : it.solid ? '固' : '液' }}</button>
               </td>
-              <td class="n mono rl-edit" title="点一下自己填（填过就不再被核对覆盖）" @click.stop="editNumber(it, 'mw')">
-                <span v-if="it.mw == null" class="rl-miss">缺 MW</span>
-                <template v-else>{{Number(it.mw).toFixed(2) }}</template>
+              <td class="n mono rl-edit" title="双击就地修改（填过就不再被核对覆盖）" @dblclick.stop="startEdit(it, 'mw')">
+                <input
+                  v-if="isEditing(it, 'mw')"
+                  v-model="edit.value"
+                  class="rl-inline-edit rl-inline-num mono"
+                  inputmode="decimal"
+                  @click.stop
+                  @dblclick.stop
+                  @keydown.enter.prevent.stop="commitEdit(it)"
+                  @keydown.esc.prevent.stop="cancelEdit"
+                  @blur="commitEdit(it)"
+                />
+                <template v-else>
+                  <span v-if="it.mw == null" class="rl-miss">缺 MW</span>
+                  <template v-else>{{Number(it.mw).toFixed(2) }}</template>
+                </template>
               </td>
-              <td class="n mono rl-edit" title="点一下自己填密度（g/mL）" @click.stop="editNumber(it, 'density')">
-                <template v-if="it.conc">={{ Number(it.conc).toFixed(2) }} M</template>
-                <template v-else-if="it.density">ρ {{ Number(it.density).toFixed(2) }}</template>
-                <template v-else><span class="rl-miss">{{ it.solid ? '—' : '缺密度' }}</span></template>
+              <td class="n mono rl-edit" title="双击就地修改密度（g/mL）" @dblclick.stop="startEdit(it, 'density')">
+                <input
+                  v-if="isEditing(it, 'density')"
+                  v-model="edit.value"
+                  class="rl-inline-edit rl-inline-num mono"
+                  inputmode="decimal"
+                  @click.stop
+                  @dblclick.stop
+                  @keydown.enter.prevent.stop="commitEdit(it)"
+                  @keydown.esc.prevent.stop="cancelEdit"
+                  @blur="commitEdit(it)"
+                />
+                <template v-else>
+                  <template v-if="it.conc">={{ Number(it.conc).toFixed(2) }} M</template>
+                  <template v-else-if="it.density">ρ {{ Number(it.density).toFixed(2) }}</template>
+                  <template v-else><span class="rl-miss">{{ it.solid ? '—' : '缺密度' }}</span></template>
+                </template>
               </td>
               <td class="n mono">
                 <span v-if="it.per_mmol_g" class="rl-per">{{ gPer(it) }}</span>
