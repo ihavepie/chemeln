@@ -6201,12 +6201,17 @@ async function verifyReagent(name, opts = {}) {
   const lookupLabel = (row && row.full_name) || label;
   let info = null;
   let netErr = null;
-  try {
-    const got = await lookupInfo('name', lookupLabel, opts);
-    info = got.info;
-    netErr = got.netErr;
-  } catch (e) {
-    netErr = e;
+  // 重查依次试：实际名字 → 简写 / 名字 → CAS。某个旧的全名查不到也能翻案，不把一次重查白扔掉。
+  const tries = [...new Set([lookupLabel, label, row && row.cas].map((x) => str(x).trim()).filter(Boolean))];
+  for (const q of tries) {
+    try {
+      const got = await lookupInfo('name', q, opts);
+      info = got.info;
+      netErr = got.netErr;
+    } catch (e) {
+      netErr = e;
+    }
+    if (info && info.found) break;
   }
   if (!info) {
     // 一个源都没答上（多半是断网）：不算核过，留着下次再试
@@ -6249,8 +6254,9 @@ async function verifyReagent(name, opts = {}) {
   const keepDensity = prevDensity != null && density != null && !sameScale(prevDensity, density);
   const infoName = found ? str(info.name).trim() : '';
   const infoCas = found && Array.isArray(info.cas) ? str(info.cas[0]).trim() : '';
-  const fullName = (row && row.full_name) || infoName;
-  const cas = (row && row.cas) || infoCas;
+  // 自动核对只补空；手动点「重查」(force) 就是信这次结果，实际名字 / CAS 也跟着刷新
+  const fullName = opts.force ? (infoName || (row && row.full_name) || '') : ((row && row.full_name) || infoName);
+  const cas = opts.force ? (infoCas || (row && row.cas) || '') : ((row && row.cas) || infoCas);
   if (!row) {
     // 库里还没有这个名字（典型：条件组「变量」那几行里的配体 / 催化剂，它们不进投料表）。
     // 查到了就**落一条进试剂库**——下次打这个名字 MW / 密度直接带出来，不用再联网；
@@ -6282,9 +6288,9 @@ async function verifyReagent(name, opts = {}) {
               full_name = ?, cas = ?,
               checked_at = ?, check_state = ?, updated_at = ?, solid = ? WHERE key = ?`
     ).run(
-      // 手动点「核对」（force）= 我信这次的结果：连「看起来已经是两位小数」的旧值也替换
-      !manual.has('mw') && mw != null && (coarse || opts.force) && !keepMw ? mw : null,
-      manual.has('density') || solidFlag !== false || keepDensity ? null : density,
+      // 手动点「重查」（force）= 我信这次的结果：手填值 / 偏差大的旧值也一起换
+      opts.force ? mw : (!manual.has('mw') && mw != null && coarse && !keepMw ? mw : null),
+      opts.force ? density : (manual.has('density') || solidFlag !== false || keepDensity ? null : density),
       fullName,
       cas,
       ts,
@@ -6302,6 +6308,8 @@ async function verifyReagent(name, opts = {}) {
     state: found ? 'ok' : 'miss',
     source: info.source || 'pubchem',
     solid: solidFlag,
+    full_name: fullName,
+    cas,
     mp: (info.props && info.props.mp) || '',
     mw,
     formula: info.formula || '',

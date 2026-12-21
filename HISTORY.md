@@ -1,3 +1,10 @@
+## 2026-12-21 「重查」= 所有信息一起重新核对
+
+- `verifyReagent` 的 `force` 现在不只是 MW / 密度：实际名字 `full_name`、`cas` 也用这次结果覆盖（非 force 仍只补空）；手填过的 MW / 密度也服从手动重查。
+- 重查查找顺序改成 `full_name` → 简写 `name` → `cas`，旧全名查不到还能拿简写 / CAS 翻案，不会白 check。
+- 记录页「按 PubChem 重查」改走 `api.reagentsVerify(key, true, role)`：一次拿回实际名字 / CAS / MW / 密度 / 固液并写回试剂库；行里的 MW 也改用服务器算出来的 280.43（不再被 nameInfo 的 280.4 盖回去）。
+- 验证副本：把 P(Cy)3 的 `full_name` / `cas` / `mw` 改旧（旧实际名 / 000-00-0 / 123）后点「核对 → 按 PubChem 重查」，回来是 `tricyclohexylphosphane` / `2622-14-2` / `280.43`；HFIP 手填密度 9 重查后回 `1.4625`。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 试剂库页放宽：实际名字列加宽，少折几行
 
 - `ReagentLibView` 的 `.single` 加 `rl-single`：左右 padding 48 → 24，`.inner` 上限 1600（不再吃全局 `--docw` 的记录宽度上限）。

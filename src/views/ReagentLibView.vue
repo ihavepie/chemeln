@@ -319,6 +319,8 @@ const missCount = computed(() => items.value.filter((it) => it.checkState === 'm
 
 const describe = (r) => {
   const bits = [];
+  if (r.full_name) bits.push(r.full_name);
+  if (r.cas) bits.push(`CAS ${r.cas}`);
   if (r.mw) bits.push(`MW ${Number(r.mw).toFixed(2)}`);
   if (r.formula) bits.push(r.formula);
   if (r.density) bits.push(`密度 ${r.density}`);

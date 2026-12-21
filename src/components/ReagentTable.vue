@@ -887,11 +887,19 @@ function verifyName(r) {
 async function recheck(r) {
   const key = String(r.name || '').trim();
   if (!key) return toast('先填试剂名', 'warn');
-  const info = await nameInfo(key);
-  if (!info || !info.found) {
+  let info = null;
+  try {
+    // 走服务端 verify：一次把实际名字 / CAS / MW / 密度 / 固液都核对并写回试剂库
+    info = await api.reagentsVerify(key, true, r.role || '');
+  } catch (e) {
+    return toast(`核对失败：${e.message || '网络不通'}`, 'err', 3400);
+  }
+  if (!info || !info.ok) {
+    if (info && info.state === 'error') return toast(`「${key}」没查成：${info.reason || '网络不通'}`, 'warn', 3400);
     r._miss = true;
     return toast(`PubChem 里没有「${key}」：直接手填 MW，下次打这个名字就会自动带出来`, 'warn', 3600);
   }
+  r._miss = false;
   const changed = [];
   if (num(info.mw) !== null) {
     r.mwText = Number(info.mw).toFixed(2);
@@ -899,25 +907,19 @@ async function recheck(r) {
     onMw(r);
     changed.push(`MW ${round(Number(info.mw), 2)}`);
   }
-  // 熔点能看出是固体的：PubChem 那个密度是结晶密度，不拿它折体积（TsCl 被折成 3.22 mL 就是这么来的）
-  // 熔点可能是区间「106-107 °C」：只认第一个数（区间左端），别把连字符当负号（踩过：TsOH 被判成液体）；
-  // 华氏度也要换算（HFIP 是「25 °F」）
-  const mp = String((info.props && info.props.mp) || '').replace(/[−–—]/g, '-');
-  const mpNums = mp.match(/-?\d+(?:\.\d+)?/g) || [];
-  let mpC = mpNums.length ? Number(mpNums[0]) : NaN;
-  if (/°\s*F|℉/i.test(mp)) mpC = ((mpC - 32) * 5) / 9;
-  const isSolid = Number.isFinite(mpC) && mpC >= 25;
-  if (isSolid) {
+  const mp = String(info.mp || '').replace(/[−–—]/g, '-');
+  if (info.solid === true) {
     r.solid = 1;
-    changed.push(`熔点 ${mp}，按固体记（不折体积）`);
-  } else if (info.props && info.props.density) {
-    const d = Number(String(info.props.density).replace(/[^\d.]/g, ''));
-    if (d > 0) {
-      r.density = d;
-      r.solid = 0;
-      changed.push(`密度 ${round(d, 3)}`);
+    changed.push(mp ? `熔点 ${mp}，按固体记（不折体积）` : '按固体记（不折体积）');
+  } else if (info.solid === false) {
+    r.solid = 0;
+    if (num(info.density) !== null) {
+      r.density = Number(info.density);
+      changed.push(`密度 ${round(Number(info.density), 3)}`);
     }
   }
+  if (info.full_name) changed.push('实际名字');
+  if (info.cas) changed.push(`CAS ${info.cas}`);
   props.notify();
   toast(changed.length ? `已按 PubChem 更新：${changed.join(' · ')}` : '查到了，但没有 MW/密度', changed.length ? 'ok' : 'warn');
 }
