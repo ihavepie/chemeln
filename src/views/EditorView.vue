@@ -759,15 +759,46 @@ function onVarCheckDocDown(ev) {
 onMounted(() => document.addEventListener('mousedown', onVarCheckDocDown));
 onBeforeUnmount(() => document.removeEventListener('mousedown', onVarCheckDocDown));
 
-/** 变量行键盘行为跟投料表一致：回车 = 填完退出；⌘↩ = 加一条；⌘⌫ = 删掉这一条 */
+/** 变量表里同一格内可见的输入框（多槽时一格里会有好几个） */
+function varCellInputs(cell) {
+  if (!cell) return [];
+  return [...cell.querySelectorAll('input, textarea, select')].filter(
+    (el) => !el.disabled && el.tabIndex !== -1 && el.type !== 'hidden' && el.offsetParent !== null
+  );
+}
+
+/**
+ * 变量行里按回车：先提交这一格（blur 会触发 change / 当量规整），再落到**下一行同一列的同一个槽**。
+ * 下一行这格没有输入框（比如 MW 已自动带出）就继续往下找；到最后一行就只提交。
+ */
+async function focusNextVarCell(tbody, ri, ci, sub) {
+  await nextTick();
+  const rows = [...(tbody?.querySelectorAll(':scope > tr.rt-var') || [])];
+  for (let i = ri + 1; i < rows.length; i += 1) {
+    const inputs = varCellInputs(rows[i].cells[ci]);
+    const next = inputs[sub >= 0 ? sub : 0];
+    if (next) { next.focus(); return; }
+  }
+}
+
+/** 变量行键盘：回车 / 下一行同列；⌘↩ = 加一条；⌘⌫ = 删掉这一条 */
 function onVarKeydown(ev, row) {
   if (exp.value && exp.value.locked) return;
   if (ev.isComposing) return;
   if (ev.key === 'Enter') {
     ev.preventDefault();
     if (ev.metaKey || ev.ctrlKey) { addCond(); return; }
-    ev.target.blur?.();
+    const target = ev.target;
+    const tr = target.closest?.('tr.rt-var');
+    const td = target.closest?.('td');
+    if (!tr || !td) { target.blur?.(); notify(); return; }
+    const tbody = tr.parentElement;
+    const ri = [...tbody.querySelectorAll(':scope > tr.rt-var')].indexOf(tr);
+    const ci = td.cellIndex;
+    const sub = varCellInputs(td).indexOf(target);
+    target.blur?.();
     notify();
+    void focusNextVarCell(tbody, ri, ci, sub);
     return;
   }
   if ((ev.metaKey || ev.ctrlKey) && (ev.key === 'Backspace' || ev.key === 'Delete')) {

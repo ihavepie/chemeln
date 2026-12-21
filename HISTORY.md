@@ -1,3 +1,9 @@
+## 2026-12-21 变量表 Enter = 下一行同一列
+
+- `EditorView.onVarKeydown` 的 Enter：先 `blur()` 提交本格（触发 change / 当量规整），等 `nextTick` 后在 `tr.rt-var` 的下一行找同一个 `cellIndex` 的第 `sub` 个可见输入框并聚焦；下一行这格没有输入框（比如 MW 已算出来）就继续往下找，到最后一行只提交退出。多槽时按格内第几个输入框对位。
+- ⌘↩ = 加一条变量 / ⌘⌫ = 删一条 不变。投料表原本的 Enter 行为不动（仍是提交退出）。
+- 验证：副本 `/e/400`（6 行）：Entry 列 0→1 行同列、名称列 0→1 行同列、当量列 0→1 行同列；最后一行回车后焦点离开；无 console error。`check` 106 / `check:types` 0 / build 过。
+
 ## 2026-12-21 试剂库加「结构」列：每行一个可点大的结构缩略图
 
 - 服务端 `/api/reagents` 每行多带 `smiles`：从 lookup 缓存按 `name → full_name → cas` 匹配读取（只读本机缓存，不在列表里发网络请求）；当前 32/32 行都有 SMILES。
