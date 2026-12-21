@@ -6566,13 +6566,19 @@ function normalizeReagentCats(list) {
   return out;
 }
 
-route('GET', '/api/reagent-cats', async (req, res) => ok(res, { items: reagentCats() }));
+route('GET', '/api/reagent-cats', async (req, res) =>
+  ok(res, { items: reagentCats(), hideUncat: getSetting('reagent_hide_uncat') === '1' })
+);
 
 route('PUT', '/api/reagent-cats', async (req, res) => {
   const body = await readJson(req);
-  const items = normalizeReagentCats(body && body.items);
-  setSetting('reagent_cats', JSON.stringify(items));
-  ok(res, { items });
+  // 只传 hideUncat 时不要顺手把分类列表清空（未分类的删除/恢复走这里）
+  if (body && body.items !== undefined) {
+    const items = normalizeReagentCats(body.items);
+    setSetting('reagent_cats', JSON.stringify(items));
+  }
+  if (body && body.hideUncat !== undefined) setSetting('reagent_hide_uncat', body.hideUncat ? '1' : '0');
+  ok(res, { items: reagentCats(), hideUncat: getSetting('reagent_hide_uncat') === '1' });
 });
 
 /* 试剂库条目：改名 / 删除。

@@ -349,6 +349,7 @@ const structOpen = ref(false);
 const loading = ref(true);
 
 const cats = ref([]);
+const hideUncat = ref(false);   // 「未分类」桶删掉后只隐藏这一项，试剂仍在「全部」
 const activeCat = ref('all');   // all | none | 分类 id
 const catOpen = ref(false);
 const catDraft = reactive({ id: '', name: '', match: 'any', rules: [] });
@@ -454,9 +455,37 @@ async function deleteCat() {
 }
 async function loadCats() {
   try {
-    cats.value = await api.reagentCats();
+    const st = await api.reagentCatsState();
+    cats.value = st.items;
+    hideUncat.value = st.hideUncat;
   } catch {
     cats.value = [];
+  }
+}
+
+/** 「删除」未分类：它没有规则可删，只是从侧栏隐藏这个桶；试剂都还在「全部」里 */
+async function deleteUncatBucket() {
+  const okd = await confirm({
+    title: '删除「未分类」这个分类？',
+    body: '只是从侧栏隐藏「未分类」；没命中任何分类的试剂仍然在「全部」里。分类规则和试剂都不动。之后可从侧栏空白处右键恢复。',
+    confirmText: '删除',
+    danger: true,
+  });
+  if (!okd) return;
+  try {
+    hideUncat.value = await api.saveReagentUncatHidden(true);
+    if (activeCat.value === 'none') activeCat.value = 'all';
+    toast('已删除「未分类」', 'ok', 1800);
+  } catch (e) {
+    toast(e.message || '没删成', 'err');
+  }
+}
+async function restoreUncatBucket() {
+  try {
+    hideUncat.value = await api.saveReagentUncatHidden(false);
+    toast('已恢复「未分类」', 'ok', 1800);
+  } catch (e) {
+    toast(e.message || '没恢复成', 'err');
   }
 }
 
@@ -475,13 +504,16 @@ function reagentCatMenu(ev, kind, c = null) {
       { key: 'refresh', label: '刷新试剂库', icon: 'down' },
       { key: 'verify', label: pendingCount.value ? `全部核对（${pendingCount.value}）` : '全部核对', icon: 'check' },
       CTX_SEP,
-      { key: 'newcat', label: '新建分类…', icon: 'plus' }
+      { key: 'newcat', label: '新建分类…', icon: 'plus' },
+      ...(hideUncat.value ? [{ key: 'restoreUncat', label: '恢复「未分类」', icon: 'search' }] : [])
     );
   } else if (kind === 'none') {
     items.push(
       { key: 'show', label: '只看未分类', icon: 'search', disabled: activeCat.value === 'none' },
       { key: 'newcat', label: '新建分类…', icon: 'plus' },
-      { key: 'refresh', label: '刷新试剂库', icon: 'down' }
+      { key: 'refresh', label: '刷新试剂库', icon: 'down' },
+      CTX_SEP,
+      { key: 'delete', label: '删除分类…', icon: 'trash', danger: true }
     );
   } else {
     items.push(
@@ -496,9 +528,10 @@ function reagentCatMenu(ev, kind, c = null) {
     if (key === 'show') activeCat.value = kind === 'all' ? 'all' : kind === 'none' ? 'none' : activeCat.value === c.id ? 'all' : c.id;
     else if (key === 'edit') openEditCat(c);
     else if (key === 'newcat') openNewCat();
-    else if (key === 'delete') await removeReagentCat(c);
+    else if (key === 'delete') await (kind === 'none' ? deleteUncatBucket() : removeReagentCat(c));
     else if (key === 'refresh') await load();
     else if (key === 'verify') await verifyAll();
+    else if (key === 'restoreUncat') await restoreUncatBucket();
   });
 }
 
@@ -506,21 +539,21 @@ function reagentCatMenu(ev, kind, c = null) {
 function reagentSideMenu(ev) {
   if (keepNativeMenu(ev)) return;
   if (ev.target?.closest?.('.side-pane-row')) return;
-  openCtxMenu(
-    ev,
-    [
-      { key: 'newcat', label: '新建分类…', icon: 'plus' },
-      { key: 'refresh', label: '刷新试剂库', icon: 'down' },
-      { key: 'verify', label: pendingCount.value ? `全部核对（${pendingCount.value}）` : '全部核对', icon: 'check' },
-      { key: 'sites', label: '检索站点…', icon: 'search' },
-    ],
-    async (key) => {
-      if (key === 'newcat') openNewCat();
-      else if (key === 'refresh') await load();
-      else if (key === 'verify') await verifyAll();
-      else if (key === 'sites') await openSites();
-    }
-  );
+  /** @type {any[]} */
+  const items = [
+    { key: 'newcat', label: '新建分类…', icon: 'plus' },
+    { key: 'refresh', label: '刷新试剂库', icon: 'down' },
+    { key: 'verify', label: pendingCount.value ? `全部核对（${pendingCount.value}）` : '全部核对', icon: 'check' },
+    { key: 'sites', label: '检索站点…', icon: 'search' },
+  ];
+  if (hideUncat.value) items.push(CTX_SEP, { key: 'restoreUncat', label: '恢复「未分类」', icon: 'search' });
+  openCtxMenu(ev, items, async (key) => {
+    if (key === 'newcat') openNewCat();
+    else if (key === 'refresh') await load();
+    else if (key === 'verify') await verifyAll();
+    else if (key === 'sites') await openSites();
+    else if (key === 'restoreUncat') await restoreUncatBucket();
+  });
 }
 
 const shown = computed(() => {
@@ -784,7 +817,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
         @edit="openEditCat(c)"
         @contextmenu="reagentCatMenu($event, 'cat', c)"
       />
-      <SidePaneItem label="未分类" :count="uncategorizedCount" :active="activeCat === 'none'" @select="toggleCat('none')" @contextmenu="reagentCatMenu($event, 'none')" />
+      <SidePaneItem v-if="!hideUncat" label="未分类" :count="uncategorizedCount" :active="activeCat === 'none'" @select="toggleCat('none')" @contextmenu="reagentCatMenu($event, 'none')" />
     </SidePane>
     <div class="single rl-single">
       <div class="inner">
