@@ -6,6 +6,7 @@
 import { screeningSections, autoValue } from './sctfields.js';
 import { sctFootnotes } from './sctfootnotes.js';
 import { entryLetter } from './entryname.js';
+import { isManual, labelOf, unitOf } from './sctlabels.js';
 
 const esc = (v) =>
   String(v ?? '')
@@ -13,28 +14,6 @@ const esc = (v) =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-
-const EN_LABEL = {
-  variation: 'Variations from the standard conditions',
-  temperature: 'Temperature',
-  solvent: 'Solvent',
-  duration: 'Time',
-  atmosphere: 'Atmosphere',
-  addition: 'Additive',
-  reagent: 'Reagents',
-  yield: 'Yield',
-  sel: 'Selectivity',
-  product: 'Product',
-  substrates: 'Substrate',
-  appearance: 'Appearance',
-  tlc_note: 'TLC',
-  conclusion: 'Conclusion',
-  notes: 'Notes',
-  date: 'Date',
-};
-const unitOf = (f) => (f.source === 'yield' || f.source === 'sel' ? '%' : '');
-const labelOf = (f) => (f.labelCustom ? f.label : EN_LABEL[f.source] || f.label || f.key);
-const isManual = (f) => !f.source || f.source === 'manual';
 
 function cellValue(f, r, sec) {
   if (isManual(f)) {

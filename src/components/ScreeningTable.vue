@@ -6,6 +6,7 @@ import { entryName, entryLetter } from '../lib/entryname.js';
 import { uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
 import ChemText from './ChemText.vue';
 import { sctFootnotes } from '../lib/sctfootnotes.js';
+import { isManual, labelOf, unitOf } from '../lib/sctlabels.js';
 
 /**
  * 一张条件筛选表的「三线表」本体（照文献里优化表的样子）。
@@ -27,29 +28,7 @@ const props = defineProps({
 const emit = defineEmits(['open', 'change', 'rename-field', 'remove-field', 'remove-row', 'yield', 'reorder-row', 'rename-group', 'rename-entry', 'edit-footnote', 'open-footnotes', 'add-row-footnote']);
 
 const fields = computed(() => (Array.isArray(props.screening?.vars) ? props.screening.vars : []));
-// 表头照文献用英文（这张表本来就照论文里的优化表做）；用户自己命名的「手动」列才保留原名
-const EN_LABEL = {
-  variation: 'Variations from the standard conditions',
-  temperature: 'Temperature',
-  solvent: 'Solvent',
-  duration: 'Time',
-  atmosphere: 'Atmosphere',
-  addition: 'Additive',
-  reagent: 'Reagents',
-  yield: 'Yield',
-  sel: 'Selectivity',
-  product: 'Product',
-  substrates: 'Substrate',
-  appearance: 'Appearance',
-  tlc_note: 'TLC',
-  conclusion: 'Conclusion',
-  notes: 'Notes',
-  date: 'Date',
-};
-const labelOf = (f) => (f.labelCustom ? f.label : EN_LABEL[f.source] || f.label);
-const isManual = (f) => !f.source || f.source === 'manual';
-// 文献表的表头带单位（`Yield (%)`）；只有明确是百分比的来源才标，别的列不猜
-const unitOf = (f) => (f.source === 'yield' || f.source === 'sel' ? '%' : '');
+// 表头照文献用英文；列名与字段小工具跟快照导出共用 lib/sctlabels.js
 // 长文字的列要占宽，不然表头一带上「(%)」它们就被挤成两行
 const WIDE = new Set(['variation', 'reagent', 'substrates', 'product', 'appearance', 'tlc_note', 'conclusion', 'notes']);
 const isWide = (f) => WIDE.has(f.source);

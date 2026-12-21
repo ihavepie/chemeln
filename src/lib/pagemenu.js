@@ -1,7 +1,8 @@
 import { openCtxMenu, CTX_SEP } from './ctxmenu.js';
 import { router } from '../router.js';
-import { createExperiment, createCompound, addCategory, loadList, loadCompounds } from '../store.js';
-import { prompt, toast } from './feedback.js';
+import { createExperiment, createCompound, loadList, loadCompounds } from '../store.js';
+import { toast } from './feedback.js';
+import { promptNewCategory } from './catmenu.js';
 
 /**
  * 空白处（页面底色、纸面、表格缝里）右键：接管系统菜单，给一份「到处都能用」的菜单。
@@ -61,16 +62,7 @@ export function openPageMenu(ev) {
           return;
         }
         if (key === 'new-cat') {
-          const scope = onCompounds ? 'compound' : 'experiment';
-          const name = await prompt({
-            title: '新建分类',
-            placeholder: scope === 'compound' ? '比如：手性配体库' : '比如：方法学 A',
-            confirmText: '建',
-          });
-          if (!name) return;
-          await addCategory(name, scope);
-          await (scope === 'compound' ? loadCompounds() : loadList());
-          toast(`建好了「${name}」`);
+          await promptNewCategory(onCompounds ? 'compound' : 'experiment');
           return;
         }
         if (key === 'reload') {

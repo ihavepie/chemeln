@@ -2,13 +2,15 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from './Icon.vue';
+import GridGroupHead from './GridGroupHead.vue';
+import GridDropLine from './GridDropLine.vue';
 import { api } from '../api.js';
 import { moveCompoundsBack, pushUndo } from '../lib/undo.js';
 import { store, loadBoot, loadCompounds, recordCategories, createCompound } from '../store.js';
 import { round } from '../lib/reagent.js';
-import { confirm, prompt, toast } from '../lib/feedback.js';
-import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
+import { toast } from '../lib/feedback.js';
 import { compoundMenu } from '../lib/rowmenu.js';
+import { openCategoryMenu } from '../lib/catmenu.js';
 import { compoundSourceLabel } from '../lib/ui.js';
 import { createPointerSort } from '../lib/pointdrag.js';
 import { withFlip } from '../lib/flip.js';
@@ -125,60 +127,7 @@ async function dropCard(id, groupKey, at) {
   }
 }
 
-/** 分类组头右键：就地改名 / 删除。分类管理就挂在这个分类自己身上，不往一级侧栏塞东西 */
-function groupMenu(ev, g) {
-  if (g.id == null) return; // 「未分类」是固定桶，没有动作
-  openCtxMenu(
-    ev,
-    [
-      { key: 'only', label: `筛选「${g.name}」`, icon: 'search' },
-      { key: 'add', label: '在此分类新建化合物', icon: 'plus' },
-      CTX_SEP,
-      { key: 'rename', label: '重命名分类', icon: 'edit' },
-      { key: 'delete', label: '删除分类', icon: 'trash', danger: true },
-    ],
-    async (key) => {
-      if (key === 'only') {
-        store.compoundFilters.category = String(g.id);
-        await loadCompounds();
-        return;
-      }
-      if (key === 'add') {
-        create(g.id);
-        return;
-      }
-      if (key === 'rename') {
-        const name = await prompt({ title: '重命名分类', value: g.name, confirmText: '改名' });
-        if (!name || name === g.name) return;
-        try {
-          await api.saveCategory(g.id, { name });
-          await loadBoot();
-          await loadCompounds();
-        } catch (e) {
-          toast(e.message || '改不了', 'err');
-        }
-        return;
-      }
-      const ok2 = await confirm({
-        title: `删除「${g.name}」这个分类？`,
-        body: '分类里的记录会变成「未分类」，记录本身不会被删掉。',
-        confirmText: '删除',
-        danger: true,
-      });
-      if (!ok2) return;
-      try {
-        await api.deleteCategory(g.id);
-        if (String(store.compoundFilters.category) === String(g.id)) store.compoundFilters.category = '';
-        await loadBoot();
-        await loadCompounds();
-        toast('分类已删除');
-      } catch (e) {
-        toast(e.message || '删不掉', 'err');
-      }
-    }
-  );
-}
-    </script>
+</script>
 
 <template>
   <div class="grid-page" :class="{ 'is-dragging': !!dragId }">
@@ -190,31 +139,23 @@ function groupMenu(ev, g) {
         :data-drag-group="g.key"
         :data-drag-count="g.items.length"
       >
-        <div v-if="showHeads" class="grid-group-head" @contextmenu="groupMenu($event, g)">
-          <span class="grid-group-name">{{ g.name }}</span>
-          <span class="grid-group-n">{{ g.items.length }}</span>
-          <span v-if="!store.project && g.project" class="grid-group-proj">{{ g.project }}</span>
-          <!-- 每个分类的组头都能就地新建（在这个分类里，不是「未分类」）；
-               0 条的分类直接写出「新建化合物」，有内容的平时只露一颗小「＋」，鼠标进这一组才显形 -->
-          <button
-            class="grid-group-add"
-            :class="{ 'is-quiet': g.items.length }"
-            :title="`在「${g.name}」里新建化合物`"
-            @click="create(g.id)"
-          >
-            <Icon name="plus" :size="11" /><span v-if="!g.items.length">新建化合物</span>
-          </button>
-        </div>
+        <GridGroupHead
+          v-if="showHeads"
+          :name="g.name"
+          :count="g.items.length"
+          :project="!store.project ? g.project : ''"
+          noun="化合物"
+          @add="create(g.id)"
+          @contextmenu="openCategoryMenu($event, g, 'compound', router)"
+        />
 
-        <!-- 空分类：只留拖拽落点 -->
-        <!-- 空分类：平时只占组头那一行；拖起来时这一行长成一个够大的落点，不然只有 20 多像素高，很难拖进去 -->
-        <div
+        <!-- 空分类：平时只占组头那一行；拖起来时这一行长成一个够大的落点 -->
+        <GridDropLine
           v-if="showHeads && !g.items.length"
-          class="grid-drop-line"
-          :class="{ 'is-live': dropKey === g.key, 'is-armed': !!dragId }"
-        >
-          <template v-if="dragId">{{ dropKey === g.key ? `松手放到「${g.name}」` : `拖到这里放进「${g.name}」` }}</template>
-        </div>
+          :name="g.name"
+          :armed="!!dragId"
+          :active="dropKey === g.key"
+        />
 
         <div v-else class="card-grid is-even">
           <button v-if="g.key === 'none' || !g.items.length" class="grid-new" @click="create(g.id)">

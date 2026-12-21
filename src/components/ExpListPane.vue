@@ -3,19 +3,20 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRoute, useRouter } from 'vue-router';
 import Icon from './Icon.vue';
 import CatPick from './CatPick.vue';
-import { store, loadList, loadBoot, recordCategories, addCategory, createExperiment } from '../store.js';
+import SearchBox from './SearchBox.vue';
+import { store, loadList, loadBoot, recordCategories } from '../store.js';
 import { STATUSES, STATUS_SHORT, STATUS_TONE } from '../lib/ui.js';
 import { api } from '../api.js';
 import { listDiff, scaleOf } from '../lib/expDiff.js';
 import { moveRecordsBack, pushUndo, restoreGroups } from '../lib/undo.js';
 import { confirm, prompt, toast } from '../lib/feedback.js';
-import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
+import { createInCategory, openCategoryMenu, promptNewCategory } from '../lib/catmenu.js';
 import { createPointerSort } from '../lib/pointdrag.js';
 import { logDrag } from '../lib/draglog.js';
 import { sortMembers } from '../lib/groupsort.js';
 import { persistOpenStacks } from '../store.js';
 import { withFlip } from '../lib/flip.js';
-import { experimentMenu, groupMenu } from '../lib/rowmenu.js';
+import { experimentMenu, groupMenu, renameExperimentGroup } from '../lib/rowmenu.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -64,17 +65,6 @@ async function setFilter(v) {
     store.filters.category = v;
   }
   await loadList();
-}
-
-async function newCategory() {
-  const name = await prompt({ title: '新建分类', placeholder: '比如：方法学 A、手性配体库', confirmText: '建' });
-  if (!name) return;
-  try {
-    await addCategory(name, 'experiment');
-    toast(`建好了「${name}」，在实验页的「分类」里选它`);
-  } catch (e) {
-    toast(e.message || '建不了这个分类', 'err');
-  }
 }
 
 /** 这一条属于哪个分类（没有就是未分类） */
@@ -249,61 +239,6 @@ const dragH = ref(74);        // 占位格高度 = 被拖那张卡的真实高�
    没记录的分类也留一行——那一行就是拖拽换分类的落点。
    在下拉里选了具体分类才平铺，不然看不出自己在看哪一段。 */
 const grouping = computed(() => !store.filters.category);
-
-/**
- * 分类段头的右键菜单：左键不再「点一下就筛」（整列跳过去太容易误触），
- * 该做的事都收进这里——只看这一类、在这里新建、改名、删掉（未分类那一段只有前两项）。
- */
-function catMenu(ev, sec) {
-  const items = [
-    { key: 'only', label: `筛选「${sec.name}」`, icon: 'search' },
-    { key: 'add', label: '在此分类新建实验', icon: 'plus' },
-  ];
-  if (sec.catId != null) {
-    items.push(
-      CTX_SEP,
-      { key: 'rename', label: '重命名分类', icon: 'edit' },
-      { key: 'delete', label: '删除分类', icon: 'trash', danger: true }
-    );
-  }
-  openCtxMenu(ev, items, async (key) => {
-    if (key === 'only') return setFilter(sec.catId == null ? 'none' : String(sec.catId));
-    if (key === 'add') return createIn(sec);
-    if (key === 'rename') {
-      const name = await prompt({ title: '重命名分类', value: sec.name, confirmText: '改名' });
-      if (!name || name === sec.name) return;
-      try {
-        await api.saveCategory(sec.catId, { name });
-        await Promise.all([loadBoot(), loadList()]);
-      } catch (e) {
-        toast(e.message || '改不了', 'err');
-      }
-      return;
-    }
-    if (key === 'delete') {
-      const ok = await confirm({
-        title: `删除「${sec.name}」这个分类？`,
-        body: '分类里的记录会变成「未分类」，记录本身不会被删掉。',
-        confirmText: '删除',
-        danger: true,
-      });
-      if (!ok) return;
-      try {
-        await api.deleteCategory(sec.catId);
-        if (String(store.filters.category) === String(sec.catId)) store.filters.category = '';
-        await Promise.all([loadBoot(), loadList()]);
-      } catch (e) {
-        toast(e.message || '删不掉', 'err');
-      }
-    }
-  });
-}
-
-/** 在某个分类段里新建一条实验（`catId == null` = 未分类那一段，明确落未分类） */
-async function createIn(sec) {
-  const exp = await createExperiment(sec.catId == null ? null : sec.catId);
-  router.push(`/e/${exp.id}`);
-}
 
 const sections = computed(() => {
   const all = rows.value;
@@ -719,33 +654,10 @@ function isGroupActive(row) {
  */
 /** 卡片堆上右键：整组的动作 + 「单独处理」里每条子实验一个子菜单 */
 function onStackMenu(ev, row) {
-  groupMenu(ev, row, router, { onRenameGroup: () => renameGroup(row) });
+  groupMenu(ev, row, router, { onRenameGroup: () => renameExperimentGroup(row.face, row.members) });
 }
 
 /** 给这一摞起名 / 改名（存 `exp_groups.title`；空 = 清掉，回到显示子实验标题） */
-async function renameGroup(row) {
-  const gid = String(row.face?.group_id || row.members?.map((m) => m.group_id).find(Boolean) || '');
-  if (!gid) {
-    toast('这一组还没收成平行组', 'warn');
-    return;
-  }
-  const next = await prompt({
-    title: '设置组名（留空 = 显示各条记录的标题）',
-    value: row.face?.group_title || '',
-    placeholder: '例如：配体筛选（P(Cy)₃ → RuPhos）',
-    allowEmpty: true,
-  });
-  if (next == null) return;
-  try {
-    await api.setGroupTitle(gid, next);
-    toast(next ? '名字已保存' : '已恢复显示子实验标题');
-    await loadList();
-    await loadBoot();
-  } catch (e) {
-    toast(e.message || '存不上', 'err');
-  }
-}
-
 /**
  * 面子卡：**单击进记录，双击开合**（用户：「双击是展开卡片，然后单击就还是跳转到对应的记录」）。
  * 两次点击之间要等一小会儿才知道是不是双击：单击先挂 260ms 的定时器，
@@ -777,17 +689,14 @@ onBeforeUnmount(() => {
     <div class="listpane-head">
       <!-- 分类 + 状态都收进右边这个下拉，跟搜索框并排一行 -->
       <div class="searchrow">
-        <div class="searchbox">
-          <Icon name="search" :size="13" />
-          <input v-model="q" type="search" placeholder="搜试剂、条件、表征…" autocomplete="off" />
-        </div>
+        <SearchBox v-model="q" placeholder="搜试剂、条件、表征…" />
         <CatPick
           :value="filterValue"
           :categories="recordCategories('experiment')"
           :statuses="STATUSES"
           count-key="exp_count"
           @change="setFilter"
-          @create="newCategory"
+          @create="promptNewCategory('experiment')"
         />
       </div>
     </div>
@@ -801,7 +710,7 @@ onBeforeUnmount(() => {
         :class="{ 'is-drop-target': drop && drop.key === sec.key }"
         :data-drag-group="sec.key"
         :data-drag-count="sec.rows.length"
-        @contextmenu="catMenu($event, sec)"
+        @contextmenu="(ev) => grouping && openCategoryMenu(ev, { id: sec.catId, name: sec.name }, 'experiment', router)"
       >
         <!-- 分类这一行不在左键上做事（点一下就整列跳过去，太容易误触）：
              **右键**出菜单（只看这一类 / 在这里新建 / 改名 / 删掉），右边那颗＋是新建 -->
@@ -814,7 +723,7 @@ onBeforeUnmount(() => {
             type="button"
             class="list-cat-add"
             :title="`在「${sec.name}」里新建实验`"
-            @click.stop="createIn(sec)"
+            @click.stop="createInCategory('experiment', sec.catId ?? null, router)"
           >
             <Icon name="plus" :size="11" />
           </button>
@@ -943,7 +852,7 @@ onBeforeUnmount(() => {
                 :data-member-gid="row.gid"
                 @mousedown="onMemberDown($event, row, m)"
                 @click="router.push(`/e/${m.id}`)"
-                @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length, onRenameGroup: () => renameGroup(row) })"
+                @contextmenu.stop="experimentMenu($event, m, router, { groupSize: row.members.length, onRenameGroup: () => renameExperimentGroup(row.face, row.members) })"
               >
                 <div class="top">
                   <!-- 左半边（编号 / 状态 / 分类 / 反应类型…）可以在自己的列里换行；

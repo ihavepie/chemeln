@@ -1,12 +1,17 @@
 <script setup>
-import { computed, reactive, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import Icon from './Icon.vue';
+import AppButton from './AppButton.vue';
+import TableHead from './TableHead.vue';
 import { store } from '../store.js';
 import { downloadBlob } from '../lib/print.js';
 import { toast } from '../lib/feedback.js';
 import { useColResize } from '../lib/colresize.js';
 import { uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
+import { csvCell, dateStamp, mdCell, toCsvText } from '../lib/csv.js';
+import { useRowPick } from '../lib/rowpick.js';
+import { experimentMenu, renameExperimentGroup } from '../lib/rowmenu.js';
 
 /**
  * 实验记录的表格视图（卡片墙的另一种看法）：一行 = 一条记录。
@@ -17,12 +22,7 @@ import { uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
  */
 const router = useRouter();
 
-const picked = reactive({});
 const rows = computed(() => store.items);
-const pickedRows = computed(() => rows.value.filter((x) => picked[x.id]));
-const pickedCount = computed(() => pickedRows.value.length);
-
-
 const COLS = [
   { key: 'code', label: '编号', align: 'left' },
   { key: 'structure', label: '结构', nosort: true },
@@ -107,22 +107,17 @@ function setSort(key) {
   persistSort();
 }
 
-const allPicked = computed(() => sorted.value.length > 0 && sorted.value.every((x) => picked[x.id]));
-
-function toggleAll() {
-  const on = !allPicked.value;
-  for (const r of sorted.value) {
-    if (on) picked[r.id] = true;
-    else delete picked[r.id];
-  }
-}
-
-function toggle(id) {
-  if (picked[id]) delete picked[id];
-  else picked[id] = true;
-}
+const { picked, pickedCount, allPicked, toggleAll, toggle, exportRows } = useRowPick(sorted);
 
 const open = (id) => router.push(`/e/${id}`);
+
+/** 整行的右键：跟卡片一样的记录菜单（按当前记录自身处理，不落回页面菜单） */
+function rowMenu(ev, r) {
+  experimentMenu(ev, r, router, {
+    groupSize: r.group_size || 0,
+    onRenameGroup: () => renameExperimentGroup(r),
+  });
+}
 
 const stat = computed(() => {
   const all = rows.value.filter((x) => x.yield_pct !== null && x.yield_pct !== undefined);
@@ -135,19 +130,6 @@ const stat = computed(() => {
 const thumbUrl = (r) => (r.product_structure_id ? `/api/compound-files/${r.product_structure_id}` : '');
 
 /* ------------------------------------------------------------ 导出 */
-const exportRows = computed(() => (pickedCount.value ? pickedRows.value : sorted.value));
-
-const cell = (v) => String(v ?? '');
-const csvCell = (v) => {
-  const s = cell(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-function stamp() {
-  const d = new Date();
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
-}
 
 function exportCsv() {
   const list = exportRows.value;
@@ -175,8 +157,8 @@ function exportCsv() {
       .map(csvCell)
       .join(',')
   );
-  const csv = `\uFEFF${[head.map(csvCell).join(','), ...body].join('\r\n')}\r\n`;
-  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `底物拓展-${store.project || '全部'}-${stamp()}.csv`);
+  const csv = toCsvText(head, body);
+  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `底物拓展-${store.project || '全部'}-${dateStamp()}.csv`);
   toast(`导出了 ${list.length} 行`);
 }
 
@@ -192,12 +174,12 @@ function exportMd() {
       conditionText(r),
       r.yield_pct === null || r.yield_pct === undefined ? '' : `${r.yield_pct}%`,
       r.dr_ee || '',
-    ].map((c) => cell(c).replace(/\|/g, '\\|'));
+    ].map(mdCell);
     return `| ${cells.join(' | ')} |`;
   });
   const md = ['| 编号 | 底物 | 产物 | 条件 | 产率 | 选择性 |', sep, ...body].join('\n');
   const title = `## 底物拓展${store.project ? `（${store.project}）` : ''}\n\n`;
-  downloadBlob(new Blob([`${title}${md}\n`], { type: 'text/markdown;charset=utf-8' }), `底物拓展-${store.project || '全部'}-${stamp()}.md`);
+  downloadBlob(new Blob([`${title}${md}\n`], { type: 'text/markdown;charset=utf-8' }), `底物拓展-${store.project || '全部'}-${dateStamp()}.md`);
   toast(`导出了 ${list.length} 行`);
 }
 </script>
@@ -212,34 +194,18 @@ function exportMd() {
       <colgroup>
         <col v-for="c in COLDEFS" :key="c.key" :style="colStyle(c.key)" />
       </colgroup>
-      <thead>
-        <tr>
-          <th class="c-pick">
-            <button type="button" class="pick-all" :aria-pressed="allPicked ? 'true' : 'false'" @click="toggleAll">
-              {{ allPicked ? '✓' : '' }}
-            </button>
-          </th>
-          <th
-            v-for="c in COLS"
-            :key="c.key"
-            :data-col="c.key"
-            :class="[`c-${c.key}`, c.align === 'right' ? 'is-right' : '', c.nosort ? '' : 'is-sortable']"
-            @click="c.nosort ? null : setSort(c.key)"
-          >
-            {{ c.label }}
-            <span v-if="!c.nosort && sortKey === c.key" class="sort-mark">{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
-            <!-- 右边界那一条：按住横拖改列宽（跟旁边那列换空间） -->
-            <span
-              class="col-grip"
-              :title="'拖动改「' + c.label + '」的列宽'"
-              @mousedown="startResize($event, c.key)"
-              @click.stop
-            />
-          </th>
-        </tr>
-      </thead>
+      <TableHead
+        :cols="COLS"
+        :sort-key="sortKey"
+        :sort-dir="sortDir"
+        :all-picked="allPicked"
+        :col-style="colStyle"
+        @sort="setSort"
+        @toggle-all="toggleAll"
+        @resize="startResize"
+      />
       <tbody>
-        <tr v-for="r in sorted" :key="r.id" :class="{ 'is-picked': picked[r.id] }" @click="open(r.id)">
+        <tr v-for="r in sorted" :key="r.id" :class="{ 'is-picked': picked[r.id] }" @click="open(r.id)" @contextmenu="rowMenu($event, r)">
           <td class="c-pick" @click.stop>
             <button type="button" class="pick-one" :aria-pressed="picked[r.id] ? 'true' : 'false'" @click.stop="toggle(r.id)">
               {{ picked[r.id] ? '✓' : '' }}
@@ -280,12 +246,12 @@ function exportMd() {
       <span v-if="stat.suspect" class="muted">· {{ stat.suspect }} 条产率不在 0–100% 内，没算进去</span>
       <span v-if="pickedCount">· 已勾选 {{ pickedCount }} 条</span>
       <span class="spacer" />
-      <button class="btn btn-sm btn-ghost" :disabled="!sorted.length" @click="exportMd">
+      <AppButton variant="ghost" :disabled="!sorted.length" @click="exportMd">
         <Icon name="download" :size="12" /> 导出表格
-      </button>
-      <button class="btn btn-sm btn-ghost" :disabled="!sorted.length" @click="exportCsv">
+      </AppButton>
+      <AppButton variant="ghost" :disabled="!sorted.length" @click="exportCsv">
         <Icon name="download" :size="12" /> 导出 CSV
-      </button>
+      </AppButton>
     </div>
   </div>
   </div>

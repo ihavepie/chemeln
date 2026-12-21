@@ -6,6 +6,7 @@ import FilePreview from './FilePreview.vue';
 import { api } from '../api.js';
 import { toast } from '../lib/feedback.js';
 import { CATEGORY_LABEL, CATEGORY_ORDER, fmtSize, guessCategory, isImageName } from '../lib/ui.js';
+import { openFileMenu } from '../lib/filemenu.js';
 
 const props = defineProps({
   expId: { type: Number, required: true },
@@ -105,6 +106,16 @@ const preview = ref(null);
 const openFile = (a) => {
   preview.value = { src: `/api/files/${a.id}`, name: a.original_name || a.filename || '附件' };
 };
+
+/** 附件行的右键菜单：打开 / 改分类 / 删除（跟化合物文件同一套文件菜单） */
+function rowMenu(ev, a) {
+  openFileMenu(ev, {
+    locked: props.locked,
+    onOpen: () => openFile(a),
+    onRecat: () => { recat.value = a; },
+    onDelete: () => remove(a),
+  });
+}
 </script>
 
 <template>
@@ -142,7 +153,7 @@ const openFile = (a) => {
           <span class="t">{{ g.list.length }}</span>
         </div>
         <div class="att-list">
-          <div v-for="a in g.list" :key="a.id" class="att-item">
+          <div v-for="a in g.list" :key="a.id" class="att-item" @contextmenu="rowMenu($event, a)">
             <img
               v-if="isImageName(a.original_name || a.filename)"
               class="att-thumb"

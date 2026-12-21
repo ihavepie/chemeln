@@ -1,5 +1,6 @@
 <script setup>
 import { ElDialog } from 'element-plus';
+import AppButton from './AppButton.vue';
 
 const props = defineProps({
   /** 显示与否。想「关了但别销毁里面东西」（iframe 之类）时，自己拿一个 ref 控制它，
@@ -40,15 +41,14 @@ const emit = defineEmits(['close', 'confirm']);
 
     <template v-if="showFooter" #footer>
       <div class="modal-actions">
-        <button class="btn" @click="emit('close')">{{ cancelText }}</button>
-        <button
+        <AppButton @click="emit('close')">{{ cancelText }}</AppButton>
+        <AppButton
           v-if="showConfirm"
-          class="btn btn-primary"
-          :style="danger ? 'background:#9f2f2d;border-color:#9f2f2d' : ''"
+          :variant="danger ? 'danger-solid' : 'primary'"
           @click="emit('confirm')"
         >
           {{ confirmText }}
-        </button>
+        </AppButton>
       </div>
     </template>
   </el-dialog>

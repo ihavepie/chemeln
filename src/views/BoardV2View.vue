@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from '../components/Icon.vue';
+import SearchBox from '../components/SearchBox.vue';
 import ExcalidrawHost from '../components/ExcalidrawHost.vue';
 import { api } from '../api.js';
 import { STATUS_TONE } from '../lib/ui.js';
@@ -1491,15 +1492,14 @@ load();
             {{ tab.label }} <em>{{ tab.n }}</em>
           </button>
         </div>
-        <div class="searchbox bd-q">
-          <Icon name="search" :size="12" />
-          <input
-            v-model="q"
-            type="text"
-            spellcheck="false"
-            :placeholder="matTab === 'exp' ? '搜编号 / 题目 / 产物' : matTab === 'cmp' ? '搜编号 / 名称 / 分子式' : '搜筛选表名'"
-          />
-        </div>
+        <SearchBox
+          v-model="q"
+          class="bd-q"
+          :icon-size="12"
+          input-type="text"
+          :spellcheck="false"
+          :placeholder="matTab === 'exp' ? '搜编号 / 题目 / 产物' : matTab === 'cmp' ? '搜编号 / 名称 / 分子式' : '搜筛选表名'"
+        />
         <div v-if="pickedMat.size" class="bv2-pickedbar">
           <span>已选 {{ pickedMat.size }} 项</span>
           <span class="bv2-pickedhint">拖到画布</span>

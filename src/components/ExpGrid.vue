@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from './Icon.vue';
+import GridGroupHead from './GridGroupHead.vue';
+import GridDropLine from './GridDropLine.vue';
 import { api } from '../api.js';
 import { moveRecordsBack, pushUndo, restoreGroups } from '../lib/undo.js';
 import { store, loadBoot, loadList, recordCategories, createExperiment } from '../store.js';
@@ -9,9 +11,9 @@ import { createPointerSort } from '../lib/pointdrag.js';
 import { sortMembers } from '../lib/groupsort.js';
 import { withFlip } from '../lib/flip.js';
 import { STATUS_TONE } from '../lib/ui.js';
-import { confirm, prompt, toast } from '../lib/feedback.js';
-import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
-import { experimentMenu } from '../lib/rowmenu.js';
+import { toast } from '../lib/feedback.js';
+import { experimentMenu, renameExperimentGroup } from '../lib/rowmenu.js';
+import { openCategoryMenu } from '../lib/catmenu.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -255,30 +257,6 @@ function metaTitle(it) {
   return bits.join(' · ');
 }
 
-/** 给这一摞起名 / 改名（跟中栏列表、条件筛选页共用 `exp_groups.title`） */
-async function renameGroup(card) {
-  const gid = String(card.it.group_id || card.members.map((m) => m.group_id).find(Boolean) || '');
-  if (!gid) {
-    toast('这一组还没收成平行组', 'warn');
-    return;
-  }
-  const next = await prompt({
-    title: '设置组名（留空 = 显示各条记录的标题）',
-    value: card.it.group_title || '',
-    placeholder: '例如：配体筛选（P(Cy)₃ → RuPhos）',
-    allowEmpty: true,
-  });
-  if (next == null) return;
-  try {
-    await api.setGroupTitle(gid, next);
-    toast(next ? '名字已保存' : '已恢复显示子实验标题');
-    await loadList();
-    await loadBoot();
-  } catch (e) {
-    toast(e.message || '存不上', 'err');
-  }
-}
-
 async function dropCard(id, groupKey, at) {
   const src = cardOf(id);
   dragId.value = null;
@@ -320,60 +298,7 @@ async function dropCard(id, groupKey, at) {
   }
 }
 
-/** 分类组头右键：就地改名 / 删除。分类管理就挂在这个分类自己身上，不往一级侧栏塞东西 */
-function groupMenu(ev, g) {
-  if (g.id == null) return; // 「未分类」是固定桶，没有动作
-  openCtxMenu(
-    ev,
-    [
-      { key: 'only', label: `筛选「${g.name}」`, icon: 'search' },
-      { key: 'add', label: '在此分类新建实验', icon: 'plus' },
-      CTX_SEP,
-      { key: 'rename', label: '重命名分类', icon: 'edit' },
-      { key: 'delete', label: '删除分类', icon: 'trash', danger: true },
-    ],
-    async (key) => {
-      if (key === 'only') {
-        store.filters.category = String(g.id);
-        await loadList();
-        return;
-      }
-      if (key === 'add') {
-        create(g.id);
-        return;
-      }
-      if (key === 'rename') {
-        const name = await prompt({ title: '重命名分类', value: g.name, confirmText: '改名' });
-        if (!name || name === g.name) return;
-        try {
-          await api.saveCategory(g.id, { name });
-          await loadBoot();
-          await loadList();
-        } catch (e) {
-          toast(e.message || '改不了', 'err');
-        }
-        return;
-      }
-      const ok2 = await confirm({
-        title: `删除「${g.name}」这个分类？`,
-        body: '分类里的记录会变成「未分类」，记录本身不会被删掉。',
-        confirmText: '删除',
-        danger: true,
-      });
-      if (!ok2) return;
-      try {
-        await api.deleteCategory(g.id);
-        if (String(store.filters.category) === String(g.id)) store.filters.category = '';
-        await loadBoot();
-        await loadList();
-        toast('分类已删除');
-      } catch (e) {
-        toast(e.message || '删不掉', 'err');
-      }
-    }
-  );
-}
-    </script>
+</script>
 
 <template>
   <div class="grid-page" :class="{ 'is-dragging': !!dragId }">
@@ -386,31 +311,23 @@ function groupMenu(ev, g) {
         :data-drag-group="g.key"
         :data-drag-count="g.cards.length"
       >
-        <div v-if="showHeads" class="grid-group-head" @contextmenu="groupMenu($event, g)">
-          <span class="grid-group-name">{{ g.name }}</span>
-          <span class="grid-group-n">{{ g.items.length }}</span>
-          <span v-if="!store.project && g.project" class="grid-group-proj">{{ g.project }}</span>
-          <!-- 每个分类的组头都能就地新建（在这个分类里，不是「未分类」）；
-               0 条的分类直接写出「新建实验」，有内容的平时只露一颗小「＋」，鼠标进这一组才显形 -->
-          <button
-            class="grid-group-add"
-            :class="{ 'is-quiet': g.items.length }"
-            :title="`在「${g.name}」里新建实验`"
-            @click="create(g.id)"
-          >
-            <Icon name="plus" :size="11" /><span v-if="!g.items.length">新建实验</span>
-          </button>
-        </div>
+        <GridGroupHead
+          v-if="showHeads"
+          :name="g.name"
+          :count="g.items.length"
+          :project="!store.project ? g.project : ''"
+          noun="实验"
+          @add="create(g.id)"
+          @contextmenu="openCategoryMenu($event, g, 'experiment', router)"
+        />
 
-        <!-- 空分类：只留拖拽落点 -->
-        <!-- 空分类：平时只占组头那一行；拖起来时这一行长成一个够大的落点，不然只有 20 多像素高，很难拖进去 -->
-        <div
+        <!-- 空分类：平时只占组头那一行；拖起来时这一行长成一个够大的落点 -->
+        <GridDropLine
           v-if="showHeads && !g.items.length"
-          class="grid-drop-line"
-          :class="{ 'is-live': dropKey === g.key, 'is-armed': !!dragId }"
-        >
-          <template v-if="dragId">{{ dropKey === g.key ? `松手放到「${g.name}」` : `拖到这里放进「${g.name}」` }}</template>
-        </div>
+          :name="g.name"
+          :armed="!!dragId"
+          :active="dropKey === g.key"
+        />
 
         <div v-else class="card-grid is-even">
           <button v-if="g.key === 'none' || !g.items.length" class="grid-new" @click="create(g.id)">
@@ -439,7 +356,7 @@ function groupMenu(ev, g) {
                 :data-drag-index="ci"
                 @mousedown="onCardDown($event, card)"
                 @click="openCard(card)"
-                @contextmenu="experimentMenu($event, card.it, router, { groupSize: card.members.length, category: g.id == null ? null : { id: g.id, name: g.name }, onRenameGroup: () => renameGroup(card) })"
+                @contextmenu="experimentMenu($event, card.it, router, { groupSize: card.members.length, category: g.id == null ? null : { id: g.id, name: g.name }, onRenameGroup: () => renameExperimentGroup(card.it, card.members) })"
               >
                 <div
                   class="grid-thumb"

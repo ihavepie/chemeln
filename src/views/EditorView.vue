@@ -26,13 +26,14 @@ import ExpPick from '../components/ExpPick.vue';
 import ProductBind from '../components/ProductBind.vue';
 import SyncConflicts from '../components/SyncConflicts.vue';
 import { api } from '../api.js';
-import { loadBoot, loadList, loadCompounds, store, categoriesOfProject, addCategory, compoundDict, quickList, reagentDict } from '../store.js';
+import { loadBoot, loadList, loadCompounds, store, categoriesOfProject, compoundDict, quickList, reagentDict } from '../store.js';
 import { STATUSES, STATUS_TONE, isImageName, todayISO } from '../lib/ui.js';
 import { sheetFx, sheetPrefs, sheetTlcMax, sheetSchemeFmt, entryNameFmt, useSheetBlocks } from '../lib/sheetprefs.js';
 import { entryName } from '../lib/entryname.js';
 import { KINDS } from '../lib/kind.js';
 import { useAutosave } from '../lib/autosave.js';
 import { confirm, confirmLines, prompt, toast } from '../lib/feedback.js';
+import { promptNewCategory } from '../lib/catmenu.js';
 import { amountText, derive, eqLabel, eqNum, mwText, normalizeEqInput, num, round, saneDensity, volText } from '../lib/reagent.js';
 import { applyNumeric } from '../lib/numinput.js';
 import { buildReportCard, reportCardCss } from '../lib/reportcard.js';
@@ -1502,17 +1503,6 @@ async function refreshSpace() {
     await loadList();
   } catch {
     /* 刷新失败不影响正在编辑的这条 */
-  }
-}
-
-async function newCategory() {
-  const name = await prompt({ title: '新建分类', placeholder: '比如：方法学 A、手性配体库', confirmText: '建' });
-  if (!name) return;
-  try {
-    await addCategory(name, 'experiment');
-    toast(`建好了「${name}」，在分类里选它`);
-  } catch (e) {
-    toast(e.message || '建不了这个分类', 'err');
   }
 }
 
@@ -3176,7 +3166,7 @@ const previewMeta = computed(() => ({
           count-key="exp_count"
           :show-all="false"
           @change="setCategory"
-          @create="newCategory"
+          @create="promptNewCategory('experiment')"
         />
         <span class="spacer" />
         <span class="save-state" :class="{ 'is-dirty': dirty }">{{ exp.locked ? '只读' : saveState }}</span>

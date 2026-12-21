@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import Icon from '../components/Icon.vue';
+import SearchBox from '../components/SearchBox.vue';
 import AppModal from '../components/AppModal.vue';
 import { api } from '../api.js';
 import { peekPrefs, setPeekPref, PEEK_LABELS } from '../lib/peek.js';
@@ -886,10 +887,7 @@ function setScrollSwitch(v) {
     <aside class="listpane set-pane">
       <div class="listpane-head set-pane-head">
         <h1 class="set-pane-title">设置</h1>
-        <div class="searchbox set-search">
-          <Icon name="search" :size="12" />
-          <input v-model="q" type="search" placeholder="搜设置项：TLC / 产率 / 备份…" autocomplete="off" />
-        </div>
+        <SearchBox v-model="q" class="set-search" :icon-size="12" placeholder="搜设置项：TLC / 产率 / 备份…" />
       </div>
       <div class="listpane-body set-pane-body">
         <template v-if="!q.trim()">

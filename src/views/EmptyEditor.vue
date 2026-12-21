@@ -5,8 +5,9 @@ import Icon from '../components/Icon.vue';
 import ExpListPane from '../components/ExpListPane.vue';
 import ExpGrid from '../components/ExpGrid.vue';
 import ExpTable from '../components/ExpTable.vue';
-import { viewOf, setView, createExperiment, addCategory } from '../store.js';
-import { prompt, toast } from '../lib/feedback.js';
+import { viewOf, setView, createExperiment } from '../store.js';
+import { toast } from '../lib/feedback.js';
+import { promptNewCategory } from '../lib/catmenu.js';
 
 /**
  * 实验记录页：中栏列表 + 右边「卡片 / 表格」两种看法。
@@ -16,18 +17,7 @@ const router = useRouter();
 const table = computed(() => viewOf('exp') === 'table');
 
 const toggleView = () => setView('exp', table.value ? 'card' : 'table');
-
-/** 卡片墙上直接建一个实验分类：空分类会在墙上占一格，接着就能往里拖卡片 */
-async function newCategory() {
-  const name = await prompt({ title: '新建分类', placeholder: '比如：方法学 A、手性配体库', confirmText: '建' });
-  if (!name) return;
-  try {
-    await addCategory(name, 'experiment');
-    toast(`建好了「${name}」，卡片墙上已经多出一格`);
-  } catch (e) {
-    toast(e.message || '建不了这个分类', 'err');
-  }
-}
+const newCategory = () => promptNewCategory('experiment');
 
 async function create() {
   try {

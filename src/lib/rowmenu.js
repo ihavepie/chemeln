@@ -104,6 +104,33 @@ async function newParallel(it, router) {
   }
 }
 
+/**
+ * 给平行组起 / 改名（存 exp_groups.title；留空 = 显示各条记录的标题）。
+ * 中栏列表、卡片墙、表格视图共用，组 id 从面子记录或任一成员身上取。
+ */
+export async function renameExperimentGroup(it, members = []) {
+  const gid = String(it?.group_id || members.map((m) => m.group_id).find(Boolean) || '');
+  if (!gid) {
+    toast('这一组还没收成平行组', 'warn');
+    return;
+  }
+  const cur = it?.group_title || members.find((m) => m.group_title)?.group_title || '';
+  const next = await prompt({
+    title: '设置组名（留空 = 显示各条记录的标题）',
+    value: cur,
+    placeholder: '例如：配体筛选（P(Cy)₃ → RuPhos）',
+    allowEmpty: true,
+  });
+  if (next == null) return;
+  try {
+    await api.setGroupTitle(gid, next);
+    toast(next ? '名字已保存' : '已恢复显示子实验标题');
+    await Promise.all([loadList(), loadBoot()]);
+  } catch (e) {
+    toast(e.message || '存不上', 'err');
+  }
+}
+
 async function duplicateExperiment(it, router) {
   try {
     const e = await api.duplicate(it.id);

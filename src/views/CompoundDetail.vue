@@ -12,7 +12,7 @@ import HistoryModal from '../components/HistoryModal.vue';
 import SketcherModal from '../components/SketcherModal.vue';
 import TlcOcr from '../components/TlcOcr.vue';
 import { api } from '../api.js';
-import { loadBoot, loadCompounds, store, categoriesOfProject, addCategory, quickList } from '../store.js';
+import { loadBoot, loadCompounds, store, categoriesOfProject, quickList } from '../store.js';
 import { printCompoundLabel } from '../lib/label.js';
 import { structureInfo, pubchemUrl, describeInfo, LOOKUP_SITES } from '../lib/lookup.js';
 import { CATEGORY_LABEL, CMP_CAT_LABEL, CMP_CAT_ORDER, compoundSourceLabel, fmtSize, guessCmpCategory, isImageName } from '../lib/ui.js';
@@ -24,6 +24,8 @@ import { spreadLabelBonds } from '../lib/labelbond.js';
 import { indigoSvg } from '../lib/indigo.js';
 import { chemdrawLabels, chemdrawLabelsExact, scaleGlyphLabels } from '../lib/chemdraw.js';
 import { confirm, prompt, toast } from '../lib/feedback.js';
+import { promptNewCategory } from '../lib/catmenu.js';
+import { openFileMenu } from '../lib/filemenu.js';
 import { round } from '../lib/reagent.js';
 
 const props = defineProps({ compoundId: { type: [String, Number], required: true } });
@@ -809,6 +811,15 @@ async function setCategory(f, category) {
   toast(`已归到「${CMP_CAT_LABEL[category] || category}」`);
 }
 
+/** 文件行 / 核磁文件 / TLC 图的右键菜单：打开、改分类、删除（与记录页附件同一套） */
+function fileRowMenu(ev, f) {
+  openFileMenu(ev, {
+    onOpen: () => openFile(f),
+    onRecat: () => { recat.value = f; },
+    onDelete: () => removeFile(f),
+  });
+}
+
 async function removeFile(f) {
   try {
     await api.deleteCompoundFile(f.id);
@@ -837,17 +848,6 @@ async function clearStandard() {
   await api.saveCompound(c.value.id, { standard_exp_id: null });
   await reload();
   toast('已解除关联');
-}
-
-async function newCategory() {
-  const name = await prompt({ title: '新建分类', placeholder: '比如：手性配体库、中间体', confirmText: '建' });
-  if (!name) return;
-  try {
-    await addCategory(name, 'compound');
-    toast(`建好了「${name}」，在分类里选它`);
-  } catch (e) {
-    toast(e.message || '建不了这个分类', 'err');
-  }
 }
 
 async function removeCompound() {
@@ -911,7 +911,7 @@ function openSpectra() {
         count-key="cmp_count"
         :show-all="false"
         @change="(v) => { form.category_id = v ? Number(v) : null; }"
-        @create="newCategory"
+        @create="promptNewCategory('compound')"
       />
       <span class="spacer" />
       <span class="save-state" :class="{ 'is-dirty': dirty }">{{ saveState }}</span>
@@ -1127,7 +1127,7 @@ function openSpectra() {
               <span class="nmr-k">{{ n.label }}</span>
               <span class="nmr-n mono">{{ spectra(n.key).length || '—' }}</span>
               <span class="nmr-names">
-                <span v-for="f in spectra(n.key)" :key="f.id" class="nmr-file-wrap">
+                <span v-for="f in spectra(n.key)" :key="f.id" class="nmr-file-wrap" @contextmenu="fileRowMenu($event, f)">
                   <button
                     type="button"
                     class="nmr-file"
@@ -1162,7 +1162,7 @@ function openSpectra() {
             @dragover.prevent
             @drop.prevent="dropTo('tlc', $event)"
           >
-            <figure v-for="s in tlcShots" :key="s.id" class="tlc-shot">
+            <figure v-for="s in tlcShots" :key="s.id" class="tlc-shot" @contextmenu="fileRowMenu($event, s)">
               <img :src="`/api/compound-files/${s.id}`" alt="" title="看大图" @click="openFile(s)" />
               <button class="tlc-x" title="删除" @click.stop="removeFile(s)"><Icon name="x" :size="11" /></button>
             </figure>
@@ -1188,7 +1188,7 @@ function openSpectra() {
             <div v-for="g in groups" :key="g.key" class="att-group">
               <div class="att-group-head"><span class="t">{{ g.label }}</span><span class="rule" /><span class="t">{{ g.list.length }}</span></div>
               <div class="att-list">
-                <div v-for="f in g.list" :key="f.id" class="att-item">
+                <div v-for="f in g.list" :key="f.id" class="att-item" @contextmenu="fileRowMenu($event, f)">
                   <img v-if="isImageName(f.original_name || f.filename)" class="att-thumb" :src="`/api/compound-files/${f.id}`" alt="" loading="lazy" />
                   <div v-else class="att-ico"><Icon :name="f.is_dir ? 'folder' : 'file'" :size="14" /></div>
                   <span class="att-name" title="打开 / 预览" @click="openFile(f)">{{ f.original_name || f.filename }}</span>

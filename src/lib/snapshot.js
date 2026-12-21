@@ -9,7 +9,7 @@ import { flattenTextareas } from './autogrow.js';
  */
 
 /** 克隆里的输入框只带 attribute，值要手动搬过去（Vue 改的是 property） */
-function syncFields(from, to) {
+export function syncFields(from, to) {
   const a = from.querySelectorAll('input, textarea, select');
   const b = to.querySelectorAll('input, textarea, select');
   a.forEach((el, i) => {

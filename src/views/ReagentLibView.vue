@@ -4,6 +4,7 @@ import Icon from '../components/Icon.vue';
 import AppButton from '../components/AppButton.vue';
 import SidePane from '../components/SidePane.vue';
 import SidePaneItem from '../components/SidePaneItem.vue';
+import SearchBox from '../components/SearchBox.vue';
 import { api } from '../api.js';
 import { store } from '../store.js';
 import { useRoute } from 'vue-router';
@@ -696,10 +697,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
     <SidePane class="rl-cat-pane" aria-label="分类">
       <template #head>
         <div class="searchrow">
-          <div class="searchbox">
-            <Icon name="search" :size="13" />
-            <input v-model="q" type="search" placeholder="搜试剂名 / CAS / 角色…" autocomplete="off" />
-          </div>
+          <SearchBox v-model="q" placeholder="搜试剂名 / CAS / 角色…" />
           <AppButton variant="ghost" title="新建分类规则" @click="openNewCat">＋ 新建</AppButton>
         </div>
       </template>

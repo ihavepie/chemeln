@@ -3,12 +3,14 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from './Icon.vue';
 import CatPick from './CatPick.vue';
-import { loadBoot, loadCompounds, setProject, store, recordCategories, addCategory, createCompound } from '../store.js';
+import SearchBox from './SearchBox.vue';
+import { loadBoot, loadCompounds, setProject, store, recordCategories } from '../store.js';
 import { api } from '../api.js';
 import { createPointerSort } from '../lib/pointdrag.js';
 import { withFlip } from '../lib/flip.js';
-import { prompt, toast } from '../lib/feedback.js';
+import { toast } from '../lib/feedback.js';
 import { compoundMenu } from '../lib/rowmenu.js';
+import { createInCategory, openCategoryMenu, promptNewCategory } from '../lib/catmenu.js';
 import { round } from '../lib/reagent.js';
 import { compoundSourceLabel } from '../lib/ui.js';
 
@@ -139,12 +141,6 @@ async function dropList(id, groupKey, gap) {
   }
 }
 
-/** 在这一段里新建一个化合物（新建完直接打开） */
-async function createIn(sec) {
-  const cmp = await createCompound(sec.catId === undefined ? null : sec.catId);
-  if (cmp && cmp.id) router.push(`/c/${cmp.id}`);
-}
-
 async function setFilter(v) {
   if (v.startsWith('kind:')) {
     store.compoundFilters.kind = v.slice(5);
@@ -154,17 +150,6 @@ async function setFilter(v) {
     store.compoundFilters.category = v;
   }
   await loadCompounds();
-}
-
-async function newCategory() {
-  const name = await prompt({ title: '新建分类', placeholder: '比如：手性配体库、中间体', confirmText: '建' });
-  if (!name) return;
-  try {
-    await addCategory(name, 'compound');
-    toast(`建好了「${name}」，在化合物页的「分类」里选它`);
-  } catch (e) {
-    toast(e.message || '建不了这个分类', 'err');
-  }
 }
 
 const catName = (c) => c.category_name || '';
@@ -181,16 +166,13 @@ const activeId = () => (route.name === 'compound' ? Number(route.params.id) : nu
     <div class="listpane-head">
       <!-- 分类/类型筛选和搜索并排一行，省掉单独那一行（新建分类在菜单最下面） -->
       <div class="searchrow">
-        <div class="searchbox">
-          <Icon name="search" :size="13" />
-          <input v-model="q" type="search" placeholder="搜编号、名称、CAS、分子式、核磁…" autocomplete="off" />
-        </div>
+        <SearchBox v-model="q" placeholder="搜编号、名称、CAS、分子式、核磁…" />
         <CatPick
           :value="filterValue"
           :categories="recordCategories('compound')"
           count-key="cmp_count"
           @change="setFilter"
-          @create="newCategory"
+          @create="promptNewCategory('compound')"
         />
       </div>
       <div v-if="store.project && unassigned()" class="hint unassigned-note">
@@ -206,6 +188,7 @@ const activeId = () => (route.name === 'compound' ? Number(route.params.id) : nu
         class="list-cat"
         :data-drag-group="sec.key"
         :data-drag-count="sec.list.length"
+        @contextmenu="(ev) => grouping && openCategoryMenu(ev, { id: sec.catId, name: sec.name }, 'compound', router)"
       >
         <div v-if="grouping" class="list-cat-row">
           <span class="list-cat-head">
@@ -216,7 +199,7 @@ const activeId = () => (route.name === 'compound' ? Number(route.params.id) : nu
             type="button"
             class="list-cat-add"
             :title="`在「${sec.name}」里新建化合物`"
-            @click.stop="createIn(sec)"
+            @click.stop="createInCategory('compound', sec.catId ?? null, router)"
           >
             <Icon name="plus" :size="11" />
           </button>

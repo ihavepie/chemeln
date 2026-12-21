@@ -1259,6 +1259,8 @@ html[data-card='none'] {
 
 .btn-danger { color: var(--bad); }
 .btn-danger:hover { background: var(--bad-soft); border-color: #e7bdbd; }
+.btn-danger-solid { background: #9f2f2d; border-color: #9f2f2d; color: #fff; }
+.btn-danger-solid:hover { background: #8a2725; border-color: #8a2725; }
 
 .btn-sm { font-size: 11px; padding: 4px 8px; }
 

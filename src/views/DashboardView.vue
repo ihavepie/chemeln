@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import Icon from '../components/Icon.vue';
+import SearchBox from '../components/SearchBox.vue';
 import { api } from '../api.js';
 import { loadBoot, loadList, setProject, store } from '../store.js';
 import { STATUS_TONE } from '../lib/ui.js';
@@ -105,16 +106,7 @@ async function byProject(name) {
 
       <p class="section-label" v-anim="2">搜索<span class="rule" /></p>
       <div class="dash-search" v-anim="2">
-        <div class="searchbox">
-          <Icon name="search" :size="13" />
-          <input
-            v-model="q"
-            type="search"
-            autocomplete="off"
-            placeholder="搜实验编号 / 名称 / 试剂 / 条件，或化合物编号、名称、分子式"
-            @keydown.enter="openList"
-          />
-        </div>
+        <SearchBox v-model="q" placeholder="搜实验编号 / 名称 / 试剂 / 条件，或化合物编号、名称、分子式" @keydown.enter="openList" />
 
         <template v-if="q.trim()">
           <div v-if="searching" class="hint" style="padding: 10px 2px 0">搜索中…</div>

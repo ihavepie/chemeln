@@ -1,6 +1,8 @@
 <script setup>
 import { computed, reactive } from 'vue';
 import Icon from './Icon.vue';
+import { openFileMenu } from '../lib/filemenu.js';
+import { keepNativeMenu } from '../lib/pagemenu.js';
 
 const props = defineProps({
   /** 只看这个类别的图片：tlc / photo 都用这套 */
@@ -51,11 +53,22 @@ const markStyle = (m) => {
   const pct = (v) => `${Math.max(0, Math.min(1, Number(v) || 0)) * 100}%`;
   return { left: pct(m.x), top: pct(m.y), width: pct(m.w), height: pct(m.h) };
 };
+
+/** 图的右键：看大图 / 删（跟附件文件同一套；输入框与选中文字留给系统菜单） */
+function shotMenu(ev, s) {
+  if (keepNativeMenu(ev)) return;
+  openFileMenu(ev, {
+    locked: props.locked,
+    openLabel: isPdf(s) ? '打开' : '看大图',
+    onOpen: props.onOpen ? () => props.onOpen(s.id) : null,
+    onDelete: !props.locked && props.onDelete ? () => props.onDelete(s.id) : null,
+  });
+}
 </script>
 
 <template>
   <div class="tlc-strip" :data-state="shots.length ? 'has' : 'empty'" @mouseenter="onHover && onHover(category)" @mouseleave="onHover && onHover('')">
-    <figure v-for="s in shots" :key="s.id" class="tlc-shot" :class="{ 'has-cap': captions, 'is-pdf': isPdf(s) }">
+    <figure v-for="s in shots" :key="s.id" class="tlc-shot" :class="{ 'has-cap': captions, 'is-pdf': isPdf(s) }" @contextmenu="shotMenu($event, s)">
       <div v-if="!isPdf(s) && marks && marksOf(s).length" class="tlc-thumb">
         <img :src="`/api/files/${s.id}`" alt="" @click="onOpen(s.id)" />
         <span

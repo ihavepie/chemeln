@@ -6,6 +6,7 @@ import { api } from '../api.js';
 import { confirm, toast } from '../lib/feedback.js';
 import { A4_CSS, SNAP_NO_ZOOM, collectCss, downloadBlob } from '../lib/print.js';
 import { flattenTextareas } from '../lib/autogrow.js';
+import { syncFields } from '../lib/snapshot.js';
 
 /**
  * 打印面板：打印前先看一眼真样子的两页 A4，并决定这次打什么。
@@ -31,25 +32,6 @@ const PAGE_CHOICES = computed(() => [
   { key: 'p2', label: '只第 2 页' },
   ...(props.lit ? [{ key: 'lit', label: '只文献页' }] : []),
 ]);
-
-/** 输入框/文本域 clone 只带 attribute，得把当前值搬过去（Vue 改的是 property） */
-function syncFields(from, to) {
-  const a = from.querySelectorAll('input, textarea, select');
-  const b = to.querySelectorAll('input, textarea, select');
-  a.forEach((el, i) => {
-    const c = b[i];
-    if (!c) return;
-    if (c.tagName === 'SELECT') c.value = el.value;
-    else if (c.tagName === 'INPUT' && (el.type === 'checkbox' || el.type === 'radio')) c.checked = el.checked;
-    else if (c.tagName === 'INPUT') {
-      c.value = el.value;
-      c.setAttribute('value', el.value);
-    } else {
-      c.value = el.value;
-      c.textContent = el.value;
-    }
-  });
-}
 
 function exportCss() {
   return [...collectCss(), ...A4_CSS, opts.mono ? '.pdf-page img { filter: grayscale(1); }' : ''].filter(Boolean).join('\n');

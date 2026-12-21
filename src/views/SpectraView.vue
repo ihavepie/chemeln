@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import AppModal from '../components/AppModal.vue';
 import FilePreview from '../components/FilePreview.vue';
 import Icon from '../components/Icon.vue';
+import SearchBox from '../components/SearchBox.vue';
 import { api } from '../api.js';
 import { store } from '../store.js';
 import { useColResize } from '../lib/colresize.js';
@@ -331,10 +332,7 @@ const whenText = (s) => {
           @click="setKind(k.key)"
         >{{ k.label }}<span class="sp-n">{{ k.n }}</span></button>
         <span class="spacer" />
-        <div class="searchbox sp-search">
-          <Icon name="search" :size="12" />
-          <input v-model="q" type="search" placeholder="文件名 / 编号 / 名称" autocomplete="off" />
-        </div>
+        <SearchBox v-model="q" class="sp-search" :icon-size="12" placeholder="文件名 / 编号 / 名称" />
       </div>
 
       <div class="page-card sp-card">
@@ -423,10 +421,7 @@ const whenText = (s) => {
         <div class="sp-imp-row">
           <span class="sp-imp-l">哪一条</span>
           <div class="sp-imp-pick">
-            <div class="searchbox">
-              <Icon name="search" :size="12" />
-              <input v-model="impQ" type="search" :placeholder="impOwner === 'exp' ? '搜编号 / 名称' : '搜编号 / 名称'" autocomplete="off" />
-            </div>
+            <SearchBox v-model="impQ" :icon-size="12" placeholder="搜编号 / 名称" />
             <div class="sp-pick-list">
               <div v-if="ownersLoading" class="sp-pick-none">读取中…</div>
               <button
