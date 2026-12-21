@@ -607,6 +607,25 @@ const describe = (r) => {
   return bits.join(' · ') || '查到条目但没 MW';
 };
 
+/** 核对成功的行轻闪一下（anime.js 只在真正要动时 dynamic import；减少动效时不动） */
+async function flashRow(key) {
+  await nextTick();
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+  const tr = [...document.querySelectorAll('.rl-table tbody tr')].find((el) => el.dataset.reagentKey === key);
+  if (!tr) return;
+  try {
+    const { animate } = await import('animejs');
+    animate(tr, {
+      backgroundColor: ['rgba(214, 236, 222, 0.92)', 'rgba(214, 236, 222, 0)'],
+      duration: 950,
+      easing: 'outQuad',
+      onComplete: () => tr.style.removeProperty('background-color'),
+    });
+  } catch {
+    /* 动画失败不影响核对结果 */
+  }
+}
+
 /** 核对一个试剂（PubChem → OPSIN → Wikidata），回来的 MW / 密度写回试剂库 */
 const checking = ref('');
 async function verify(it) {
@@ -620,6 +639,7 @@ async function verify(it) {
       toast(`已核对（${r.source}）：${describe(r)}`, 'ok', 3200);
     }
     await load();
+    if (r && r.ok) void flashRow(it.key);
   } catch (e) {
     toast(e.message || '核对失败（可能没联网）', 'err');
   } finally {
@@ -932,7 +952,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
             </tr>
           </thead>
           <tbody>
-            <tr v-for="it in shown" :key="it.name" @click="onRowClick(it)" :title="`单击复制「${it.name}」，双击字段就地修改`" @contextmenu.stop.prevent="rowMenu($event, it)">
+            <tr v-for="it in shown" :key="it.name" :data-reagent-key="it.key" @click="onRowClick(it)" :title="`单击复制「${it.name}」，双击字段就地修改`" @contextmenu.stop.prevent="rowMenu($event, it)">
               <td class="rl-struct-cell">
                 <ReagentStructure :smiles="it.smiles || ''" :name="it.full_name || it.name" />
               </td>

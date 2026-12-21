@@ -275,7 +275,7 @@
   right: 6px;
   border: 1px solid var(--line-2);
   background: var(--paper);
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   color: var(--ink-3);
   cursor: pointer;
   padding: 2px;
@@ -397,7 +397,7 @@
 .name-browse {
   position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
   width: 19px; height: 19px; display: inline-flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 4px; background: transparent; color: #9e978a;
+  border: 0; border-radius: var(--r-xs); background: transparent; color: #9e978a;
   cursor: pointer; padding: 0; opacity: 0.7; transition: opacity .12s, color .12s;
 }
 .rtable tr:hover .name-browse, .name-browse:focus-visible { opacity: 1; color: #6f665c; }
@@ -405,7 +405,7 @@
 .name-lookup {
   position: absolute; right: 23px; top: 50%; transform: translateY(-50%);
   width: 19px; height: 19px; display: inline-flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 4px; background: transparent; color: #9e978a;
+  border: 0; border-radius: var(--r-xs); background: transparent; color: #9e978a;
   cursor: pointer; padding: 0; opacity: 0; transition: opacity .12s, color .12s;
 }
 /* PubChem 那颗平时不摆出来（MW 本来就是按名字自动查的，重查走「说明」格里的核对浮层），
@@ -429,14 +429,14 @@
 .sheet .res-table .del-cell { padding: 1px 2px !important; }
 .row-del {
   width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;
-  border: 0; background: transparent; color: #c8c4bb; border-radius: 4px; cursor: pointer; padding: 0;
+  border: 0; background: transparent; color: #c8c4bb; border-radius: var(--r-xs); cursor: pointer; padding: 0;
 }
 .row-del:hover { color: #b4442e; background: #f6ece9; }
 .del-cell:empty { width: 0; }
 .th-with-btn { display: inline-flex; align-items: center; gap: 4px; }
 .th-mini {
   border: 0; background: transparent; color: #bdb8ae; font: inherit; font-size: 10px; line-height: 1;
-  padding: 1px 3px; border-radius: 4px; cursor: pointer;
+  padding: 1px 3px; border-radius: var(--r-xs); cursor: pointer;
 }
 .th-mini:hover { color: #8a7f72; background: #f1ece4; }
 .th-mini.on { color: #8a5a3a; background: #f3e7dc; }
@@ -514,7 +514,7 @@
 /* 组分框：带边框的小控件，点右边箭头出菜单 */
 .sheet .rtable .role-wrap {
   border: 1px solid var(--line-2);
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: #fdfdfb;
   padding: 0 1px 0 2px;
   transition: border-color 120ms, background 120ms;

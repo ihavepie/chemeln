@@ -16,7 +16,7 @@
 .cx-list { list-style: none; margin: 0; padding: 0; }
 .cx-row {
   display: flex; align-items: center; gap: 10px;
-  width: 100%; padding: 6px 8px; border: 0; border-radius: 6px;
+  width: 100%; padding: 6px 8px; border: 0; border-radius: var(--r-sm);
   background: transparent; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer;
   border-bottom: 1px solid var(--line);
 }
@@ -136,7 +136,7 @@
 .sct-merge-list { display: flex; flex-direction: column; gap: 4px; }
 .sct-merge-opt {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-  border: 1px solid var(--line-2); border-radius: 6px; cursor: pointer; font-size: 12.5px;
+  border: 1px solid var(--line-2); border-radius: var(--r-sm); cursor: pointer; font-size: 12.5px;
 }
 .sct-merge-opt.is-on { border-color: var(--accent-ink); background: #fbf7f3; }
 .sct-merge-opt input { accent-color: var(--accent); }
@@ -355,7 +355,7 @@ body.is-row-reordering, body.is-row-reordering * { cursor: grabbing !important; 
 }
 .sct-cell {
   width: 100%; box-sizing: border-box; padding: 3px 5px;
-  border: 1px solid transparent; border-radius: 4px; background: transparent;
+  border: 1px solid transparent; border-radius: var(--r-xs); background: transparent;
   font: inherit; font-size: 14px; font-weight: 600; color: var(--ink);
 }
 /* 跟 ResultBlock 的 .rtable input 经验一致：输入时不铺底、不变色，只留光标 */
@@ -377,7 +377,7 @@ body.is-row-reordering, body.is-row-reordering * { cursor: grabbing !important; 
 .sct-form-label { flex: 0 0 54px; font-size: 11px; color: var(--ink-3); padding-top: 7px; }
 .sct-src { display: flex; flex-wrap: wrap; gap: 5px; }
 .sct-src-chip {
-  padding: 3px 9px; border: 1px solid var(--line-2); border-radius: 999px;
+  padding: 3px 9px; border: 1px solid var(--line-2); border-radius: var(--r-pill);
   background: #fff; color: var(--ink-2); font: inherit; font-size: 11.5px; cursor: pointer;
 }
 .sct-src-chip:hover { border-color: var(--ink-4); }
@@ -464,7 +464,7 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
 .rl-rule-match { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--ink-3); }
 .rl-rule-row { display: flex; align-items: center; gap: 6px; }
 .rl-rule-row select, .rl-rule-val {
-  height: 29px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--paper);
+  height: 29px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--paper);
   padding: 0 6px; color: var(--ink); font-size: 12px;
 }
 .rl-rule-field { width: 112px; flex: 0 0 auto; }
@@ -503,11 +503,14 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
 .rl-table th.n, .rl-table td.n { text-align: center; }
 .rl-table thead th { vertical-align: bottom; }
 .rl-table tbody tr { cursor: pointer; }
-.rl-table tbody tr:hover { background: #faf9f6; }
+.rl-table tbody tr:hover { background: transparent; }
+.rl-table tbody tr:hover > td { background: #faf9f6; }
+.rl-table tbody tr:hover > td:first-child { border-radius: var(--r-sm) 0 0 var(--r-sm); }
+.rl-table tbody tr:hover > td:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
 .rl-struct-cell { padding: 3px 4px !important; text-align: center; vertical-align: middle !important; }
 .rl-struct {
   width: 50px; height: 40px; display: inline-flex; align-items: center; justify-content: center;
-  padding: 1px; border: 0; border-radius: 4px; background: transparent; cursor: zoom-in;
+  padding: 1px; border: 0; border-radius: var(--r-xs); background: transparent; cursor: zoom-in;
 }
 .rl-struct:hover:not(:disabled) { background: #f2f0eb; }
 .rl-struct:disabled { cursor: default; opacity: 0.7; }
@@ -554,7 +557,7 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
 /* 状态：一个字符标记（✓ 已核对 / ? 待核对 / ! 查不到）——小尺寸下比圆点好认 */
 .rl-dot {
   flex: 0 0 auto;
-  width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; cursor: pointer;
+  width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--r-xs); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
   font-family: var(--mono); font-size: 14px; font-weight: 700; line-height: 1;
   background: transparent; color: #b8791a;      /* 待核对：橙 */
@@ -621,7 +624,7 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
   font-size: 10px;
   line-height: 17px;
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: #f4f2ee;
   color: var(--ink-2);
   white-space: nowrap;
@@ -630,7 +633,7 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
   height: 17px;
   padding: 0 6px;
   border: 1px solid var(--line-2);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: none;
   color: var(--ink-3);
   font-family: var(--mono);
@@ -814,7 +817,7 @@ body.is-pointer-dragging .list-cat-blank { display: flex; min-height: 40px; alig
 .sct-table .sct-cell.sct-yield-in {
   display: block; width: 4.2em; max-width: 100%; margin: 0 auto;
   text-align: center; font-family: var(--sct-serif); font-size: 14px; font-weight: 600;
-  color: var(--ink); line-height: inherit; padding: 1px 4px; border-radius: 4px;
+  color: var(--ink); line-height: inherit; padding: 1px 4px; border-radius: var(--r-xs);
 }
 .sct-table .sct-cell.sct-yield-in:hover { border-color: transparent; }
 .sct-table .sct-cell.sct-yield-in:focus { border-color: transparent; background: transparent; }

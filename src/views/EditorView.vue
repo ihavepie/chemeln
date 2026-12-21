@@ -586,6 +586,9 @@ async function lookupVarName(name0, { force = false, role = '', ph = '' } = {}) 
 }
 
 /** 变量行（连下标 / 算好的数一起给模板）；`isMol` = 这一槽是「试剂类」，才显示 MW / 当量 / mmol / 用量 */
+const varDrag = ref(null);
+const varDrop = ref(null);
+
 const varRows = computed(() => {
   const slots = condVars.value;
   // 只要有一槽是「试剂类」（配体 / 添加剂…），就保留 MW / 当量 / mmol / 用量 那几列；
@@ -1648,6 +1651,41 @@ function addCond() {
 }
 function removeCond(i) {
   conds.value.splice(i, 1);
+  notify();
+}
+
+/** 变量行的拖动排序：拖左端把手，松手后只改 conds 顺序（Entry 序号、结果都跟着走） */
+function onVarDragStart(ev, i) {
+  if (exp.value?.locked || varDrag.value !== null) return;
+  varDrag.value = i;
+  ev.dataTransfer.effectAllowed = 'move';
+  ev.dataTransfer.setData('text/plain', String(i));
+}
+function onVarDragOver(ev, i) {
+  if (varDrag.value === null) return;
+  ev.preventDefault();
+  ev.dataTransfer.dropEffect = 'move';
+  const r = ev.currentTarget.getBoundingClientRect();
+  varDrop.value = { i, before: ev.clientY < r.top + r.height / 2 };
+}
+function onVarDragEnd() {
+  varDrag.value = null;
+  varDrop.value = null;
+}
+function onVarDrop(ev) {
+  if (varDrag.value === null) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const from = varDrag.value;
+  const mark = varDrop.value;
+  varDrag.value = null;
+  varDrop.value = null;
+  if (!mark) return;
+  const [moved] = conds.value.splice(from, 1);
+  let ins = mark.i;
+  if (from < mark.i) ins -= 1;
+  if (!mark.before) ins += 1;
+  conds.value.splice(Math.max(0, Math.min(conds.value.length, ins)), 0, moved);
   notify();
 }
 
@@ -3513,8 +3551,28 @@ const previewMeta = computed(() => ({
                      字段类 = grip + 合并 7 格 + ×。多一格整张表就会多出一条空列，
                      页面上表现为一块空白的「框」（踩过）。
                      **序号不再单独占一格**：Entry 1 贴着名字框，名字框能往左挪（用户：「积压一点 entry」）。 -->
-                <tr v-for="row in varRows" :key="`v${row.i}`" class="rt-var">
-                  <td class="grip-cell" />
+                <tr
+                  v-for="row in varRows"
+                  :key="`v${row.i}`"
+                  class="rt-var"
+                  :class="{
+                    'is-dragging': varDrag === row.i,
+                    'is-drop-before': varDrop && varDrop.i === row.i && varDrop.before,
+                    'is-drop-after': varDrop && varDrop.i === row.i && !varDrop.before,
+                  }"
+                  @dragover="onVarDragOver($event, row.i)"
+                  @drop="onVarDrop"
+                >
+                  <td class="grip-cell">
+                    <span
+                      v-if="!exp.locked"
+                      class="grip"
+                      draggable="true"
+                      title="拖动调整变量顺序"
+                      @dragstart="onVarDragStart($event, row.i)"
+                      @dragend="onVarDragEnd"
+                    >⠿</span>
+                  </td>
                   <td class="var-idx-cell">
                     <!-- 有变量时 Entry 的名字可以自己写（存在 c.label）；空着显示「Entry N」。
                          输入框的值直接是「Entry N」（打印才印得出来），敲成默认写法就按空存。 -->

@@ -103,7 +103,7 @@
 .phone-struct {
   margin: 16px 0;
   border: 1px solid var(--line-2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--paper);
   padding: 10px;
   display: flex;
@@ -150,7 +150,7 @@
 .phone-spectra img {
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--paper);
 }
 .phone-spectra figcaption { font-size: 10px; color: var(--ink-4); margin-top: 4px; }
@@ -730,7 +730,7 @@
 body.cat-dragging .tree-group {
   outline: 1px dashed var(--line-2);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
 }
 body.cat-dragging .tree-group.is-drop-live {
   outline: 1.5px solid var(--accent);
@@ -782,7 +782,7 @@ body.cat-dragging .tree-group { transition: background 120ms var(--ease), outlin
   margin-left: 2px;
   padding: 1px 7px 1px 5px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--ink-4);
   font-size: 10.5px;
@@ -823,7 +823,7 @@ body.cat-dragging .tree-group { transition: background 120ms var(--ease), outlin
   letter-spacing: 0.02em;
   color: var(--accent-ink);
   background: #f7f0ea;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   padding: 0 8px;
   line-height: 15px;
   transform: translateY(-1px);

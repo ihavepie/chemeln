@@ -1,3 +1,11 @@
+## 2026-12-21 变量行拖动排序 + 右键安全三角 + 圆角 token + anime 微动效
+
+- 变量表：每行左端有拖动把手（`⠿`，锁定隐藏），HTML5 drag 松手前后半格决定插到上方/下方；只改 `conds` 数组顺序，Entry 默认序号 / 结果都跟着走，`notify()` 存盘。落点用 `.is-drop-before/after` 顶部/底部一条强调色线；拖动中行淡到 0.35。已验证把首行拖到第 3 行下方后标签变 `Entry 1 | Entry 2 | 原首行 | …`，API 里的 conds_json 已按新序存。
+- 右键子菜单：加 `lib/safetriangle.js` 的 `insideTriangle`（带单测）。`ContextMenu` 现在记住进子项时的指针，离开主菜单时：指针在「顶点→子菜单靠菜单这条边」的三角里就不收；移到三角外才 130ms 后收；划过别的行不再把子菜单切掉。另补键盘 → 打开子菜单、← 关掉并回父项；↑↓ 只在当前层移动（之前会冲进子菜单）。
+- 圆角：`:root` 加 `--r-xs 4 / --r-sm 6 / --r 8 / --r-lg 12 / --r-pill 999`，把全站 `border-radius` 的 4 / 6 / 999px 字面值换成 token（视觉不变）；试剂库行 hover 底色改铺在首尾 td 上并给首尾 6px 圆角（行长条不再直角截断）。没做 squircle —— 这台 WKWebView 的 `CSS.supports('corner-shape','squircle')` 是 false。
+- anime.js：装 `animejs@5.1.0`，只在试剂库「单个核对成功」后 **dynamic import** 调 `animate`，给对应行 `backgroundColor` 950ms 轻闪；`prefers-reduced-motion: reduce` 跳过，失败吞掉。实测点 dioxane 的 ✓ 后 5.16s 回来行背景为 `rgba(214,236,222,.894)` 再淡出。
+- 验证：`check` 108 / `check:types` 0 / build 过；隔离副本 + WKWebView 跑拖动、拖后存盘、安全三角（stayInCone true / closedOutside true）、键盘 →←、anime 闪。`check:pages --id 400` 受记录后来改过影响：980→1062 第 1 页，没 update 基线。
+
 ## 2026-12-21 变量表 Enter = 下一行同一列
 
 - `EditorView.onVarKeydown` 的 Enter：先 `blur()` 提交本格（触发 change / 当量规整），等 `nextTick` 后在 `tr.rt-var` 的下一行找同一个 `cellIndex` 的第 `sub` 个可见输入框并聚焦；下一行这格没有输入框（比如 MW 已算出来）就继续往下找，到最后一行只提交退出。多槽时按格内第几个输入框对位。

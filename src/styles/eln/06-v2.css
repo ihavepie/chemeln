@@ -790,7 +790,7 @@
   align-items: center;
   justify-content: center;
   background: #fcfcfb;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   overflow: hidden;
 }
 
@@ -865,7 +865,7 @@
   align-items: center;
   justify-content: center;
   background: #fcfcfb;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   overflow: hidden;
 }
 
@@ -888,7 +888,7 @@
   border: 1px solid var(--line-2);
   background: var(--paper);
   color: var(--ink-3);
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   display: flex;
   padding: 1px;
   cursor: pointer;
@@ -916,7 +916,7 @@
   background: none;
   padding: 1px 4px;
   margin-right: -4px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   font-family: var(--sans);
   font-size: 10px;
   line-height: 1.6;
@@ -1184,7 +1184,7 @@ select,
   padding: 8px 8px 0;
   background: var(--canvas, #f5f4f1);
   border: 1px solid var(--line-2);
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   cursor: pointer;
   align-self: flex-start;
 }
@@ -1273,7 +1273,7 @@ select,
   max-height: 240px;
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
 }
 
 .lb-item {
@@ -1455,7 +1455,7 @@ select,
   color: var(--accent);
   background: #fff;
   border: 1px solid var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   padding: 1px 7px;
   pointer-events: none;
 }
@@ -1479,7 +1479,7 @@ select,
   color: var(--accent);
   background: #fff;
   border: 1px solid var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   padding: 1px 6px;
   pointer-events: none;
 }
@@ -1497,7 +1497,7 @@ select,
   gap: 6px;
   padding: 7px 11px 7px 9px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--paper);
   font-family: var(--sans);
   font-size: 12px;

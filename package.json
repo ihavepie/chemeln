@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
+    "animejs": "^5.1.0",
     "element-plus": "^2.8.8",
     "indigo-ketcher": "^1.46.0",
     "openchemlib": "^9.25.1",
