@@ -606,8 +606,8 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
    （以前 9px 高 14px，又小又难点，用户说像小字）。 */
 .rl-name-top { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .rl-nm { display: block; font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; }
-.rl-actual { display: block; margin-top: 2px; font-size: 10.5px; line-height: 1.4; color: var(--ink-3); overflow-wrap: anywhere; }
-.rl-actual .mono { margin-left: 8px; font-family: var(--mono); font-size: 9.5px; color: var(--ink-4); }
+.rl-alias { font-weight: 600; overflow-wrap: anywhere; }
+.rl-cas { font-size: 11px; color: var(--ink-3); overflow-wrap: anywhere; }
 .rl-vars { display: inline-flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
 .rl-var,
 .lib-var {

@@ -19,14 +19,16 @@ const customSites = ref([]);
 
 /** 表格列宽（拖表头右边界，宽度存 uiprefs 的 colw:reagents） */
 const COLDEFS = [
-  { key: 'name', label: '试剂', w: 300 },
+  { key: 'full_name', label: '实际名字', w: 200 },
+  { key: 'name', label: '别名（简写）', w: 110 },
+  { key: 'cas', label: 'CAS', w: 100 },
   { key: 'role', label: '角色', w: 92 },
   { key: 'mw', label: '分子量', w: 70 },
-  { key: 'dens', label: '密度 / 浓度', w: 108 },
-  { key: 'per', label: '1 mmol 折算', w: 104 },
-  { key: 'used', label: '次数', w: 48 },
-  { key: 'live', label: '在用', w: 48 },
-  { key: 'when', label: '最近使用', w: 110 },
+  { key: 'dens', label: '密度 / 浓度', w: 100 },
+  { key: 'per', label: '1 mmol 折算', w: 96 },
+  { key: 'used', label: '次数', w: 44 },
+  { key: 'live', label: '在用', w: 44 },
+  { key: 'when', label: '最近使用', w: 96 },
   { key: 'more', label: '', w: 26 },
 ];
 const { tableEl, start: startResize, colStyle } = useColResize(
@@ -113,7 +115,7 @@ function openUrl(href) {
  */
 function rowMenu(ev, it) {
   const base = [
-    { key: 'rename', label: '改显示名（简写）' },
+    { key: 'rename', label: '改别名（简写）' },
     { key: 'fullname', label: '改实际名字' },
     { key: 'cas', label: '改 CAS 号' },
     { key: 'del', label: '删除', danger: true },
@@ -168,6 +170,36 @@ async function editMeta(it, field) {
   } catch (e) {
     toast(e.message || '没存上', 'err');
   }
+}
+
+const FIELD_LABEL = { full_name: '实际名字', name: '别名（简写）', cas: 'CAS' };
+async function copyField(it, field) {
+  const v = String(it[field] || '').trim();
+  if (!v) return;
+  try {
+    await navigator.clipboard.writeText(v);
+    toast(`已复制「${v}」`, 'ok', 1600);
+  } catch {
+    toast('复制不了（浏览器没给权限）', 'warn');
+  }
+}
+
+/** 右键这三个字段时，只给这个字段的「改 / 复制」，别把整排菜单摊在一起。 */
+function fieldMenu(ev, it, field) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  const label = FIELD_LABEL[field] || field;
+  openCtxMenu(
+    ev,
+    [
+      { key: 'edit', label: `改${label}` },
+      { key: 'copy', label: `复制${label}`, disabled: !String(it[field] || '').trim() },
+    ],
+    (key) => {
+      if (key === 'edit') return field === 'name' ? renameEntry(it) : editMeta(it, field);
+      if (key === 'copy') return copyField(it, field);
+    }
+  );
 }
 
 /** 本页的空白处右键：试剂库自己的那几件事，其余交给通用菜单 */
@@ -522,7 +554,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                 v-for="c in COLDEFS"
                 :key="c.key"
                 :data-col="c.key"
-                :class="['name', 'role'].includes(c.key) ? '' : 'n'"
+                :class="['full_name', 'name', 'cas', 'role'].includes(c.key) ? '' : 'n'"
               >
                 {{ c.label }}
                 <span class="col-grip" :title="'拖动改「' + (c.label || '操作') + '」的列宽'" @mousedown="startResize($event, c.key)" />
@@ -530,8 +562,8 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
             </tr>
           </thead>
           <tbody>
-            <tr v-for="it in shown" :key="it.name" @click="copyName(it)" :title="`点一下复制「${it.name}」`">
-              <td class="rl-name">
+            <tr v-for="it in shown" :key="it.name" @click="copyName(it)" :title="`点一下复制「${it.name}」`" @contextmenu.stop.prevent="rowMenu($event, it)">
+              <td class="rl-name" @contextmenu.stop.prevent="fieldMenu($event, it, 'full_name')">
                 <span class="rl-name-top">
                   <button
                     type="button"
@@ -546,7 +578,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                     :title="checking === it.name ? '查询中…' : it.checkState === 'miss' ? '查不到（三个库都没有）：点一下重查' : it.checkedAt ? '已核对：点一下重查' : '待核对：点一下按 PubChem / OPSIN 查'"
                     @click.stop="verify(it)"
                   >{{ it.checkState === 'miss' ? '!' : it.checkedAt ? '✓' : '?' }}</button>
-                  <span class="rl-nm">{{ it.name }}</span>
+                  <span class="rl-nm">{{ it.full_name || '—' }}</span>
                   <button
                     v-if="it.checkState === 'miss'"
                     type="button"
@@ -568,10 +600,6 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                     >{{ l.label }}</a>
                   </span>
                 </span>
-                <span v-if="it.full_name || it.cas" class="rl-actual">
-                  <span v-if="it.full_name">{{ it.full_name }}</span>
-                  <span v-if="it.cas" class="mono">CAS {{ it.cas }}</span>
-                </span>
                 <!-- 同一个试剂用过的当量（一条记录填一条，这里按试剂归拢） -->
                 <span v-if="it.variants && it.variants.length" class="rl-vars">
                   <span
@@ -586,6 +614,8 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                   </span>
                 </span>
               </td>
+              <td class="rl-alias" @contextmenu.stop.prevent="fieldMenu($event, it, 'name')">{{ it.name || '—' }}</td>
+              <td class="rl-cas mono" @contextmenu.stop.prevent="fieldMenu($event, it, 'cas')">{{ it.cas || '—' }}</td>
               <td class="rl-role">
                 <span class="rl-role-txt" :data-tone="roleTone(it.role)" :title="it.role || ''">{{ ROLE_EN[it.role] || it.role || '—' }}</span>
                 <button
