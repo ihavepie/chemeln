@@ -7,6 +7,8 @@ import Icon from './Icon.vue';
 import { store, loadBoot, loadList, setProject, addProject, createCompound } from '../store.js';
 import { api } from '../api.js';
 import { prompt, toast } from '../lib/feedback.js';
+import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
+import { copyText } from '../lib/rowmenu.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -41,6 +43,25 @@ const active = computed(() => {
 
 /** 现在是不是在化合物那一侧（库或某个化合物页）——决定大按钮建什么 */
 const onCompounds = computed(() => active.value === 'compounds');
+
+/** 左侧导航每一项自己的右键：打开 / 新标签页打开 / 复制链接（不是通用页面菜单） */
+function navMenu(ev, it) {
+  const url = `${window.location.origin}/#${it.to}`;
+  openCtxMenu(
+    ev,
+    [
+      { key: 'open', label: `打开「${it.label}」`, icon: it.ic, disabled: active.value === it.key },
+      { key: 'newtab', label: '在新标签页打开', icon: 'file' },
+      CTX_SEP,
+      { key: 'copy', label: '复制链接', icon: 'copy' },
+    ],
+    (key) => {
+      if (key === 'open') router.push(it.to);
+      else if (key === 'newtab') window.open(url, '_blank');
+      else if (key === 'copy') void copyText(url, '链接');
+    }
+  );
+}
 
 /* ------------------------------------------------------------ 课题切换 */
 
@@ -197,6 +218,7 @@ async function newCompound() {
         class="nav-item"
         :aria-current="active === it.key ? 'true' : 'false'"
         @click="router.push(it.to)"
+        @contextmenu="navMenu($event, it)"
       >
         <Icon :name="it.ic" :size="15" />
         <span class="label">{{ it.label }}</span>

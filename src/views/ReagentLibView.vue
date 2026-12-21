@@ -14,7 +14,7 @@ import { useColResize } from '../lib/colresize.js';
 import { uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
 import { LOOKUP_SITES, nameInfo } from '../lib/lookup.js';
 import { ctxMenu, openCtxMenu, CTX_SEP } from '../lib/ctxmenu.js';
-import { setPageMenu } from '../lib/pagemenu.js';
+import { keepNativeMenu, setPageMenu } from '../lib/pagemenu.js';
 import { onBeforeUnmount, reactive } from 'vue';
 import { router } from '../router.js';
 
@@ -435,17 +435,22 @@ async function saveCat() {
     toast(e.message || '没存上', 'err');
   }
 }
-async function deleteCat() {
-  if (!catDraft.id) return;
-  const okd = await confirm({ title: `删除分类「${catDraft.name}」？`, body: '只删分类规则，不改任何试剂。', danger: true, confirmText: '删除' });
+async function removeReagentCat(c) {
+  if (!c?.id) return;
+  const okd = await confirm({ title: `删除分类「${c.name}」？`, body: '只删分类规则，不改任何试剂。', danger: true, confirmText: '删除' });
   if (!okd) return;
   try {
-    cats.value = await api.saveReagentCats(cats.value.filter((c) => c.id !== catDraft.id));
-    if (activeCat.value === catDraft.id) activeCat.value = 'all';
-    catOpen.value = false;
+    cats.value = await api.saveReagentCats(cats.value.filter((x) => x.id !== c.id));
+    if (activeCat.value === c.id) activeCat.value = 'all';
+    if (catDraft.id === c.id) catOpen.value = false;
+    toast('已删除分类', 'ok', 1800);
   } catch (e) {
     toast(e.message || '没删成', 'err');
   }
+}
+async function deleteCat() {
+  if (!catDraft.id) return;
+  await removeReagentCat({ id: catDraft.id, name: catDraft.name });
 }
 async function loadCats() {
   try {
@@ -453,6 +458,69 @@ async function loadCats() {
   } catch {
     cats.value = [];
   }
+}
+
+/**
+ * 试剂库分类侧栏每一项自己的右键菜单：全部 / 未分类 / 自定义分类。
+ * 「全部」和「未分类」只是筛选桶（没有编辑 / 删除），自定义分类多出编辑规则和删除。
+ * 不挂这个的话，事件会冒泡到页面菜单，变成「刷新试剂库 / 全部核对」那一套，对着一个分类并不对症。
+ */
+function reagentCatMenu(ev, kind, c = null) {
+  if (keepNativeMenu(ev)) return;
+  /** @type {any[]} */
+  const items = [];
+  if (kind === 'all') {
+    items.push(
+      { key: 'show', label: '查看全部试剂', icon: 'search', disabled: activeCat.value === 'all' },
+      { key: 'refresh', label: '刷新试剂库', icon: 'down' },
+      { key: 'verify', label: pendingCount.value ? `全部核对（${pendingCount.value}）` : '全部核对', icon: 'check' },
+      CTX_SEP,
+      { key: 'newcat', label: '新建分类…', icon: 'plus' }
+    );
+  } else if (kind === 'none') {
+    items.push(
+      { key: 'show', label: '只看未分类', icon: 'search', disabled: activeCat.value === 'none' },
+      { key: 'newcat', label: '新建分类…', icon: 'plus' },
+      { key: 'refresh', label: '刷新试剂库', icon: 'down' }
+    );
+  } else {
+    items.push(
+      { key: 'show', label: activeCat.value === c.id ? '显示全部' : `只看「${c.name}」`, icon: 'search' },
+      { key: 'edit', label: '编辑分类规则…', icon: 'edit' },
+      { key: 'newcat', label: '新建分类…', icon: 'plus' },
+      CTX_SEP,
+      { key: 'delete', label: '删除分类…', icon: 'trash', danger: true }
+    );
+  }
+  openCtxMenu(ev, items, async (key) => {
+    if (key === 'show') activeCat.value = kind === 'all' ? 'all' : kind === 'none' ? 'none' : activeCat.value === c.id ? 'all' : c.id;
+    else if (key === 'edit') openEditCat(c);
+    else if (key === 'newcat') openNewCat();
+    else if (key === 'delete') await removeReagentCat(c);
+    else if (key === 'refresh') await load();
+    else if (key === 'verify') await verifyAll();
+  });
+}
+
+/** 分类侧栏空白处（标题 / 搜索框以外的缝）的右键：只给侧栏这几件事 */
+function reagentSideMenu(ev) {
+  if (keepNativeMenu(ev)) return;
+  if (ev.target?.closest?.('.side-pane-row')) return;
+  openCtxMenu(
+    ev,
+    [
+      { key: 'newcat', label: '新建分类…', icon: 'plus' },
+      { key: 'refresh', label: '刷新试剂库', icon: 'down' },
+      { key: 'verify', label: pendingCount.value ? `全部核对（${pendingCount.value}）` : '全部核对', icon: 'check' },
+      { key: 'sites', label: '检索站点…', icon: 'search' },
+    ],
+    async (key) => {
+      if (key === 'newcat') openNewCat();
+      else if (key === 'refresh') await load();
+      else if (key === 'verify') await verifyAll();
+      else if (key === 'sites') await openSites();
+    }
+  );
 }
 
 const shown = computed(() => {
@@ -697,14 +765,14 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
 
 <template>
   <div class="panes rl-panes">
-    <SidePane class="rl-cat-pane" aria-label="分类">
+    <SidePane class="rl-cat-pane" aria-label="分类" @contextmenu="reagentSideMenu">
       <template #head>
         <div class="searchrow">
           <SearchBox v-model="q" placeholder="搜试剂名 / CAS / 角色…" />
           <AppButton variant="ghost" title="新建分类规则" @click="openNewCat">＋ 新建</AppButton>
         </div>
       </template>
-      <SidePaneItem label="全部" :count="items.length" :active="activeCat === 'all'" @select="activeCat = 'all'" />
+      <SidePaneItem label="全部" :count="items.length" :active="activeCat === 'all'" @select="activeCat = 'all'" @contextmenu="reagentCatMenu($event, 'all')" />
       <SidePaneItem
         v-for="c in cats"
         :key="c.id"
@@ -714,8 +782,9 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
         editable
         @select="toggleCat(c.id)"
         @edit="openEditCat(c)"
+        @contextmenu="reagentCatMenu($event, 'cat', c)"
       />
-      <SidePaneItem label="未分类" :count="uncategorizedCount" :active="activeCat === 'none'" @select="toggleCat('none')" />
+      <SidePaneItem label="未分类" :count="uncategorizedCount" :active="activeCat === 'none'" @select="toggleCat('none')" @contextmenu="reagentCatMenu($event, 'none')" />
     </SidePane>
     <div class="single rl-single">
       <div class="inner">

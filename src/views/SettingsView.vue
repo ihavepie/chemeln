@@ -5,7 +5,7 @@ import Icon from '../components/Icon.vue';
 import SearchBox from '../components/SearchBox.vue';
 import AppModal from '../components/AppModal.vue';
 import { api } from '../api.js';
-import { openCtxMenu } from '../lib/ctxmenu.js';
+import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
 import { peekPrefs, setPeekPref, PEEK_LABELS } from '../lib/peek.js';
 import {
   sheetPrefs,
@@ -662,6 +662,68 @@ function jumpTo(anchor) {
 
 const q = ref('');
 const modLabel = (key) => (SET_MODS.find((m) => m.key === key) || {}).label || '';
+/** 设置页左侧模块 / 子项自己的右键菜单：打开模块、展开或收起子项、跳到子节 */
+function openModule(key) {
+  if (mod.value !== key) {
+    mod.value = key;
+    uiSetIfChanged('setMod', key);
+  }
+  setOpen(key, true);
+}
+function moduleMenu(ev, m) {
+  openCtxMenu(
+    ev,
+    [
+      { key: 'open', label: `打开「${m.label}」`, icon: 'file', disabled: mod.value === m.key && isOpen(m.key) },
+      ...(SET_SUBS[m.key]
+        ? [{ key: 'toggle', label: isOpen(m.key) ? '收起子功能' : '展开子功能', icon: 'chevron' }]
+        : []),
+    ],
+    (key) => {
+      if (key === 'open') openModule(m.key);
+      else if (key === 'toggle') setOpen(m.key, !isOpen(m.key));
+    }
+  );
+}
+async function openSub(m, sb) {
+  openModule(m.key);
+  await nextTick();
+  jumpTo(sb.anchor);
+}
+function subMenu(ev, m, sb) {
+  openCtxMenu(ev, [{ key: 'open', label: `打开「${sb.label}」`, icon: 'file' }], () => openSub(m, sb));
+}
+
+/**
+ * 分类树课题组头的右键菜单：设为新建目标 / 直接在这个课题里新建分类 / 课题改名、编号前缀、删除。
+ * 共用课题（name = ''）没有改名、前缀、删除可做。
+ */
+function treeHeadMenu(ev, name, info = null) {
+  const shared = name === '';
+  /** @type {any[]} */
+  const items = [
+    { key: 'target', label: shared ? '设为「共用课题」新建目标' : `设为「${name}」新建目标`, icon: 'check', disabled: isTarget(name) },
+    { key: 'new-exp-cat', label: '新建实验分类…', icon: 'plus' },
+    { key: 'new-cmp-cat', label: '新建化合物分类…', icon: 'plus' },
+  ];
+  if (info) {
+    items.push(
+      CTX_SEP,
+      { key: 'rename', label: '重命名课题…', icon: 'edit' },
+      { key: 'prefix', label: '编号前缀…', icon: 'hash' },
+      { key: 'delete', label: '删除课题…', icon: 'trash', danger: true }
+    );
+  }
+  openCtxMenu(ev, items, async (key) => {
+    if (key === 'target') catTarget.value = shared ? '' : name;
+    else if (key === 'new-exp-cat') { catTarget.value = shared ? '' : name; await newCategory('experiment'); }
+    else if (key === 'new-cmp-cat') { catTarget.value = shared ? '' : name; await newCategory('compound'); }
+    else if (key === 'rename') await renameProject(info);
+    else if (key === 'prefix') await editProjectPrefix(info);
+    else if (key === 'delete') await removeProject(info);
+  });
+}
+
 const hits = computed(() => {
   const k = q.value.trim().toLowerCase();
   if (!k) return [];
@@ -916,6 +978,7 @@ function setScrollSwitch(v) {
               :aria-current="mod === m.key ? 'page' : undefined"
               :aria-expanded="SET_SUBS[m.key] ? String(isOpen(m.key)) : undefined"
               @click="pickMod(m.key)"
+              @contextmenu="moduleMenu($event, m)"
             >
               <span class="set-mod-n">{{ m.n }}</span>
               <span class="set-mod-l">{{ m.label }}</span>
@@ -938,6 +1001,7 @@ function setScrollSwitch(v) {
                 class="set-sub"
                 :tabindex="isOpen(m.key) ? 0 : -1"
                 @click="jumpTo(sb.anchor)"
+                @contextmenu="subMenu($event, m, sb)"
               >
                 {{ sb.label }}
               </button>
@@ -1116,7 +1180,7 @@ function setScrollSwitch(v) {
           @dragleave="onHeadDragLeave($event, '')"
           @drop.prevent="onCatDrop('')"
         >
-          <div class="tree-head" :class="{ 'is-pickable': true, 'is-target': isTarget('') }" @click="catTarget = ''">
+          <div class="tree-head" :class="{ 'is-pickable': true, 'is-target': isTarget('') }" @click="catTarget = ''" @contextmenu="treeHeadMenu($event, '')">
             <span class="tree-name">共用课题</span>
             <span v-if="isTarget('')" class="tree-tag is-fill">新建到此</span>
             <span class="tree-meta mono">{{ sharedCounts.exp }} 条 · {{ sharedCounts.cmp }} 个</span>
@@ -1177,7 +1241,7 @@ function setScrollSwitch(v) {
           @dragleave="onHeadDragLeave($event, gp.name)"
           @drop.prevent="onCatDrop(gp.name)"
         >
-          <div class="tree-head" :class="{ 'is-pickable': true, 'is-target': isTarget(gp.name) }" @click="catTarget = gp.name">
+          <div class="tree-head" :class="{ 'is-pickable': true, 'is-target': isTarget(gp.name) }" @click="catTarget = gp.name" @contextmenu="treeHeadMenu($event, gp.name, gp.info)">
             <span class="tree-name">{{ gp.name }}</span>
             <span v-if="isCurrentProject(gp.name)" class="tree-tag">当前</span>
             <span v-if="isTarget(gp.name)" class="tree-tag is-fill">新建到此</span>

@@ -16,6 +16,9 @@ import { screeningSections, condModel } from '../lib/sctfields.js';
 import { schemeParts } from '../lib/expScheme.js';
 import { sheetSchemeFmt } from '../lib/sheetprefs.js';
 import { uiGet } from '../lib/uiprefs.js';
+import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
+import { keepNativeMenu } from '../lib/pagemenu.js';
+import { compoundMenu, copyText, experimentMenu } from '../lib/rowmenu.js';
 
 /** 截图用的样式：跟纸上一样，但**不带** body 那个 0.7498 缩放 */
 const SNAP_CSS = `html, body { margin: 0; padding: 0; background: #fff; }\n${BOARD_CSS}`;
@@ -490,6 +493,37 @@ async function deleteScene() {
   } catch (e) {
     toast(e.message || '删不掉', 'err');
   }
+}
+
+/** 素材栏里筛选表那一类的右键（实验 / 化合物直接用记录菜单） */
+function screeningMaterialMenu(ev, s) {
+  openCtxMenu(
+    ev,
+    [
+      { key: 'open', label: '打开这张筛选表', icon: 'file' },
+      { key: 'copy', label: '复制标题', icon: 'copy', hint: s.title || '' },
+    ],
+    (key) => {
+      if (key === 'open') router.push(`/s/${s.id}`);
+      else if (key === 'copy') void copyText(s.title || '', '标题');
+    }
+  );
+}
+/** 素材栏空白处的右键：刷新素材 / 收起素材栏（不让它落回通用页面菜单） */
+function drawerMenu(ev) {
+  if (keepNativeMenu(ev)) return;
+  if (ev.target?.closest?.('.bd-rec')) return;
+  openCtxMenu(
+    ev,
+    [
+      { key: 'reload', label: '刷新素材', icon: 'down' },
+      { key: 'collapse', label: '收起素材栏', icon: 'arrow-left' },
+    ],
+    async (key) => {
+      if (key === 'reload') await loadDrawer();
+      else if (key === 'collapse') toggleDrawer();
+    }
+  );
 }
 
 /* ---------------- 左侧素材栏：单击选中，多选后拖到画布 ----------------
@@ -1473,7 +1507,7 @@ load();
 <template>
   <div class="single bv2">
     <!-- 素材：点一个块 / 一张板就放到纸上（表格类是 3 倍像素的图，其它是原生对象） -->
-    <aside class="board-drawer bv2-drawer" :class="{ 'is-closed': !drawerOpen }" @mouseleave="unpeek" @mousedown="onDrawerMouseDown" @click.capture="onDrawerClickCapture">
+    <aside class="board-drawer bv2-drawer" :class="{ 'is-closed': !drawerOpen }" @mouseleave="unpeek" @mousedown="onDrawerMouseDown" @click.capture="onDrawerClickCapture" @contextmenu="drawerMenu">
       <div class="board-drawer-top">
         <div class="board-drawer-t">
           素材<span class="board-drawer-n">{{ matCountText }}</span>
@@ -1516,7 +1550,7 @@ load();
             <span class="bd-sec-name">{{ sec.name }}</span>
             <span class="bd-sec-n">{{ sec.rows.length }}</span>
           </div>
-          <div v-for="e in sec.rows" :key="e.id" class="bd-rec">
+          <div v-for="e in sec.rows" :key="e.id" class="bd-rec" @contextmenu="experimentMenu($event, e, router)">
           <div class="bd-rec-head">
             <span class="mono">{{ e.code }}</span>
             <span v-if="e.status" class="tag" :class="STATUS_TONE[e.status]" style="font-size: 9px; padding: 0 5px">{{ e.status }}</span>
@@ -1568,7 +1602,7 @@ load();
             <span class="bd-sec-name">{{ sec.name }}</span>
             <span class="bd-sec-n">{{ sec.rows.length }}</span>
           </div>
-          <div v-for="c in sec.rows" :key="`cmp:${c.id}`" class="bd-rec bd-cmp">
+          <div v-for="c in sec.rows" :key="`cmp:${c.id}`" class="bd-rec bd-cmp" @contextmenu="compoundMenu($event, c, router)">
             <div class="bd-cmp-top">
               <div class="bd-cmp-fig">
                 <img v-if="c.structure_id" :src="`/api/compound-files/${c.structure_id}`" alt="" loading="lazy" />
@@ -1606,7 +1640,7 @@ load();
         </template>
 
         <template v-else>
-          <div v-for="s in shownScr" :key="`scr:${s.id}`" class="bd-rec bd-scr">
+          <div v-for="s in shownScr" :key="`scr:${s.id}`" class="bd-rec bd-scr" @contextmenu="screeningMaterialMenu($event, s)">
             <div class="bd-rec-head">
               <span class="bd-scr-t">{{ s.title || '未命名条件筛选' }}</span>
               <span class="bd-rec-date">{{ s.entryCount }} 条 · {{ s.varCount }} 列</span>
