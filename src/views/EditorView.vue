@@ -46,7 +46,7 @@ import { onUiMerged, uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
 import { composeChainSvg } from '../lib/scheme.js';
 import { styleSig } from '../lib/style.js';
 import { analyzeSmiles, svgToFile } from '../lib/chem.js';
-import { chemicalBookUrl, nameInfo, pubchemUrl } from '../lib/lookup.js';
+import { chemicalBookUrl, isCasLike, nameInfo, pubchemUrl } from '../lib/lookup.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -548,12 +548,12 @@ function varLookTitle(name) {
   return '按名字去库里查分子量；查到会记进试剂库，下次打这个名字就自动带出来';
 }
 
-async function lookupVarName(name0, { force = false, role = '' } = {}) {
+async function lookupVarName(name0, { force = false, role = '', ph = '' } = {}) {
   const name = String(name0 || '').trim();
   if (!name) return;
   const key = name.toLowerCase();
   if (varLook[key] === 'busy') return;
-  if (!force && mwOfName(name) != null) {
+  if (!force && !isCasLike(name) && mwOfName(name) != null) {
     varLook[key] = 'ok';
     return;
   }
@@ -563,6 +563,17 @@ async function lookupVarName(name0, { force = false, role = '' } = {}) {
     varLook[key] = r && r.ok ? 'ok' : r && r.state === 'error' ? 'err' : 'miss';
     if (r && r.ok) {
       await loadBoot();          // 试剂库多了这一条，bootstrap 里那份字典要重读
+      // 输入的是 CAS → 用查到的别名（不是 CAS）替换这一格；只在值没被用户改掉时替换
+      if (ph && isCasLike(name) && r.display_name) {
+        const alias = String(r.display_name).trim();
+        if (alias && alias.toLowerCase() !== key) {
+          for (const c of conds.value) {
+            if (String(c.vars?.[ph] || '').trim().toLowerCase() === key) {
+              c.vars[ph] = alias;
+            }
+          }
+        }
+      }
       notify();
     }
   } catch (e) {
@@ -791,9 +802,9 @@ watch(
       for (const one of list) {
         const [ph, val] = String(one).split('\u0000');
         if (String(val || '').trim().length < 2) continue;
-        if (mwOfName(val) != null) continue;
+        if (!isCasLike(val) && mwOfName(val) != null) continue;
         const slot = condVars.value.find((v) => v.ph === ph);
-        void lookupVarName(val, { role: slot ? slot.role : '' });
+        void lookupVarName(val, { role: slot ? slot.role : '', ph });
       }
     }, 900);
   }

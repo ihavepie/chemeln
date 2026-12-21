@@ -7,7 +7,7 @@
  * 点一条 / 回车就填进去；↑↓ 选、Esc 收起。之前有一轮把候选菜单删成光板输入框，是误删，这里改回来。
  * 看结构仍是**双击名字格**（`EditorView.openVarCard` 出 `.cmp-pop` 那张卡）——跟投料表一个规矩。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { compoundDict, reagentDict } from '../store.js';
 import { markPopupOpen, ignoreOutsideClick } from '../lib/popguard.js';
 
@@ -80,6 +80,16 @@ function onFocus() {
 function onBlur() {
   open.value = false;
 }
+
+// 父组件替我们把 CAS 换成了别名时，清掉候选菜单里旧的查询词，别还挂着一串对不上的候选
+watch(() => props.modelValue, (v) => {
+  const next = String(v || '');
+  if (norm(next) !== norm(q.value)) {
+    q.value = next;
+    hi.value = 0;
+    open.value = false;
+  }
+});
 
 function pick(it) {
   emit('update:modelValue', it.name || '');

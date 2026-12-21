@@ -785,6 +785,16 @@ async function lookupName(r, key0) {
     return;
   }
   r._miss = false;
+  if (isCasLike(key)) {
+    // CAS 不当别名：让服务端按 synonyms 查一个可读别名，并把试剂库里的实际名字 / CAS 一起补上
+    try {
+      const v = await api.reagentsVerify(key, false, r.role || '');
+      if (String(r.name || '').trim().toLowerCase() !== key.toLowerCase()) return;   // 等的时候又改了
+      if (v && v.ok && v.display_name) r.name = String(v.display_name).trim();
+    } catch {
+      /* 这一步没成也继续用 nameInfo 的 MW */
+    }
+  }
   let mw = num(info.mw);
   // OPSIN 只回 SMILES：拿它在本地算分子式 / MW（openchemlib，不用联网）
   if (mw === null && info.smiles) {
@@ -900,6 +910,10 @@ async function recheck(r) {
     return toast(`PubChem 里没有「${key}」：直接手填 MW，下次打这个名字就会自动带出来`, 'warn', 3600);
   }
   r._miss = false;
+  if (isCasLike(key) && info.display_name) {
+    const alias = String(info.display_name).trim();
+    if (alias && alias.toLowerCase() !== key) r.name = alias;
+  }
   const changed = [];
   if (num(info.mw) !== null) {
     r.mwText = Number(info.mw).toFixed(2);

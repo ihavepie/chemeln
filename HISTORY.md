@@ -1,3 +1,10 @@
+## 2026-12-21 输入 CAS 不再把 CAS 当别名：自动查常用别名和全名
+
+- `pubchemLookup` 从 synonyms 里取第一个可读同义词当 `alias`（剔掉 CAS / 分子式 / InChIKey / MFCD 等货号 / 全大写代码 / 带 ; 的系统名）；加 `aliasVer` 让老缓存重查一次。`/api/lookup` 也带回 `alias`。
+- `verifyReagent` 输入是 CAS 时：无条目就用这个别名当 `name` / key 建库（full_name=PubChem 全名，cas=输入）；旧行 name 是 CAS 就改名为别名，已同名的别名行存在时并入它并给旧 CAS key 记墓碑；字段、`reagent_uses`、`reagent_variant_uses` 一起迁移。
+- 变量格 watcher 传 `ph`：verify 成功后若 `display_name` 跟输入 CAS 不同，把这一格换成别名（同时 `CondCand` 监听 modelValue 清旧候选）；`ReagentTable.lookupName` / `recheck` 也把 CAS 的输入换成 display_name。
+- 验证副本：`/e/400` 变量格填 `106224-36-6`，约 1.5s 后变 `palladium(II) pivalate`；试剂库里 `name` 同、`full_name=bis(2,2-dimethylpropanoate);palladium(2+)`、`cas=106224-36-6`；重复再输 CAS 也回到别名且无 verify 循环。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 试剂库右键菜单：统一按整行
 
 - 去掉 `fieldMenu` / 逐列 `contextmenu`；只在 `<tr>` 上挂 `rowMenu`。右键实际名字 / 别名 / CAS / 角色任何一格，都是同一张行菜单（改别名 / 实际名字 / CAS、删除、外链、检索站点）。

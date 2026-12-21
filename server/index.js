@@ -5616,6 +5616,27 @@ const LAB_ALIAS = {
   pph3: 'triphenylphosphine',
 };
 
+/** Synonym 里挑一个能当显示别名的：不要 CAS、分子式、InChIKey、数据库货号；取最短的可读名。 */
+function pickPubchemAlias(synonyms, { name = '', formula = '', cas = [] } = {}) {
+  const full = str(name).replace(/\s+/g, ' ').trim().toLowerCase();
+  const f = str(formula).replace(/\s+/g, '').toLowerCase();
+  const nums = new Set((Array.isArray(cas) ? cas : []).map((x) => String(x).trim()));
+  const ok = [];
+  for (const raw of synonyms || []) {
+    const s = str(raw).replace(/\s+/g, ' ').trim();
+    if (!s || s.length > 42) continue;
+    if (nums.has(s) || casValid(s)) continue;
+    if (!/[a-z]/.test(s)) continue;                    // F540242 这种全大写货号不要
+    if (s.toLowerCase() === full) continue;
+    if (s.replace(/\s+/g, '').toLowerCase() === f) continue;
+    if (/^[A-Za-z]{14}-[A-Za-z]{10}-[A-Za-z]$/.test(s)) continue;
+    if (/^(?:MFCD|NSC|AKOS|SCHEMBL|DTX|CHEMBL|UNII|EN\d|HY-|SY\d|AS-|BP-|FT\d|SC\d|EINECS|RefChem)/i.test(s)) continue;
+    if (/\b(?:per\s*cent|percent)\b/i.test(s) || s.includes(';')) continue;
+    ok.push(s);
+  }
+  return ok[0] || '';                                   // 用 PubChem 排最前的那个可读同义词
+}
+
 async function pubchemLookup(kind, value) {
   const cids = await pubchemCids(kind, value);
   if (!cids.length) return { found: false, query: value };
@@ -5647,6 +5668,8 @@ async function pubchemLookup(kind, value) {
     // PubChem 把 CanonicalSMILES 这个别名在响应里叫 **ConnectivitySMILES**（实测），别只认前者
     smiles: str(p.ConnectivitySMILES || p.CanonicalSMILES || p.SMILES || ''),
     cas,
+    alias: pickPubchemAlias(list, { name: str(p.IUPACName), formula: str(p.MolecularFormula), cas }),
+    aliasVer: 1,
     props,
     url: `https://pubchem.ncbi.nlm.nih.gov/compound/${cid}`,
     others: cids.slice(1, 4),
@@ -5917,9 +5940,12 @@ async function lookupInfo(kind, value, { force = false } = {}) {
     try {
       const raw = JSON.parse(await fsp.readFile(file, 'utf8'));
       if (raw && raw.info) {
-        // 老缓存里没有 smiles（前端要靠它在本地画结构）→ 当成过期，重新查一次
+        // 老缓存里没有 smiles / 新的 alias 字段 → 当成过期，重新查一次
         const needsSmiles = kind === 'name' && !raw.info.smiles;
-        if (!needsSmiles && Date.now() - (raw.at || 0) < LOOKUP_TTL) return { info: raw.info, cached: true };
+        const needsAlias = kind === 'name' && raw.info.found && (
+          !Object.prototype.hasOwnProperty.call(raw.info, 'alias') || raw.info.aliasVer !== 1
+        );
+        if (!needsSmiles && !needsAlias && Date.now() - (raw.at || 0) < LOOKUP_TTL) return { info: raw.info, cached: true };
         stale = raw.info;
       }
     } catch {
@@ -5958,6 +5984,10 @@ async function lookupInfo(kind, value, { force = false } = {}) {
   }
   if (!info) return { info: null, stale, netErr };
   if (!info.found && stale) return { info: stale, cached: true, stale: true };
+  if (info.found) {
+    if (!Object.prototype.hasOwnProperty.call(info, 'alias')) info.alias = '';
+    if (!info.aliasVer) info.aliasVer = 1;
+  }
   /* 结构式（前端要靠它本地画「外部试剂」的结构）：按名字查时，命中 OPSIN / Wikidata 的那条
      往往没有 SMILES（中文名尤其），再拿 inchikey / 解出来的英文名去 PubChem 补一次。 */
   if (kind === 'name' && info.found && !info.smiles) {
@@ -6196,13 +6226,14 @@ async function verifyReagent(name, opts = {}) {
     if (row) key = row.key;
   }
   // 用户手填过的字段（MW / 密度）不再被联网结果覆盖
-  const manual = new Set(String((row && row.manual) || '').split(',').map((x) => x.trim()).filter(Boolean));
-  const label = (row && row.name) || raw;
+  let manual = new Set(String((row && row.manual) || '').split(',').map((x) => x.trim()).filter(Boolean));
+  let label = (row && row.name) || raw;
   const lookupLabel = (row && row.full_name) || label;
   let info = null;
   let netErr = null;
   // 重查依次试：实际名字 → 简写 / 名字 → CAS。某个旧的全名查不到也能翻案，不把一次重查白扔掉。
-  const tries = [...new Set([lookupLabel, label, row && row.cas].map((x) => str(x).trim()).filter(Boolean))];
+  // 直接输入 CAS 时先查 CAS：旧的全名缓存可能还是没 alias 的老格式，别让它挡住别名
+  const tries = [...new Set([casValid(raw) ? raw : '', lookupLabel, label, row && row.cas].map((x) => str(x).trim()).filter(Boolean))];
   for (const q of tries) {
     try {
       const got = await lookupInfo('name', q, opts);
@@ -6218,6 +6249,50 @@ async function verifyReagent(name, opts = {}) {
     return { name: label, ok: false, state: 'error', reason: (netErr && netErr.message) || '网络不通' };
   }
   const found = !!info.found;
+  // 输入的是 CAS：用 PubChem 的常用别名当「别名（简写）」；实在没有同义词才退到 IUPAC 全名。
+  // 没这层的话，CAS 会被直接写进无名字的 reagent_lib 行，成了别名。
+  if (found && casValid(raw)) {
+    const autoAlias = str(info.alias).trim() || str(info.name).trim();
+    if (autoAlias) {
+      const autoKey = autoAlias.toLowerCase();
+      if (!row) {
+        const byAlias = db.prepare(`${pickRow}key = ?`).get(autoKey);
+        if (byAlias) {
+          row = byAlias;
+          key = byAlias.key;
+          label = byAlias.name;
+        } else {
+          label = autoAlias;
+          key = autoKey;
+        }
+        manual = new Set(String((row && row.manual) || '').split(',').map((x) => x.trim()).filter(Boolean));
+      } else if (casValid(row.name) && autoKey !== key) {
+        // 以前把 CAS 存成别名的旧行：按查到的别名改回来，并同步历史 key，别留一条 CAS 名字的试剂
+        const byAlias = db.prepare(`${pickRow}key = ?`).get(autoKey);
+        db.exec('BEGIN');
+        try {
+          db.prepare('UPDATE reagents SET name = ? WHERE lower(trim(name)) = ?').run(autoAlias, key);
+          db.prepare('UPDATE OR REPLACE reagent_uses SET key = ? WHERE key = ?').run(autoKey, key);
+          db.prepare('UPDATE OR REPLACE reagent_variant_uses SET key = ? WHERE key = ?').run(autoKey, key);
+          if (byAlias) {
+            // 别名那行已经在了（自动保存先建了 CAS 行）→ 并过去；旧 CAS key 记墓碑，别让存档又长回来
+            db.prepare('DELETE FROM reagent_lib WHERE key = ?').run(key);
+            db.prepare('INSERT OR REPLACE INTO reagent_tombstones(key, at) VALUES (?, ?)').run(key, nowISO());
+          } else {
+            db.prepare('UPDATE reagent_lib SET key = ?, name = ?, updated_at = ? WHERE key = ?').run(autoKey, autoAlias, nowISO(), key);
+          }
+          db.exec('COMMIT');
+        } catch (e) {
+          db.exec('ROLLBACK');
+          throw e;
+        }
+        row = db.prepare(`${pickRow}key = ?`).get(autoKey);
+        key = autoKey;
+        label = row ? row.name : autoAlias;
+        manual = new Set(String((row && row.manual) || '').split(',').map((x) => x.trim()).filter(Boolean));
+      }
+    }
+  }
   let mw = found ? numOrNull(info.mw) : null;
   const prevMw = numOrNull(row && row.mw);
   if (found && info.formula) {
@@ -6303,6 +6378,7 @@ async function verifyReagent(name, opts = {}) {
   }
   return {
     name: label,
+    display_name: label,
     key,
     ok: found,
     state: found ? 'ok' : 'miss',
