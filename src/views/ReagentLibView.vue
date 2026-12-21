@@ -693,9 +693,15 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
 
 <template>
   <div class="panes rl-panes">
-    <SidePane class="rl-cat-pane" title="分类">
-      <template #actions>
-        <AppButton variant="ghost" title="新建分类规则" @click="openNewCat">＋ 新建</AppButton>
+    <SidePane class="rl-cat-pane" aria-label="分类">
+      <template #head>
+        <div class="searchrow">
+          <div class="searchbox">
+            <Icon name="search" :size="13" />
+            <input v-model="q" type="search" placeholder="搜试剂名 / CAS / 角色…" autocomplete="off" />
+          </div>
+          <AppButton variant="ghost" title="新建分类规则" @click="openNewCat">＋ 新建</AppButton>
+        </div>
       </template>
       <SidePaneItem label="全部" :count="items.length" :active="activeCat === 'all'" @select="activeCat = 'all'" />
       <SidePaneItem
@@ -736,7 +742,6 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
           </AppButton>
           <AppButton @click="openSites">检索站点</AppButton>
           <AppButton title="画得出结构、记不住名字时用" @click="structOpen = true">按结构</AppButton>
-          <input v-model="q" class="rl-search" placeholder="搜试剂名 / 角色…" spellcheck="false" />
         </div>
       </header>
 

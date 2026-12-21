@@ -1,3 +1,9 @@
+## 2026-12-21 试剂分类侧栏按「化合物」侧边栏对齐：336px + 顶部搜索行
+
+- `.rl-panes` 的 `--panes-w` 从 288 → 336（和无卡片组的化合物侧栏同一个 `.panes` / `.listpane` 宽度）；侧栏 header 用和 ExpListPane / CmpListPane 同款的 `.searchrow + .searchbox`，把试剂搜索框从主区 `.rl-tools` 挪进去；`＋ 新建` 用共用的 `AppButton` 放在搜索框右边。`SidePane` 加 `head` 插槽（无 title 时只渲染槽内容）。
+- `.side-pane-head` / `.side-pane-body` 的 padding 改回 `.listpane-head` / `.listpane-body` 默认值；删掉旧 `.rl-search` 样式。
+- 验证副本：侧栏 336px、显示搜索框（占位「搜试剂名 / CAS / 角色…」）；输入 `P(Cy)3` 后表里剩 1 行，分类计数不动。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 统一按钮基件 AppButton
 
 - 项目没有整套外部 UI 框架（Element Plus 只给 AppModal / toast / confirm 用）；按钮的公共样式一直是 `01-base.css` 的 `.btn` + `.btn-sm/.btn-primary/.btn-ghost/.btn-danger`。之前试剂库自己起了 `.rl-allcheck` / `.side-pane-add` / `.rl-rule-match button` 等几套，所以不统一。

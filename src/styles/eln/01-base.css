@@ -317,11 +317,11 @@ html[data-card='none'] {
 
 /* 二级侧边栏的共用骨架（SidePane / SidePaneItem）：和 listpane 同一套底、滚动和留白，
    标题 / 操作 / 计数 / 可编辑行也统一在这里，别的页面要用直接复用组件即可。 */
-.side-pane-head { gap: 10px; padding: 16px 12px 12px; }
+.side-pane-head { gap: 10px; padding: 16px 14px 12px; }
 .side-pane-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .side-pane-title { margin: 0; color: var(--ink); font-family: var(--serif); font-size: 19px; line-height: 1.2; letter-spacing: -0.02em; }
 .side-pane-actions { display: flex; align-items: center; gap: 4px; }
-.side-pane-body { display: flex; flex-direction: column; gap: 2px; padding: 10px 10px 16px; }
+.side-pane-body { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 14px 12px; }
 .side-pane-row { display: flex; align-items: center; gap: 1px; }
 .side-pane-item {
   flex: 1 1 auto; display: flex; align-items: center; gap: 8px; width: 100%;

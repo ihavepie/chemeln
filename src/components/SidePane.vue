@@ -6,7 +6,7 @@ defineProps({ title: { type: String, default: '' } });
 <template>
   <aside class="listpane side-pane" :aria-label="title || undefined">
     <div v-if="title || $slots.head || $slots.actions" class="listpane-head side-pane-head">
-      <div class="side-pane-head-row">
+      <div v-if="title || $slots.actions" class="side-pane-head-row">
         <h2 v-if="title" class="side-pane-title">{{ title }}</h2>
         <div v-if="$slots.actions" class="side-pane-actions"><slot name="actions" /></div>
       </div>
