@@ -473,11 +473,6 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
 .rl-cat-field { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); }
 .rl-cat-field .input { flex: 1; }
 .rl-rule-match { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--ink-3); }
-.rl-rule-match button {
-  height: 23px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: 999px;
-  background: none; color: var(--ink-3); font-size: 11px; cursor: pointer;
-}
-.rl-rule-match button.on { border-color: var(--accent); background: #fdf7f3; color: var(--accent-ink); }
 .rl-rule-row { display: flex; align-items: center; gap: 6px; }
 .rl-rule-row select, .rl-rule-val {
   height: 29px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--paper);
@@ -488,7 +483,7 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
 .rl-rule-val { flex: 1 1 auto; min-width: 0; }
 .rl-rule-x { width: 22px; height: 23px; border: 0; background: none; color: var(--ink-4); cursor: pointer; font-size: 15px; }
 .rl-rule-x:hover { color: var(--accent-ink); }
-.rl-rule-add { align-self: flex-start; border: 0; background: none; padding: 0; color: var(--accent-ink); font-size: 11px; cursor: pointer; }
+.rl-rule-add { align-self: flex-start; }
 .rl-rule-hint { margin: 0; font-size: 11px; color: var(--ink-4); }
 .rl-cat-del { align-self: flex-start; margin-top: 3px; }
 /* 试剂库：整块内容包进一张白卡（跟排版板画布同一套卡片质感，页面就不散着了） */
@@ -610,21 +605,6 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
 }
 .rl-table tbody tr:hover .rl-more { opacity: 1; }
 .rl-more:hover { color: var(--ink); }
-/* 试剂库页头那颗「全部核对」：跟行尾的「核对」同一路质感，只是稍宽一点、带条数 */
-.rl-allcheck {
-  height: 32px;
-  padding: 0 15px;
-  border: 1px solid var(--line-2);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--ink-2);
-  font-size: 12px;
-  font-size: 12px;
-  cursor: pointer;
-  transition: color 0.12s, border-color 0.12s, background 0.12s;
-}
-.rl-allcheck:hover:not(:disabled) { color: var(--accent-ink); border-color: var(--accent); background: #fdf7f3; }
-.rl-allcheck:disabled { opacity: 0.45; cursor: default; }
 /* 溶剂行那三格（MW / 当量 / mmol）留一个淡破折号，说明这里不填 */
 .sheet .rtable .sol-blank { display: block; text-align: center; color: var(--ink-4); font-size: 11px; opacity: 0.5; }
 /* 试剂库里「这个试剂用过的当量 / 用量」小签（用得最多的那颗是强调色）。
@@ -716,20 +696,6 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
 .site-row { display: flex; align-items: center; gap: 6px; }
 .site-label { width: 120px; }
 .site-url { flex: 1; }
-/* 试剂库每行右侧的「改名 / 删除」：平时不占眼睛，鼠标移到这一行才浮出来 */
-.rl-acts-h { width: 72px; }
-.rl-rowacts { white-space: nowrap; opacity: 0; transition: opacity 0.12s; }
-.rl-table tbody tr:hover .rl-rowacts { opacity: 1; }
-.rl-act {
-  border: 0;
-  background: none;
-  padding: 0 3px;
-  font-size: 10px;
-  color: var(--ink-3);
-  cursor: pointer;
-}
-.rl-act:hover { color: var(--accent-ink); }
-.rl-act.is-danger:hover { color: var(--bad, #b4423a); }
 /* 查不到时的外部检索入口（PubChem / ChemicalBook）：小小的链接，别做成按钮 */
 .rl-ext {
   font-family: var(--mono);

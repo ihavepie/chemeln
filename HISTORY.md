@@ -1,3 +1,9 @@
+## 2026-12-21 统一按钮基件 AppButton
+
+- 项目没有整套外部 UI 框架（Element Plus 只给 AppModal / toast / confirm 用）；按钮的公共样式一直是 `01-base.css` 的 `.btn` + `.btn-sm/.btn-primary/.btn-ghost/.btn-danger`。之前试剂库自己起了 `.rl-allcheck` / `.side-pane-add` / `.rl-rule-match button` 等几套，所以不统一。
+- 新增 `components/AppButton.vue`：包住 `.btn` design token，支持 `variant`（primary / ghost / danger）、`size`、`active`（加 `.btn.is-on`）；试剂库的页头按钮、分类「＋ 新建」、弹窗里的任一/全部条件、＋条件、删除分类、站点编辑按钮都改用它；删掉旧的自造按钮 CSS。表内状态点 / 固液钮 / `×` 这类图标控件仍保留专用样式。
+- 验证：页头按钮 class 统一成 `btn btn-sm`，侧栏新增 `btn btn-sm btn-ghost`，弹窗条件按钮 `btn btn-sm is-on`，打开分类弹窗正常。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 试剂库侧栏加宽到 288px；抽出 SidePane / SidePaneItem 基组件
 
 - 新增 `components/SidePane.vue`（`.listpane` 骨架 + 标题 / actions 插槽）和 `SidePaneItem.vue`（选中态、记数、可编辑行），分类侧栏改用它；侧栏宽度 288px（与设置页二级侧栏一致），标题 19px serif、行样式用 `.set-mod` 同一套 hover/选中质感；顶部 chip 条和旧 `.rl-cat-*` 样式全删。

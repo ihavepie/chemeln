@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import Icon from '../components/Icon.vue';
+import AppButton from '../components/AppButton.vue';
 import SidePane from '../components/SidePane.vue';
 import SidePaneItem from '../components/SidePaneItem.vue';
 import { api } from '../api.js';
@@ -694,7 +695,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
   <div class="panes rl-panes">
     <SidePane class="rl-cat-pane" title="分类">
       <template #actions>
-        <button type="button" class="side-pane-add" title="新建分类规则" @click="openNewCat">＋ 新建</button>
+        <AppButton variant="ghost" title="新建分类规则" @click="openNewCat">＋ 新建</AppButton>
       </template>
       <SidePaneItem label="全部" :count="items.length" :active="activeCat === 'all'" @select="activeCat = 'all'" />
       <SidePaneItem
@@ -720,25 +721,21 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
           </p>
         </div>
         <div class="rl-tools">
-          <button
-            type="button"
-            class="rl-allcheck"
+          <AppButton
             :disabled="allRun || metaRun || (!pendingCount && !missCount)"
             @click="verifyAll"
           >
             {{ allRun ? `核对中 ${allDone}${pendingCount ? ` / ${allDone + pendingCount}` : ''}` : pendingCount ? `全部核对（${pendingCount}）` : missCount ? `重查查不到的（${missCount}）` : '都核对过了' }}
-          </button>
-          <button
+          </AppButton>
+          <AppButton
             v-if="metaMissingCount || metaRun"
-            type="button"
-            class="rl-allcheck"
             :disabled="metaRun || allRun"
             @click="fillMetaMissing"
           >
             {{ metaRun ? `补全中 ${metaDone} / ${metaTotal}` : `补全实际名字 / CAS（${metaMissingCount}）` }}
-          </button>
-          <button type="button" class="rl-allcheck rl-sites-btn" @click="openSites">检索站点</button>
-          <button type="button" class="rl-allcheck rl-sites-btn" title="画得出结构、记不住名字时用" @click="structOpen = true">按结构</button>
+          </AppButton>
+          <AppButton @click="openSites">检索站点</AppButton>
+          <AppButton title="画得出结构、记不住名字时用" @click="structOpen = true">按结构</AppButton>
           <input v-model="q" class="rl-search" placeholder="搜试剂名 / 角色…" spellcheck="false" />
         </div>
       </header>
@@ -750,8 +747,8 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
           </label>
           <div class="rl-rule-match">
             <span>满足</span>
-            <button type="button" :class="{ on: catDraft.match === 'any' }" @click="catDraft.match = 'any'">任一条件</button>
-            <button type="button" :class="{ on: catDraft.match === 'all' }" @click="catDraft.match = 'all'">全部条件</button>
+            <AppButton :active="catDraft.match === 'any'" @click="catDraft.match = 'any'">任一条件</AppButton>
+            <AppButton :active="catDraft.match === 'all'" @click="catDraft.match = 'all'">全部条件</AppButton>
           </div>
           <div v-for="(r, i) in catDraft.rules" :key="i" class="rl-rule-row">
             <select v-model="r.field" class="rl-rule-field">
@@ -763,9 +760,9 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
             <input v-model="r.value" class="rl-rule-val" placeholder="配体 / Pd / 2622-14-2" spellcheck="false" />
             <button type="button" class="rl-rule-x" title="删除这一条" @click="catDraft.rules.splice(i, 1)">×</button>
           </div>
-          <button type="button" class="rl-rule-add" @click="addCatRule">＋ 条件</button>
+          <AppButton variant="ghost" class="rl-rule-add" @click="addCatRule">＋ 条件</AppButton>
           <p class="rl-rule-hint">按别名 / 实际名字 / CAS / 角色的文字筛；分类只存规则，不改试剂本身。</p>
-          <button v-if="catDraft.id" type="button" class="rl-act is-danger rl-cat-del" @click="deleteCat">删除这个分类</button>
+          <AppButton v-if="catDraft.id" variant="danger" class="rl-cat-del" @click="deleteCat">删除这个分类</AppButton>
         </div>
       </AppModal>
 
@@ -776,12 +773,12 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
           <div v-for="(s, i) in sitesDraft" :key="i" class="site-row">
             <input v-model="s.label" class="site-label" placeholder="名称（PubChem）" spellcheck="false" />
             <input v-model="s.url" class="site-url" placeholder="https://…/search?q={name}" spellcheck="false" />
-            <button type="button" class="rl-act is-danger" @click="sitesDraft.splice(i, 1)">删除</button>
+            <AppButton variant="danger" @click="sitesDraft.splice(i, 1)">删除</AppButton>
           </div>
         </div>
-        <button type="button" class="add-row" style="margin-top: 8px" @click="sitesDraft.push({ label: '', url: '' })">
+        <AppButton variant="ghost" style="margin-top: 8px" @click="sitesDraft.push({ label: '', url: '' })">
           <Icon name="plus" :size="12" /> 加一个站点
-        </button>
+        </AppButton>
       </AppModal>
 
       <StructFind :model-value="structOpen" @update:model-value="structOpen = $event" @fill="(name) => (q = name)" />
