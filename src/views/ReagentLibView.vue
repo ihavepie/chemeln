@@ -5,6 +5,7 @@ import AppButton from '../components/AppButton.vue';
 import SidePane from '../components/SidePane.vue';
 import SidePaneItem from '../components/SidePaneItem.vue';
 import SearchBox from '../components/SearchBox.vue';
+import ReagentStructure from '../components/ReagentStructure.vue';
 import { api } from '../api.js';
 import { store } from '../store.js';
 import { useRoute } from 'vue-router';
@@ -23,6 +24,7 @@ const customSites = ref([]);
 
 /** 表格列宽（拖表头右边界，宽度存 uiprefs 的 colw:reagents） */
 const COLDEFS = [
+  { key: 'structure', label: '结构', w: 58 },
   { key: 'full_name', label: '实际名字', w: 320 },
   { key: 'name', label: '别名（简写）', w: 100 },
   { key: 'cas', label: 'CAS', w: 100 },
@@ -39,7 +41,8 @@ const COLDEFS = [
 const oldReagentColw = uiGet('colw:reagents', null);
 if (oldReagentColw && typeof oldReagentColw === 'object'
   && (!Object.prototype.hasOwnProperty.call(oldReagentColw, 'full_name')
-    || !Object.prototype.hasOwnProperty.call(oldReagentColw, 'cas'))) {
+    || !Object.prototype.hasOwnProperty.call(oldReagentColw, 'cas')
+    || !Object.prototype.hasOwnProperty.call(oldReagentColw, 'structure'))) {
   uiSetIfChanged('colw:reagents', null);
 }
 const { tableEl, start: startResize, colStyle } = useColResize(
@@ -921,7 +924,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                 v-for="c in COLDEFS"
                 :key="c.key"
                 :data-col="c.key"
-                :class="['full_name', 'name', 'cas', 'role'].includes(c.key) ? '' : 'n'"
+                :class="['structure', 'full_name', 'name', 'cas', 'role'].includes(c.key) ? '' : 'n'"
               >
                 {{ c.label }}
                 <span class="col-grip" :title="'拖动改「' + (c.label || '操作') + '」的列宽'" @mousedown="startResize($event, c.key)" />
@@ -930,6 +933,9 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
           </thead>
           <tbody>
             <tr v-for="it in shown" :key="it.name" @click="onRowClick(it)" :title="`单击复制「${it.name}」，双击字段就地修改`" @contextmenu.stop.prevent="rowMenu($event, it)">
+              <td class="rl-struct-cell">
+                <ReagentStructure :smiles="it.smiles || ''" :name="it.full_name || it.name" />
+              </td>
               <td class="rl-name">
                 <span class="rl-name-top">
                   <button

@@ -1,3 +1,10 @@
+## 2026-12-21 试剂库加「结构」列：每行一个可点大的结构缩略图
+
+- 服务端 `/api/reagents` 每行多带 `smiles`：从 lookup 缓存按 `name → full_name → cas` 匹配读取（只读本机缓存，不在列表里发网络请求）；当前 32/32 行都有 SMILES。
+- 新增 `components/ReagentStructure.vue` + `lib/structureview.js`：用 `analyzeSmiles` 本地画 SVG（不是拉 PubChem 图），同 SMILES 缓存、同时最多画 2 张；表格第一列「结构」58px，点缩略图开 600px 大图弹窗。没有 SMILES 的行显示 `—`。
+- `colw:reagents` 多了一个 `structure` 键；老列宽偏好没这一键时会回新默认（沿用出 `full_name` / `cas` 时的迁移）。
+- 验证：live 页面 32 行 / 32 张结构图都出来，1,4-dioxane 的图是六元环带两个红 O；点图弹窗标题是「1,4-dioxane」，Esc 可关。`check` 106 / `check:types` 0 / build 过；4780 已重启加载带 smiles 的接口。
+
 ## 2026-12-21 试剂库：打到一半的空壳试剂不再列出来
 
 - 现象：投料表里输入 `Pd(OAc` 停了一下，autosave 把它记进 `reagent_lib` / `reagent_uses`，随后补成 `Pd(OAc)2`；旧行 `used=1`、`live=0`，但 MW / 全名 / CAS / 密度全空，仍以「缺 MW / 缺密度」的空壳出现在「全部」和「钯催化剂」里。

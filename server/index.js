@@ -6054,6 +6054,26 @@ const IN_USE_SQL = `(EXISTS(SELECT 1 FROM reagents r WHERE r.exp_id = e.id AND l
    OR EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(e.conds_json) THEN e.conds_json ELSE '[]' END) j,
                       json_each(j.value, '$.vars') v WHERE lower(trim(v.value)) = l.key))`;
 
+/**
+ * 试剂行能画的结构式：从名字 / 全名 / CAS 对得上的 lookup 缓存里取 SMILES。
+ * 只读本机缓存，不发网络请求（这里是一张列表，不能一行等一次查询）。
+ */
+function cachedReagentSmiles(it) {
+  const vals = [it.name, it.full_name, it.cas].filter(Boolean);
+  for (const kind of ['name', 'cas']) {
+    for (const value of vals) {
+      try {
+        const raw = JSON.parse(fs.readFileSync(lookupCachePath(kind, value), 'utf8'));
+        const info = raw && raw.info;
+        if (info && info.found && info.smiles) return String(info.smiles);
+      } catch {
+        /* 没缓存就试下一个 */
+      }
+    }
+  }
+  return '';
+}
+
 function reagentLibRows(project, kw) {
   const projectArgs = project ? [project] : [];
   const lib = db
@@ -6150,6 +6170,7 @@ function reagentLibRows(project, kw) {
             ? Math.round((mw / density) * 10) / 10
             : null,
         liveAll: it.live_all,
+        smiles: cachedReagentSmiles(it),
       };
     })
     .filter((it) => {
