@@ -7,6 +7,9 @@ import { api } from '../api.js';
  */
 const memo = new Map();
 
+/** 看起来是 CAS 号（`2622-14-2`）；真正的校验位仍由服务端查 PubChem 的结果兜底。 */
+export const isCasLike = (v) => /^\d{2,7}-\d{2}-\d$/.test(String(v || '').trim());
+
 /** SMILES → { found, name, cas[], formula, mw, cid, url, inchikey } 或 null */
 export async function structureInfo(smiles) {
   const key = String(smiles || '').trim();

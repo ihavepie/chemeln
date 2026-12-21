@@ -1235,7 +1235,7 @@ function bootstrap(query = {}) {
 
   const compoundDict = db
     .prepare(
-      `SELECT c.id, c.code, c.name, c.mw, c.kind, c.formula,
+      `SELECT c.id, c.code, c.name, c.mw, c.kind, c.formula, c.cas,
               (SELECT f.id FROM compound_files f
                 WHERE f.compound_id = c.id AND f.category = 'structure'
                 ORDER BY f.id LIMIT 1) AS structure_id
@@ -1694,8 +1694,8 @@ function listCompounds(query) {
   const q = str(query.q).trim();
   if (q) {
     const like = `%${q}%`;
-    where.push('(c.code LIKE ? OR c.name LIKE ? OR c.formula LIKE ? OR c.notes LIKE ? OR c.nmr_h1 LIKE ?)');
-    params.push(like, like, like, like, like);
+    where.push('(c.code LIKE ? OR c.name LIKE ? OR c.cas LIKE ? OR c.formula LIKE ? OR c.notes LIKE ? OR c.nmr_h1 LIKE ?)');
+    params.push(like, like, like, like, like, like);
   }
   if (query.kind) {
     where.push('c.kind = ?');
@@ -1707,7 +1707,7 @@ function listCompounds(query) {
     params.push(Number(query.category));
   }
   const sql = `
-    SELECT c.id, c.code, c.name, c.kind, c.source_label, c.formula, c.mw, c.tlc_rf, c.appearance, c.updated_at,
+    SELECT c.id, c.code, c.name, c.kind, c.source_label, c.formula, c.mw, c.cas, c.tlc_rf, c.appearance, c.updated_at,
            c.standard_exp_id, c.category_id,
            -- smiles 一起回去：反应式 ↔ 投料表互认（按结构对化合物）要靠它，详情页那一路是另一条查询
            c.smiles,

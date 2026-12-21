@@ -10,6 +10,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { compoundDict, reagentDict } from '../store.js';
 import { markPopupOpen, ignoreOutsideClick } from '../lib/popguard.js';
+import { isCasLike, nameInfo } from '../lib/lookup.js';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -36,11 +37,12 @@ const items = computed(() => {
   for (const c of compoundDict()) {
     const n = norm(c.name);
     const code = norm(c.code);
-    if (!n.includes(k) && !code.includes(k)) continue;
+    const cas = norm(c.cas);
+    if (!n.includes(k) && !code.includes(k) && !cas.includes(k)) continue;
     const id = `c${c.id}`;
     if (seen.has(id)) continue;
     seen.add(id);
-    out.push({ kind: 'cmp', id: c.id, code: c.code, name: c.name, formula: c.formula, mw: c.mw, structure_id: c.structure_id, role: c.kind });
+    out.push({ kind: 'cmp', id: c.id, code: c.code, name: c.name, cas: c.cas, formula: c.formula, mw: c.mw, structure_id: c.structure_id, role: c.kind });
   }
   for (const d of reagentDict()) {
     const n = norm(d.name);
@@ -74,8 +76,21 @@ function onInput(ev) {
 function onFocus() {
   /* 什么都不做 */
 }
-function onBlur() {
+let casLookupSeq = 0;
+async function onBlur() {
   open.value = false;
+  const t = String(props.modelValue || '').trim();
+  if (!isCasLike(t)) return;
+  const local = compoundDict().find((c) => norm(c.cas) === norm(t));
+  if (local && local.name) {
+    emit('update:modelValue', local.name);
+    return;
+  }
+  const seq = ++casLookupSeq;
+  const info = await nameInfo(t);
+  if (seq !== casLookupSeq) return;
+  if (String(props.modelValue || '').trim() !== t) return;
+  if (info && info.name) emit('update:modelValue', info.name);
 }
 
 function pick(it) {
@@ -139,7 +154,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocDown));
         <span class="cmp-pick-code mono">{{ it.kind === 'cmp' ? it.code || '—' : '用过' }}</span>
         <span class="cmp-pick-name">{{ it.name || '（未命名）' }}</span>
         <span class="cmp-pick-meta mono">
-          <template v-if="it.kind === 'cmp'">{{ it.formula || '' }}<template v-if="it.mw"> · {{ Number(it.mw).toFixed(2) }}</template></template>
+          <template v-if="it.kind === 'cmp'">{{ it.formula || '' }}<template v-if="it.mw"> · {{ Number(it.mw).toFixed(2) }}</template><template v-if="it.cas"> · CAS {{ it.cas }}</template></template>
           <template v-else>
             <template v-if="it.mw">MW {{ Number(it.mw).toFixed(2) }}</template>
             <template v-else-if="it.conc">{{ Number(it.conc).toFixed(2) }}M</template>

@@ -1,3 +1,10 @@
+## 2026-12-21 试剂/变量名：结构卡显示 CAS，输入框支持 CAS
+
+- `bootstrap.compoundDict` / `/api/compounds` 的 SELECT 加 `c.cas`，化合物库搜索 q 也查 `c.cas`；变量格的 `mwOfName` / `openVarCard` 按 CAS 认化合物。
+- `EditorView.varCard` 新增 `cas`（库里的 `cas` / 外部 `info.cas[0]`），结构卡多一行 `CAS 2622-14-2`；`ReagentTable` 的本地/外部结构卡也带 CAS。
+- `CondCand` 候选按 CAS 匹配；输入 CAS 失焦：库里有就换成库里的 name，没有就 `nameInfo(CAS)` → 用 PubChem name。`ReagentTable` 的 `isOwnName` 也认 CAS，`lookupName` 会把 CAS 解析成 name。新增 `lib/lookup.js` 的 `isCasLike`。
+- 验证副本：`/api/compounds?q=1794-48-5` → 苯基溴丙炔；`/e/400` 变量格输入本地 CAS 出候选，点选 → name；输入 `2622-14-2` 失焦 → `tricyclohexylphosphane`；双击出卡显示 `C18H33P · MW 280.43` + `CAS 2622-14-2`。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-20 TLC 点板：四角可改框大小，选框不再顶跳卡片
 
 - `TlcBoard` 给选中的框加四个 `.tlc-mark-handle`，`startResize(shot, i, corner, ev)` 按角拖改 `x/y/w/h`（对边不动，夹在图内，不小于画框阈值）；拖动 2px 才生效，松手才 `emit('change')`。

@@ -8,7 +8,7 @@ import { applyNumeric } from '../lib/numinput.js';
 import { ROLES, ROLE_ALIAS, ROLE_EN, amountDecimals, amountText, derive, eqLabel, eqNum, mwText as mwFmt, normalizeEqInput, num, parseMwCell, roleTone, round, rowKind, saneDensity, setAmountDecimals, setVolumeDecimals, totals, variantText, vesselHint, volText, volumeDecimals } from '../lib/reagent.js';
 import { uiSetIfChanged } from '../lib/uiprefs.js';
 import { compoundDict, reagentDict, store } from '../store.js';
-import { nameInfo } from '../lib/lookup.js';
+import { isCasLike, nameInfo } from '../lib/lookup.js';
 import { analyzeSmiles } from '../lib/chem.js';
 import { markPopupOpen, ignoreOutsideClick } from '../lib/popguard.js';
 
@@ -781,6 +781,7 @@ async function lookupName(r, key0) {
     return;
   }
   r._miss = false;
+  if (isCasLike(key) && info.name) r.name = info.name;
   let mw = num(info.mw);
   // OPSIN 只回 SMILES：拿它在本地算分子式 / MW（openchemlib，不用联网）
   if (mw === null && info.smiles) {
@@ -924,7 +925,7 @@ const sameKey = (a, b) => {
   return !!x && x === String(b || '').trim().toLowerCase();
 };
 /** 这个化合物自己的名字 / 编号是不是就是这段字 */
-const isOwnName = (c, key) => !!c && (sameKey(c.code, key) || sameKey(c.name, key));
+const isOwnName = (c, key) => !!c && (sameKey(c.code, key) || sameKey(c.name, key) || sameKey(c.cas, key));
 
 /** 名字改了，原来挂的化合物就不再代表这一行：摘掉关联，
  *  分子量是它带进来的也一起作废（手填的不动），别留一张对不上的结构卡。 */
@@ -959,6 +960,7 @@ function onName(r, commit = false) {
   const hit = hits.find((c) => sameKey(c.code, key)) || (hits.length === 1 ? hits[0] : null);
   if (linked && commit && !hit) dropStaleLink(r, linked);
   if (hit) {
+    if (isCasLike(key) && hit.name) r.name = hit.name;
     r.compound_id = hit.id;
     if (!r._mwManual && hit.mw) {
       r.mwText = Number(hit.mw).toFixed(2);
@@ -1675,6 +1677,9 @@ function onDrop(ev) {
                         移除
                       </button>
                     </div>
+                    <div v-if="cmpById(r.compound_id).cas" class="cmp-pop-line">
+                      <span class="mono">CAS {{ cmpById(r.compound_id).cas }}</span>
+                    </div>
                   </div>
                 </div>
 
@@ -1701,6 +1706,9 @@ function onDrop(ev) {
                       <span class="cmp-pop-src" :class="{ warn: extMwMismatch(r) }">
                         {{ extMwMismatch(r) ? `小心：MW 对不上（这行 ${r.mw}）` : 'PubChem' }}
                       </span>
+                    </div>
+                    <div v-if="extPreview.info && Array.isArray(extPreview.info.cas) && extPreview.info.cas.length" class="cmp-pop-line">
+                      <span class="mono">CAS {{ extPreview.info.cas[0] }}</span>
                     </div>
                   </div>
                 </div>
@@ -1888,7 +1896,7 @@ function onDrop(ev) {
       <input
         class="input mono"
         v-model="browse.q"
-        placeholder="搜编号 / 名称 / 分子式（如 1a、苯甲醛、C8H8O）"
+        placeholder="搜编号 / 名称 / CAS / 分子式（如 1a、苯甲醛、1794-48-5）"
         style="width: 100%; margin-bottom: 10px"
         @input="onBrowseInput"
         @keydown="browseKey"

@@ -379,7 +379,9 @@ function varPlaceholder(v) {
 function mwOfName(name0) {
   const name = String(name0 || '').trim().toLowerCase();
   if (!name) return null;
-  const cmp = compoundDict().find((x) => String(x.name || '').trim().toLowerCase() === name || String(x.code || '').trim().toLowerCase() === name);
+  const cmp = compoundDict().find((x) =>
+    [x.name, x.code, x.cas].some((v) => String(v || '').trim().toLowerCase() === name)
+  );
   if (cmp && cmp.mw != null) return Number(cmp.mw);
   const d = reagentDict().find((x) => String(x.name || '').trim().toLowerCase() === name);
   return d && d.mw != null ? Number(d.mw) : null;
@@ -393,7 +395,7 @@ const svgDataUri = (svg) => `data:image/svg+xml;base64,${btoa(unescape(encodeURI
  * 挂库的化合物直接拿它的结构图；没挂库的（Pivalic acid / RuPhos 这种）按名字查 SMILES 本地画。
  * 查不到就写在卡里（不弹空卡、也不 toast），卡本身照旧能关。
  */
-const varCard = reactive({ open: false, i: -1, name: '', loading: false, url: '', code: '', sub: '', formula: '', mw: null, src: '', error: '' });
+const varCard = reactive({ open: false, i: -1, name: '', loading: false, url: '', code: '', sub: '', formula: '', mw: null, cas: '', src: '', error: '' });
 let varCardSeq = 0;
 function closeVarCard() {
   if (!varCard.open) return;
@@ -413,8 +415,8 @@ async function openVarCard(row, ph) {
   if (!name) name = String(row?.c?.label || '').trim();
   if (!name) return;
   const key = name.toLowerCase();
-  const cmp = compoundDict().find(
-    (c) => String(c.name || '').trim().toLowerCase() === key || String(c.code || '').trim().toLowerCase() === key
+  const cmp = compoundDict().find((c) =>
+    [c.name, c.code, c.cas].some((x) => String(x || '').trim().toLowerCase() === key)
   );
   markPopupOpen();
   const seq = ++varCardSeq;
@@ -428,6 +430,7 @@ async function openVarCard(row, ph) {
     sub: cmp ? cmp.name || '' : '',
     formula: cmp ? cmp.formula || '' : '',
     mw: cmp ? cmp.mw ?? null : null,
+    cas: cmp ? cmp.cas || '' : '',
     src: cmp ? '化合物库' : 'PubChem',
     error: '',
   });
@@ -448,6 +451,7 @@ async function openVarCard(row, ph) {
     varCard.sub = (info && (info.name || info.formula)) || '（外部数据库）';
     varCard.formula = (a && a.formula) || (info && info.formula) || '';
     varCard.mw = (a && a.mw) ?? (info && info.mw) ?? null;
+    varCard.cas = (Array.isArray(info && info.cas) ? info.cas[0] : info && info.cas) || '';
     if (!varCard.url) varCard.error = '画不出结构';
   } catch {
     if (seq !== varCardSeq) return;
@@ -3516,6 +3520,9 @@ const previewMeta = computed(() => ({
                             <template v-if="varCard.mw != null">· MW {{ round(varCard.mw, 2) }}</template>
                           </span>
                           <span class="cmp-pop-src">{{ varCard.src }}</span>
+                        </div>
+                        <div v-if="varCard.cas" class="cmp-pop-line">
+                          <span class="mono">CAS {{ varCard.cas }}</span>
                         </div>
                       </div>
                     </div>

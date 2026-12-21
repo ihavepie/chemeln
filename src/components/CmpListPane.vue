@@ -183,7 +183,7 @@ const activeId = () => (route.name === 'compound' ? Number(route.params.id) : nu
       <div class="searchrow">
         <div class="searchbox">
           <Icon name="search" :size="13" />
-          <input v-model="q" type="search" placeholder="搜编号、名称、分子式、核磁…" autocomplete="off" />
+          <input v-model="q" type="search" placeholder="搜编号、名称、CAS、分子式、核磁…" autocomplete="off" />
         </div>
         <CatPick
           :value="filterValue"
