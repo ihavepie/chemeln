@@ -468,6 +468,64 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
 }
 .rl-search:focus { outline: none; border-color: var(--ink-4); }
 .rl-sum { margin: 0 0 12px; font-size: 11.5px; color: var(--ink-4); }
+.rl-catbar { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 2px 0 10px; }
+.rl-cat-cap { margin-right: 3px; color: var(--ink-4); font-size: 11px; letter-spacing: 0.08em; }
+.rl-cat-chip {
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+.rl-cat-chip em { margin-left: 3px; font-family: var(--mono); font-size: 10px; font-style: normal; opacity: 0.55; }
+.rl-cat-chip.on { border-color: var(--accent); background: #fdf7f3; color: var(--accent-ink); }
+.rl-cat-edit {
+  height: 24px;
+  padding: 0 3px;
+  border: 0;
+  background: none;
+  color: var(--ink-4);
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+.rl-cat-edit:hover { color: var(--accent-ink); }
+.rl-cat-add {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px dashed var(--line-2);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-3);
+  font-size: 11px;
+  cursor: pointer;
+}
+.rl-cat-add:hover { border-color: var(--accent); color: var(--accent-ink); }
+.rl-cat-form { display: flex; flex-direction: column; gap: 10px; }
+.rl-cat-field { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); }
+.rl-cat-field .input { flex: 1; }
+.rl-rule-match { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--ink-3); }
+.rl-rule-match button {
+  height: 23px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: 999px;
+  background: none; color: var(--ink-3); font-size: 11px; cursor: pointer;
+}
+.rl-rule-match button.on { border-color: var(--accent); background: #fdf7f3; color: var(--accent-ink); }
+.rl-rule-row { display: flex; align-items: center; gap: 6px; }
+.rl-rule-row select, .rl-rule-val {
+  height: 29px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--paper);
+  padding: 0 6px; color: var(--ink); font-size: 12px;
+}
+.rl-rule-field { width: 112px; flex: 0 0 auto; }
+.rl-rule-op { width: 88px; flex: 0 0 auto; }
+.rl-rule-val { flex: 1 1 auto; min-width: 0; }
+.rl-rule-x { width: 22px; height: 23px; border: 0; background: none; color: var(--ink-4); cursor: pointer; font-size: 15px; }
+.rl-rule-x:hover { color: var(--accent-ink); }
+.rl-rule-add { align-self: flex-start; border: 0; background: none; padding: 0; color: var(--accent-ink); font-size: 11px; cursor: pointer; }
+.rl-rule-hint { margin: 0; font-size: 11px; color: var(--ink-4); }
+.rl-cat-del { align-self: flex-start; margin-top: 3px; }
 /* 试剂库：整块内容包进一张白卡（跟排版板画布同一套卡片质感，页面就不散着了） */
 .rl-card { margin-top: 6px; padding-bottom: 6px; }
 /* 试剂库列多（实际名字 / 别名 / CAS + 数字列），不吃全局记录宽度的上限：把可用宽度让给表格 */

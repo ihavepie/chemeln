@@ -257,6 +257,9 @@ export const api = {
   saveAttNaming: (items) => request('/api/attnaming', { method: 'PUT', body: { items } }),
   lookupSites: () => request('/api/lookup-sites').then((d) => d.items || []),
   saveLookupSites: (items) => request('/api/lookup-sites', { method: 'PUT', body: { items } }),
+  /** 试剂库自定义分类 + 规则 */
+  reagentCats: () => request('/api/reagent-cats').then((d) => d.items || []),
+  saveReagentCats: (items) => request('/api/reagent-cats', { method: 'PUT', body: { items } }).then((d) => d.items || []),
   /** 手填试剂库的 MW / 密度（填过就标 manual，以后核对不再覆盖） */
   reagentPatch: (key, patch) => request(`/api/reagents/${encodeURIComponent(key)}`, { method: 'PATCH', body: patch }),
   /** 改试剂库条目的名字：会把所有记录里这个名字一起改掉 */

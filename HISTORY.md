@@ -1,3 +1,9 @@
+## 2026-12-21 中文输入法 Enter 不误提交；试剂库自定义分类 + 规则筛选
+
+- 试剂库就地编辑的 Enter 改走 `onInlineEnter(it, ev)`：`ev.isComposing || ev.keyCode === 229` 直接 return（让输入法自己去选字），不再 `.prevent.stop`。正常 Enter 仍保存，Esc 取消。
+- 试剂库顶部加分类筛选条：全部 / 未分类 / 自定义分类（计数），`＋ 分类` 弹窗：分类名 + 任一条件 / 全部条件 + 多条（字段：别名 / 实际名字 / CAS / 角色；关系：包含 / 不包含 / 等于 / 开头是；值）。分类存 settings `reagent_cats`，新增 `GET/PUT /api/reagent-cats`；`ReagentLibView` 本地按规则算出每条试剂命中哪些分类，点 chip 只筛显示，不改试剂。
+- 验证副本：合成 composition Enter（keyCode 229, isComposing）不关闭输入框、不落库；接着正常 Enter 才改成 `P(Cy)3test`。建两个分类（name 含 Pd / full_name 含 pallad → 4 条，role=配体 → 3 条），未分类 22 条；UI 弹窗新建 CAS 分类成功后 API 有 3 条规则。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 试剂库行高压矮；尽量补完剩下的实际名字 / CAS
 
 - 行高：`.rl-table td` 上下 padding 9→6；`.rl-vars` margin/gap 收紧、用法签 font 10 / line-height 17；每个试剂只先显示前 5 个用法签，多出的收成 `+N` 按钮（点开显示全部 / 收起）。1600 视口实测多数行 62→53、82→73、86→73，Pd2(dba)3 125→115。

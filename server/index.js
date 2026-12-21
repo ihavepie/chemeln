@@ -6529,6 +6529,52 @@ route('PUT', '/api/lookup-sites', async (req, res) => {
   ok(res, { items: clean });
 });
 
+/* 试剂库分类：条件规则存在 settings.reagent_cats（跟着 data/ 一起备份）。
+   每条分类有名字、任一/全部条件、条件列表（字段 + 关系 + 值）。 */
+const RC_FIELDS = new Set(['name', 'full_name', 'cas', 'role']);
+const RC_OPS = new Set(['contains', 'not_contains', 'equals', 'starts']);
+function reagentCats() {
+  try {
+    const list = JSON.parse(getSetting('reagent_cats') || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+function normalizeReagentCats(list) {
+  const out = [];
+  const used = new Set();
+  for (const c of Array.isArray(list) ? list : []) {
+    if (out.length >= 40) break;
+    const name = str(c && c.name).trim().slice(0, 40);
+    if (!name) continue;
+    let id = str(c && c.id).trim().slice(0, 60);
+    if (!id || used.has(id)) id = `rc_${crypto.randomBytes(4).toString('hex')}`;
+    while (used.has(id)) id = `rc_${crypto.randomBytes(4).toString('hex')}`;
+    used.add(id);
+    const rules = [];
+    for (const r of Array.isArray(c && c.rules) ? c.rules : []) {
+      if (rules.length >= 10) break;
+      const field = str(r && r.field);
+      const op = str(r && r.op);
+      const value = str(r && r.value).trim().slice(0, 100);
+      if (!RC_FIELDS.has(field) || !RC_OPS.has(op) || !value) continue;
+      rules.push({ field, op, value });
+    }
+    out.push({ id, name, match: c && c.match === 'all' ? 'all' : 'any', rules });
+  }
+  return out;
+}
+
+route('GET', '/api/reagent-cats', async (req, res) => ok(res, { items: reagentCats() }));
+
+route('PUT', '/api/reagent-cats', async (req, res) => {
+  const body = await readJson(req);
+  const items = normalizeReagentCats(body && body.items);
+  setSetting('reagent_cats', JSON.stringify(items));
+  ok(res, { items });
+});
+
 /* 试剂库条目：改名 / 删除。
    库条目是从投料行汇总出来的，所以：
      · 改名 = 把所有记录里这个试剂名**一起改掉**（只改库不带记录的话，下次保存又长回旧名字）；

@@ -266,6 +266,13 @@ function cancelEdit() {
   edit.field = '';
   edit.value = '';
 }
+/** 中文输入法按 Enter 是选字，不是保存；等 composition 结束再认 Enter。 */
+function onInlineEnter(it, ev) {
+  if (ev.isComposing || ev.keyCode === 229) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  commitEdit(it);
+}
 /** 双击保存：别名走全部记录同步的改名；MW/密度写库并标 manual；名字 / CAS 写库。 */
 async function commitEdit(it) {
   if (!edit.key) return;
@@ -327,15 +334,125 @@ const q = ref(String(route.query.q || ''));
 const structOpen = ref(false);
 const loading = ref(true);
 
+const cats = ref([]);
+const activeCat = ref('all');   // all | none | 分类 id
+const catOpen = ref(false);
+const catDraft = reactive({ id: '', name: '', match: 'any', rules: [] });
+const RULE_FIELDS = [
+  { key: 'name', label: '别名（简写）' },
+  { key: 'full_name', label: '实际名字' },
+  { key: 'cas', label: 'CAS' },
+  { key: 'role', label: '角色' },
+];
+const RULE_OPS = [
+  { key: 'contains', label: '包含' },
+  { key: 'not_contains', label: '不包含' },
+  { key: 'equals', label: '等于' },
+  { key: 'starts', label: '开头是' },
+];
+const norm = (s) => String(s == null ? '' : s).toLowerCase();
+function ruleHit(it, r) {
+  const got = norm(it[r.field]);
+  const val = norm(r.value).trim();
+  if (!val) return false;
+  if (r.op === 'contains') return got.includes(val);
+  if (r.op === 'not_contains') return !got.includes(val);
+  if (r.op === 'equals') return got.trim() === val;
+  if (r.op === 'starts') return got.startsWith(val);
+  return false;
+}
+function catMatches(cat, it) {
+  const rules = (cat.rules || []).filter((r) => r && String(r.value || '').trim());
+  if (!rules.length) return false;
+  return (cat.match === 'all' ? rules.every((r) => ruleHit(it, r)) : rules.some((r) => ruleHit(it, r)));
+}
+const catHitIds = computed(() => {
+  const out = new Map();
+  for (const c of cats.value) {
+    out.set(c.id, new Set(items.value.filter((it) => catMatches(c, it)).map((it) => it.key || it.name.toLowerCase())));
+  }
+  return out;
+});
+const anyCatIds = computed(() => {
+  const out = new Set();
+  for (const set of catHitIds.value.values()) for (const k of set) out.add(k);
+  return out;
+});
+const uncategorizedCount = computed(() => items.value.filter((it) => !anyCatIds.value.has(it.key || it.name.toLowerCase())).length);
+const catCount = (id) => (catHitIds.value.get(id) || new Set()).size;
+function toggleCat(id) {
+  activeCat.value = activeCat.value === id ? 'all' : id;
+}
+function blankRule() {
+  return { field: 'name', op: 'contains', value: '' };
+}
+function openNewCat() {
+  catDraft.id = '';
+  catDraft.name = '';
+  catDraft.match = 'any';
+  catDraft.rules = [blankRule()];
+  catOpen.value = true;
+}
+function openEditCat(c) {
+  catDraft.id = c.id;
+  catDraft.name = c.name;
+  catDraft.match = c.match === 'all' ? 'all' : 'any';
+  catDraft.rules = (c.rules || []).map((r) => ({ ...r }));
+  if (!catDraft.rules.length) catDraft.rules = [blankRule()];
+  catOpen.value = true;
+}
+function addCatRule() {
+  catDraft.rules.push(blankRule());
+}
+async function saveCat() {
+  const name = String(catDraft.name || '').trim();
+  if (!name) return toast('分类名不能为空', 'warn', 2000);
+  const rules = catDraft.rules
+    .map((r) => ({ field: r.field, op: r.op, value: String(r.value || '').trim() }))
+    .filter((r) => r.value);
+  if (!rules.length) return toast('至少要有一条条件', 'warn', 2200);
+  const item = { id: catDraft.id || '', name, match: catDraft.match === 'all' ? 'all' : 'any', rules };
+  const next = catDraft.id ? cats.value.map((c) => (c.id === catDraft.id ? item : c)) : [...cats.value, item];
+  try {
+    cats.value = await api.saveReagentCats(next);
+    catOpen.value = false;
+    toast('已保存分类', 'ok', 1800);
+  } catch (e) {
+    toast(e.message || '没存上', 'err');
+  }
+}
+async function deleteCat() {
+  if (!catDraft.id) return;
+  const okd = await confirm({ title: `删除分类「${catDraft.name}」？`, body: '只删分类规则，不改任何试剂。', danger: true, confirmText: '删除' });
+  if (!okd) return;
+  try {
+    cats.value = await api.saveReagentCats(cats.value.filter((c) => c.id !== catDraft.id));
+    if (activeCat.value === catDraft.id) activeCat.value = 'all';
+    catOpen.value = false;
+  } catch (e) {
+    toast(e.message || '没删成', 'err');
+  }
+}
+async function loadCats() {
+  try {
+    cats.value = await api.reagentCats();
+  } catch {
+    cats.value = [];
+  }
+}
+
 const shown = computed(() => {
   const k = q.value.trim().toLowerCase();
-  if (!k) return items.value;
-  return items.value.filter(
+  const list = !k ? items.value : items.value.filter(
     (it) => String(it.name || '').toLowerCase().includes(k)
       || String(it.full_name || '').toLowerCase().includes(k)
       || String(it.cas || '').toLowerCase().includes(k)
       || String(it.role || '').includes(k)
   );
+  if (activeCat.value === 'all') return list;
+  if (activeCat.value === 'none') return list.filter((it) => !anyCatIds.value.has(it.key || it.name.toLowerCase()));
+  const set = catHitIds.value.get(activeCat.value);
+  return set ? list.filter((it) => set.has(it.key || it.name.toLowerCase())) : list;
 });
 
 /** 标成固体 / 液体：固体不按密度折体积（TsCl 这种结晶密度折出来是错的） */
@@ -487,6 +604,7 @@ async function loadSites() {
 let offPageMenu = null;
 onMounted(() => {
   void load().then(() => void fillIds());
+  void loadCats();
   void loadSites();
   offPageMenu = setPageMenu(pageMenuHere);
 });
@@ -598,6 +716,43 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
         </div>
       </header>
 
+      <div class="rl-catbar">
+        <span class="rl-cat-cap">分类</span>
+        <button type="button" class="rl-cat-chip" :class="{ on: activeCat === 'all' }" @click="activeCat = 'all'">全部 <em>{{ items.length }}</em></button>
+        <template v-for="c in cats" :key="c.id">
+          <button type="button" class="rl-cat-chip" :class="{ on: activeCat === c.id }" @click="toggleCat(c.id)">{{ c.name }} <em>{{ catCount(c.id) }}</em></button>
+          <button type="button" class="rl-cat-edit" title="编辑分类规则" @click="openEditCat(c)">⋯</button>
+        </template>
+        <button type="button" class="rl-cat-chip" :class="{ on: activeCat === 'none' }" @click="toggleCat('none')">未分类 <em>{{ uncategorizedCount }}</em></button>
+        <button type="button" class="rl-cat-add" title="新建分类规则" @click="openNewCat">＋ 分类</button>
+      </div>
+
+      <AppModal v-if="catOpen" :model-value="catOpen" :title="catDraft.id ? '编辑分类规则' : '新建分类'" confirm-text="保存" width="640px" @close="catOpen = false" @confirm="saveCat">
+        <div class="rl-cat-form">
+          <label class="rl-cat-field">分类名
+            <input v-model="catDraft.name" class="input" placeholder="例如：钯催化剂" spellcheck="false" />
+          </label>
+          <div class="rl-rule-match">
+            <span>满足</span>
+            <button type="button" :class="{ on: catDraft.match === 'any' }" @click="catDraft.match = 'any'">任一条件</button>
+            <button type="button" :class="{ on: catDraft.match === 'all' }" @click="catDraft.match = 'all'">全部条件</button>
+          </div>
+          <div v-for="(r, i) in catDraft.rules" :key="i" class="rl-rule-row">
+            <select v-model="r.field" class="rl-rule-field">
+              <option v-for="f in RULE_FIELDS" :key="f.key" :value="f.key">{{ f.label }}</option>
+            </select>
+            <select v-model="r.op" class="rl-rule-op">
+              <option v-for="o in RULE_OPS" :key="o.key" :value="o.key">{{ o.label }}</option>
+            </select>
+            <input v-model="r.value" class="rl-rule-val" placeholder="配体 / Pd / 2622-14-2" spellcheck="false" />
+            <button type="button" class="rl-rule-x" title="删除这一条" @click="catDraft.rules.splice(i, 1)">×</button>
+          </div>
+          <button type="button" class="rl-rule-add" @click="addCatRule">＋ 条件</button>
+          <p class="rl-rule-hint">按别名 / 实际名字 / CAS / 角色的文字筛；分类只存规则，不改试剂本身。</p>
+          <button v-if="catDraft.id" type="button" class="rl-act is-danger rl-cat-del" @click="deleteCat">删除这个分类</button>
+        </div>
+      </AppModal>
+
       <!-- 自定义检索站点：自己的数据库 / 供应商页面，{name} 会换成试剂名 -->
       <AppModal v-if="sitesOpen" :model-value="sitesOpen" title="检索站点" confirm-text="保存" width="560px" @close="sitesOpen = false" @confirm="saveSites">
         <p class="hint" style="margin: 0 0 10px">「查不到」的试剂后面会列出这些链接。网址里用 <code>{name}</code> 占位，例如 <code>https://example.com/search?q={name}</code></p>
@@ -676,7 +831,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                     spellcheck="false"
                     @click.stop
                     @dblclick.stop
-                    @keydown.enter.prevent.stop="commitEdit(it)"
+                    @keydown.enter="onInlineEnter(it, $event)"
                     @keydown.esc.prevent.stop="cancelEdit"
                     @blur="commitEdit(it)"
                   />
@@ -731,7 +886,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                   spellcheck="false"
                   @click.stop
                   @dblclick.stop
-                  @keydown.enter.prevent.stop="commitEdit(it)"
+                  @keydown.enter="onInlineEnter(it, $event)"
                   @keydown.esc.prevent.stop="cancelEdit"
                   @blur="commitEdit(it)"
                 />
@@ -745,7 +900,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                   spellcheck="false"
                   @click.stop
                   @dblclick.stop
-                  @keydown.enter.prevent.stop="commitEdit(it)"
+                  @keydown.enter="onInlineEnter(it, $event)"
                   @keydown.esc.prevent.stop="cancelEdit"
                   @blur="commitEdit(it)"
                 />
@@ -775,7 +930,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                   inputmode="decimal"
                   @click.stop
                   @dblclick.stop
-                  @keydown.enter.prevent.stop="commitEdit(it)"
+                  @keydown.enter="onInlineEnter(it, $event)"
                   @keydown.esc.prevent.stop="cancelEdit"
                   @blur="commitEdit(it)"
                 />
@@ -792,7 +947,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                   inputmode="decimal"
                   @click.stop
                   @dblclick.stop
-                  @keydown.enter.prevent.stop="commitEdit(it)"
+                  @keydown.enter="onInlineEnter(it, $event)"
                   @keydown.esc.prevent.stop="cancelEdit"
                   @blur="commitEdit(it)"
                 />
