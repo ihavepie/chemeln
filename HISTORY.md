@@ -1,3 +1,8 @@
+## 2026-12-21 试剂库右键菜单：统一按整行
+
+- 去掉 `fieldMenu` / 逐列 `contextmenu`；只在 `<tr>` 上挂 `rowMenu`。右键实际名字 / 别名 / CAS / 角色任何一格，都是同一张行菜单（改别名 / 实际名字 / CAS、删除、外链、检索站点）。
+- 验证：四个单元格右键的 `.ctx-menu` 文本一致。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 试剂库一键补全实际名字 / CAS
 
 - 顶部加 `补全实际名字 / CAS（N）` 按钮：挑 `full_name` 或 `cas` 空的条目，每批 8 个走 `/api/reagents/verify-all`（`force:false`，只补空、不覆盖手填值），按钮显示 `补全中 done / total`，摘要多加 `缺实际名字 / CAS N 个`。

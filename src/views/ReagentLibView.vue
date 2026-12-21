@@ -172,36 +172,6 @@ async function editMeta(it, field) {
   }
 }
 
-const FIELD_LABEL = { full_name: '实际名字', name: '别名（简写）', cas: 'CAS' };
-async function copyField(it, field) {
-  const v = String(it[field] || '').trim();
-  if (!v) return;
-  try {
-    await navigator.clipboard.writeText(v);
-    toast(`已复制「${v}」`, 'ok', 1600);
-  } catch {
-    toast('复制不了（浏览器没给权限）', 'warn');
-  }
-}
-
-/** 右键这三个字段时，只给这个字段的「改 / 复制」，别把整排菜单摊在一起。 */
-function fieldMenu(ev, it, field) {
-  ev.preventDefault();
-  ev.stopPropagation();
-  const label = FIELD_LABEL[field] || field;
-  openCtxMenu(
-    ev,
-    [
-      { key: 'edit', label: `改${label}` },
-      { key: 'copy', label: `复制${label}`, disabled: !String(it[field] || '').trim() },
-    ],
-    (key) => {
-      if (key === 'edit') return field === 'name' ? renameEntry(it) : editMeta(it, field);
-      if (key === 'copy') return copyField(it, field);
-    }
-  );
-}
-
 /** 本页的空白处右键：试剂库自己的那几件事，其余交给通用菜单 */
 function pageMenuHere(ev) {
   openCtxMenu(
@@ -611,7 +581,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
           </thead>
           <tbody>
             <tr v-for="it in shown" :key="it.name" @click="copyName(it)" :title="`点一下复制「${it.name}」`" @contextmenu.stop.prevent="rowMenu($event, it)">
-              <td class="rl-name" @contextmenu.stop.prevent="fieldMenu($event, it, 'full_name')">
+              <td class="rl-name">
                 <span class="rl-name-top">
                   <button
                     type="button"
@@ -662,8 +632,8 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                   </span>
                 </span>
               </td>
-              <td class="rl-alias" @contextmenu.stop.prevent="fieldMenu($event, it, 'name')">{{ it.name || '—' }}</td>
-              <td class="rl-cas mono" @contextmenu.stop.prevent="fieldMenu($event, it, 'cas')">{{ it.cas || '—' }}</td>
+              <td class="rl-alias">{{ it.name || '—' }}</td>
+              <td class="rl-cas mono">{{ it.cas || '—' }}</td>
               <td class="rl-role">
                 <span class="rl-role-txt" :data-tone="roleTone(it.role)" :title="it.role || ''">{{ ROLE_EN[it.role] || it.role || '—' }}</span>
                 <button
