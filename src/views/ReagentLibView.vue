@@ -19,16 +19,16 @@ const customSites = ref([]);
 
 /** 表格列宽（拖表头右边界，宽度存 uiprefs 的 colw:reagents） */
 const COLDEFS = [
-  { key: 'full_name', label: '实际名字', w: 200 },
-  { key: 'name', label: '别名（简写）', w: 110 },
+  { key: 'full_name', label: '实际名字', w: 320 },
+  { key: 'name', label: '别名（简写）', w: 100 },
   { key: 'cas', label: 'CAS', w: 100 },
-  { key: 'role', label: '角色', w: 92 },
+  { key: 'role', label: '角色', w: 84 },
   { key: 'mw', label: '分子量', w: 70 },
-  { key: 'dens', label: '密度 / 浓度', w: 100 },
-  { key: 'per', label: '1 mmol 折算', w: 96 },
-  { key: 'used', label: '次数', w: 44 },
-  { key: 'live', label: '在用', w: 44 },
-  { key: 'when', label: '最近使用', w: 96 },
+  { key: 'dens', label: '密度 / 浓度', w: 90 },
+  { key: 'per', label: '1 mmol 折算', w: 90 },
+  { key: 'used', label: '次数', w: 40 },
+  { key: 'live', label: '在用', w: 40 },
+  { key: 'when', label: '最近使用', w: 90 },
   { key: 'more', label: '', w: 26 },
 ];
 const { tableEl, start: startResize, colStyle } = useColResize(
@@ -483,7 +483,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
 </script>
 
 <template>
-  <div class="single">
+  <div class="single rl-single">
     <div class="inner">
       <DocGrip />
       <header class="page-head rl-head">
