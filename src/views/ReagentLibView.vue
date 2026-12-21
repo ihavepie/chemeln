@@ -113,13 +113,17 @@ function openUrl(href) {
  */
 function rowMenu(ev, it) {
   const base = [
-    { key: 'rename', label: '改名' },
+    { key: 'rename', label: '改显示名（简写）' },
+    { key: 'fullname', label: '改实际名字' },
+    { key: 'cas', label: '改 CAS 号' },
     { key: 'del', label: '删除', danger: true },
     CTX_SEP,
   ];
   let links = [];
   openCtxMenu(ev, [...base, { key: 'loading', label: '正在解析化合物编号…', disabled: true }], (key) => {
     if (key === 'rename') return renameEntry(it);
+    if (key === 'fullname') return editMeta(it, 'full_name');
+    if (key === 'cas') return editMeta(it, 'cas');
     if (key === 'del') return removeEntry(it);
     if (key === 'sites') return openSites();
     if (key.startsWith('site:')) {
@@ -144,6 +148,26 @@ function rowMenu(ev, it) {
     // 菜单是响应式的：替换掉 items 就会就地刷新（人可能已经关掉了，也没关系）
     ctxMenu.items = items;
   });
+}
+
+/** 改实际名字 / CAS：只补库条目的说明，不改记录里用来显示的简写。 */
+async function editMeta(it, field) {
+  const cas = field === 'cas';
+  const v = await prompt({
+    title: cas ? `「${it.name}」的 CAS 号` : `「${it.name}」的实际名字`,
+    placeholder: cas ? '例如 2622-14-2' : '例如 tricyclohexylphosphane',
+    value: String(it[field] || ''),
+    confirmText: '保存',
+    allowEmpty: true,
+  });
+  if (v === null) return;
+  try {
+    await api.reagentPatch(it.key || it.name.toLowerCase(), { [field]: v.trim() });
+    await load();
+    toast('已保存', 'ok', 1800);
+  } catch (e) {
+    toast(e.message || '没存上', 'err');
+  }
 }
 
 /** 本页的空白处右键：试剂库自己的那几件事，其余交给通用菜单 */
@@ -233,7 +257,10 @@ const shown = computed(() => {
   const k = q.value.trim().toLowerCase();
   if (!k) return items.value;
   return items.value.filter(
-    (it) => String(it.name || '').toLowerCase().includes(k) || String(it.role || '').includes(k)
+    (it) => String(it.name || '').toLowerCase().includes(k)
+      || String(it.full_name || '').toLowerCase().includes(k)
+      || String(it.cas || '').toLowerCase().includes(k)
+      || String(it.role || '').includes(k)
   );
 });
 
@@ -540,6 +567,10 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                       @click.stop
                     >{{ l.label }}</a>
                   </span>
+                </span>
+                <span v-if="it.full_name || it.cas" class="rl-actual">
+                  <span v-if="it.full_name">{{ it.full_name }}</span>
+                  <span v-if="it.cas" class="mono">CAS {{ it.cas }}</span>
                 </span>
                 <!-- 同一个试剂用过的当量（一条记录填一条，这里按试剂归拢） -->
                 <span v-if="it.variants && it.variants.length" class="rl-vars">

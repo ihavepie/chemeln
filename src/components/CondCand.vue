@@ -45,11 +45,13 @@ const items = computed(() => {
   }
   for (const d of reagentDict()) {
     const n = norm(d.name);
-    if (!n.includes(k)) continue;
+    const full = norm(d.full_name);
+    const cas = norm(d.cas);
+    if (!n.includes(k) && !full.includes(k) && !cas.includes(k)) continue;
     const id = `n${n}`;
     if (seen.has(id)) continue;
     seen.add(id);
-    out.push({ kind: 'rgt', name: d.name, role: d.role, mw: d.mw, conc: d.conc, density: d.density, solid: d.solid });
+    out.push({ kind: 'rgt', name: d.name, cas: d.cas, full_name: d.full_name, role: d.role, mw: d.mw, conc: d.conc, density: d.density, solid: d.solid });
   }
   // 同组分的排前面（配体槽优先给配体）
   const same = props.role ? out.filter((x) => x.role === props.role) : [];

@@ -162,7 +162,11 @@ function dictHits(q) {
   const k = String(q || '').trim().toLowerCase();
   if (!k) return [];
   return reagentDict()
-    .filter((d) => d && d.name && d.name.toLowerCase().includes(k))
+    .filter((d) => d && (
+      String(d.name || '').toLowerCase().includes(k)
+      || String(d.full_name || '').toLowerCase().includes(k)
+      || String(d.cas || '').toLowerCase().includes(k)
+    ))
     .map((d) => ({ _dict: true, name: d.name, mw: d.mw, conc: d.conc, density: d.density, role: d.role, solid: d.solid }));
 }
 
@@ -969,8 +973,11 @@ function onName(r, commit = false) {
   } else if (!r._mwManual) {
     // 化合物库里没有 → 先按「用过的试剂」词库秒填（名字 / 分子量 / 密度 / 组分角色），
     // 再让 PubChem 去核对（查不到也不影响：词库的值已经在了）
-    const d = reagentDict().find((x) => String(x.name || '').toLowerCase() === key);
+    const d = reagentDict().find((x) =>
+      [x.name, x.full_name, x.cas].some((v) => String(v || '').trim().toLowerCase() === key)
+    );
     if (d) {
+      if (!sameKey(d.name, key)) r.name = d.name;
       if (num(d.conc) !== null) { r.mwText = `${round(d.conc, 2)}M`; onMw(r); }
       else if (num(d.mw) !== null) { r.mwText = Number(d.mw).toFixed(2); onMw(r); }
       // 固体（词库里标了 solid 的）：密度不参与折体积
@@ -980,7 +987,7 @@ function onName(r, commit = false) {
       // 角色只在还没挑过的时候才替他填（用户自己选的组分不被覆盖）
       if (d.role && (!r.role || r.role === '试剂')) r.role = d.role;
     }
-    void lookupName(r, key);
+    void lookupName(r);
   }
   props.notify();
 }

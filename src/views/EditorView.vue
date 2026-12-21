@@ -383,7 +383,9 @@ function mwOfName(name0) {
     [x.name, x.code, x.cas].some((v) => String(v || '').trim().toLowerCase() === name)
   );
   if (cmp && cmp.mw != null) return Number(cmp.mw);
-  const d = reagentDict().find((x) => String(x.name || '').trim().toLowerCase() === name);
+  const d = reagentDict().find((x) =>
+    [x.name, x.full_name, x.cas].some((v) => String(v || '').trim().toLowerCase() === name)
+  );
   return d && d.mw != null ? Number(d.mw) : null;
 }
 

@@ -450,6 +450,10 @@ ensureColumn('reagent_lib', 'manual', "manual TEXT NOT NULL DEFAULT ''");
 ensureColumn('reagent_lib', 'solid', 'solid INTEGER NOT NULL DEFAULT 0');
 ensureColumn('reagent_lib', 'checked_at', 'checked_at TEXT');
 ensureColumn('reagent_lib', 'check_state', "check_state TEXT NOT NULL DEFAULT ''");
+// 试剂库的「实际名字 / CAS」：name 仍是记录里显示、保存用的简写（键也按它）；
+// 全名只用来认人 / 搜索，显示还是用 name。
+ensureColumn('reagent_lib', 'full_name', "full_name TEXT NOT NULL DEFAULT ''");
+ensureColumn('reagent_lib', 'cas', "cas TEXT NOT NULL DEFAULT ''");
 // 投料行可以指向化合物库里的化合物；实验产物也可以
 ensureColumn('reagents', 'compound_id', 'compound_id INTEGER');
 ensureColumn('experiments', 'product_compound_id', 'product_compound_id INTEGER');

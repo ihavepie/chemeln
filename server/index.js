@@ -1202,7 +1202,7 @@ function bootstrap(query = {}) {
     if (!k) continue;
     const prev = seen.get(k);
     if (!prev) {
-      seen.set(k, { name: r.name.trim(), role: str(r.role), mw: r.mw, conc: r.conc, density: r.density });
+      seen.set(k, { name: r.name.trim(), full_name: '', cas: '', role: str(r.role), mw: r.mw, conc: r.conc, density: r.density });
       continue;
     }
     // 同名的老条目：只补它还空着的角色 / 数值，别把最新的这条盖掉
@@ -1210,12 +1210,12 @@ function bootstrap(query = {}) {
   }
   // 试剂库里核对过的 MW / 密度也带上：记录删了、或者那一行当时没填 MW，下次打这个名字也能自动带出来
   for (const l of db
-    .prepare("SELECT key, name, role, mw, conc, density, solid FROM reagent_lib WHERE trim(role) <> '底物'")
+    .prepare("SELECT key, name, full_name, cas, role, mw, conc, density, solid FROM reagent_lib WHERE trim(role) <> '底物'")
     .all()) {
     const prev = seen.get(l.key);
     if (!prev) {
-      if (l.mw != null || l.density != null || l.conc != null || l.solid) {
-        seen.set(l.key, { name: l.name, role: str(l.role), mw: l.mw, conc: l.conc, density: l.density, solid: l.solid ? 1 : 0 });
+      if (l.mw != null || l.density != null || l.conc != null || l.solid || l.full_name || l.cas) {
+        seen.set(l.key, { name: l.name, full_name: str(l.full_name), cas: str(l.cas), role: str(l.role), mw: l.mw, conc: l.conc, density: l.density, solid: l.solid ? 1 : 0 });
       }
       continue;
     }
@@ -1226,6 +1226,8 @@ function bootstrap(query = {}) {
     if (prev.density == null) prev.density = l.density;
     if (l.solid) prev.solid = 1;                   // 库里的「固体」标记更权威（记录那行可能没标）
     if (!prev.role) prev.role = str(l.role);
+    if (!prev.full_name) prev.full_name = str(l.full_name);
+    if (!prev.cas) prev.cas = str(l.cas);
   }
   const reagentDict = [...seen.values()].slice(0, 600);
 
@@ -6024,7 +6026,7 @@ function reagentLibRows(project, kw) {
   const projectArgs = project ? [project] : [];
   const lib = db
     .prepare(
-      `SELECT l.key, l.name, l.role, l.mw, l.conc, l.density, l.solid, l.updated_at, l.checked_at, l.check_state,
+      `SELECT l.key, l.name, l.full_name, l.cas, l.role, l.mw, l.conc, l.density, l.solid, l.updated_at, l.checked_at, l.check_state,
               (SELECT COUNT(*) FROM reagent_uses u WHERE u.key = l.key) AS used,
               -- 「在用 / 最近使用」要连变量格一起算：条件组里的试剂（Dcpf / Pivalic acid 这种）
               -- 不进投料表，只看 reagents 那几张行的话它们永远是「用 0 次、最近使用 —」（用户报过）
@@ -6081,13 +6083,15 @@ function reagentLibRows(project, kw) {
 
   const k = str(kw).trim().toLowerCase();
   return lib
-    .filter((it) => !k || it.name.toLowerCase().includes(k) || str(it.role).includes(k))
+    .filter((it) => !k || it.name.toLowerCase().includes(k) || str(it.full_name).toLowerCase().includes(k) || str(it.cas).toLowerCase().includes(k) || str(it.role).includes(k))
     .map((it) => {
       const density = it.density != null && it.density >= 0.3 && it.density <= 3.5 ? it.density : null;
       const mw = it.mw;
       return {
         key: it.key,
         name: it.name,
+        full_name: str(it.full_name),
+        cas: str(it.cas),
         role: it.role,
         mw,
         conc: it.conc,
@@ -6182,16 +6186,23 @@ function mwFromFormula(formula) {
 /** 核对一个试剂（key 或名字都行）。返回 { ok, state: 'ok'|'miss'|'error', mw, density, … } */
 async function verifyReagent(name, opts = {}) {
   const raw = str(name).trim();
-  const key = raw.toLowerCase();
+  let key = raw.toLowerCase();
   if (!key) return { name: raw, ok: false, state: 'error', reason: '空名字' };
-  const row = db.prepare('SELECT name, mw, density, manual, role, solid FROM reagent_lib WHERE key = ?').get(key);
+  const pickRow = 'SELECT key, name, full_name, cas, mw, density, manual, role, solid FROM reagent_lib WHERE ';
+  let row = db.prepare(`${pickRow}key = ?`).get(key);
+  if (!row) {
+    // 输入框里给的是 CAS：找到那条已有的试剂库条目，沿用它的短名 / key，别再建一条 CAS 名的重复项
+    row = db.prepare(`${pickRow}cas = ? LIMIT 1`).get(raw);
+    if (row) key = row.key;
+  }
   // 用户手填过的字段（MW / 密度）不再被联网结果覆盖
   const manual = new Set(String((row && row.manual) || '').split(',').map((x) => x.trim()).filter(Boolean));
   const label = (row && row.name) || raw;
+  const lookupLabel = (row && row.full_name) || label;
   let info = null;
   let netErr = null;
   try {
-    const got = await lookupInfo('name', label, opts);
+    const got = await lookupInfo('name', lookupLabel, opts);
     info = got.info;
     netErr = got.netErr;
   } catch (e) {
@@ -6236,6 +6247,10 @@ async function verifyReagent(name, opts = {}) {
   const prevDensity = numOrNull(row && row.density);
   const keepMw = prevMw != null && mw != null && !sameScale(prevMw, mw);
   const keepDensity = prevDensity != null && density != null && !sameScale(prevDensity, density);
+  const infoName = found ? str(info.name).trim() : '';
+  const infoCas = found && Array.isArray(info.cas) ? str(info.cas[0]).trim() : '';
+  const fullName = (row && row.full_name) || infoName;
+  const cas = (row && row.cas) || infoCas;
   if (!row) {
     // 库里还没有这个名字（典型：条件组「变量」那几行里的配体 / 催化剂，它们不进投料表）。
     // 查到了就**落一条进试剂库**——下次打这个名字 MW / 密度直接带出来，不用再联网；
@@ -6244,11 +6259,13 @@ async function verifyReagent(name, opts = {}) {
       return { name: label, key, ok: false, state: 'miss', source: (info && info.source) || 'pubchem', mw: null };
     }
     db.prepare(
-      `INSERT INTO reagent_lib(key, name, role, mw, density, created_at, updated_at, checked_at, check_state, manual, solid)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+      `INSERT INTO reagent_lib(key, name, full_name, cas, role, mw, density, created_at, updated_at, checked_at, check_state, manual, solid)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`
     ).run(
       key,
       label,
+      fullName,
+      cas,
       str(opts.role).slice(0, 20),
       mw,
       solidFlag === false ? density : null,
@@ -6262,11 +6279,14 @@ async function verifyReagent(name, opts = {}) {
   } else {
     db.prepare(
       `UPDATE reagent_lib SET mw = COALESCE(?, mw), density = COALESCE(?, density),
+              full_name = ?, cas = ?,
               checked_at = ?, check_state = ?, updated_at = ?, solid = ? WHERE key = ?`
     ).run(
       // 手动点「核对」（force）= 我信这次的结果：连「看起来已经是两位小数」的旧值也替换
       !manual.has('mw') && mw != null && (coarse || opts.force) && !keepMw ? mw : null,
       manual.has('density') || solidFlag !== false || keepDensity ? null : density,
+      fullName,
+      cas,
       ts,
       found || (row && row.mw != null) ? 'ok' : 'miss',
       ts,
@@ -6396,6 +6416,14 @@ route('PATCH', '/api/reagents/:key', async (req, res, params) => {
     const solid = body.solid ? 1 : 0;
     db.prepare('UPDATE reagent_lib SET solid = ?, updated_at = ? WHERE key = ?').run(solid, nowISO(), key);
     return ok(res, { key, solid });
+  }
+
+  // 实际名字 / CAS：只改库里的说明，不改记录里用来显示的简写（name / key）
+  if (body.full_name !== undefined || body.cas !== undefined) {
+    const fullName = body.full_name === undefined ? str(lib.full_name) : str(body.full_name).trim().slice(0, 200);
+    const cas = body.cas === undefined ? str(lib.cas) : str(body.cas).trim().slice(0, 80);
+    db.prepare('UPDATE reagent_lib SET full_name = ?, cas = ?, updated_at = ? WHERE key = ?').run(fullName, cas, nowISO(), key);
+    return ok(res, { key, full_name: fullName, cas });
   }
 
   const hasMarks = body.mw !== undefined || body.density !== undefined || body.conc !== undefined;

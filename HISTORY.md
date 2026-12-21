@@ -1,3 +1,9 @@
+## 2026-12-21 试剂库：实际名字 / 简写显示名 / CAS，输入按简写和 CAS 找
+
+- `reagent_lib` 加 `full_name`、`cas`（ensureColumn）；`name` 仍是记录里显示、保存和 key 用的简写。试剂库行尾菜单加「改显示名（简写）/ 改实际名字 / 改 CAS 号」，名字下方显示实际名字和 CAS；搜索匹配 name / full_name / cas。`verifyReagent` 成功后把 `info.name`、`info.cas[0]` 填进这两个空字段（不会覆盖已有值），并且输入 CAS 时也能找到库里已有那条（不会另建一条 CAS 名）。
+- `bootstrap.reagentDict` 带 `full_name` / `cas`；`CondCand`、`ReagentTable.dictHits` 候选按三者搜，选中一律填 `name`（简写）；`onName`、`mwOfName` 也认 `full_name` / `cas`。
+- 验证副本：给 P(Cy)3 补 `full_name=tricyclohexylphosphane`、`cas=2622-14-2` 后，`/e/400` 变量格输入 `2622-14-2` → 候选 `用过 | P(Cy)3 | MW 280.40`，点选后值变回 `P(Cy)3`；`/reagents?q=2622-14-2` 行内显示实际名和 CAS；核对 `bis(...)` 行后自动补出 `cas=106224-36-6`。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 CAS 输入：别再被 PubChem IUPAC 名反查坑掉；补 ChemicalBook 链接
 
 - 症状：`bis(2,2-dimethylpropanoate);palladium(2+)` 名字出来了，但双击报「查不到结构」。根因是上一条把 CAS `106224-36-6` 失焦换成 PubChem 的 IUPAC 名；这个带 `;` 的名字走 name 路径反查失败，而 CAS 查是成功的（缓存里也有 `smiles`）。
