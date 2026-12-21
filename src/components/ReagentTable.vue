@@ -781,7 +781,6 @@ async function lookupName(r, key0) {
     return;
   }
   r._miss = false;
-  if (isCasLike(key) && info.name) r.name = info.name;
   let mw = num(info.mw);
   // OPSIN 只回 SMILES：拿它在本地算分子式 / MW（openchemlib，不用联网）
   if (mw === null && info.smiles) {

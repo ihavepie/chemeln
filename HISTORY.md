@@ -1,3 +1,10 @@
+## 2026-12-21 CAS 输入：别再被 PubChem IUPAC 名反查坑掉；补 ChemicalBook 链接
+
+- 症状：`bis(2,2-dimethylpropanoate);palladium(2+)` 名字出来了，但双击报「查不到结构」。根因是上一条把 CAS `106224-36-6` 失焦换成 PubChem 的 IUPAC 名；这个带 `;` 的名字走 name 路径反查失败，而 CAS 查是成功的（缓存里也有 `smiles`）。
+- 撤销外部 CAS 的「改写成 name」（`CondCand.onBlur`、`ReagentTable.lookupName`）；本地库按 CAS 命中的 name 替换仍保留。`lookupInfo` 在 name 查不到时扫 `.cache/lookup` 里同名且仍新鲜的 `info` 兜底（旧记录里已写进去的 IUPAC 名也能查回结构）。
+- `varCard` 底部加 `PubChem ↗` / `ChemicalBook ↗` 链接（CAS 优先）。ChemicalBook 没公开接口，仍只跳转到它的搜索页，不抓它填 MW/结构。
+- 验证副本 `/e/400`：原来那条 `bis(...);palladium(2+)` 双击能出 SVG、`C10H18O4Pd · MW 308.67`、`CAS 106224-36-6`，两条链接的 href 带该 CAS。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 试剂/变量名：结构卡显示 CAS，输入框支持 CAS
 
 - `bootstrap.compoundDict` / `/api/compounds` 的 SELECT 加 `c.cas`，化合物库搜索 q 也查 `c.cas`；变量格的 `mwOfName` / `openVarCard` 按 CAS 认化合物。

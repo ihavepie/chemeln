@@ -904,6 +904,12 @@
   gap: 8px;
   margin-top: 1px;
 }
+.sheet .rtable .cmp-pop-links { justify-content: flex-start; gap: 10px; margin-top: 3px; }
+.sheet .rtable .cmp-pop-links a {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 0.04em;
+  color: var(--accent-ink); text-decoration: none;
+}
+.sheet .rtable .cmp-pop-links a:hover { text-decoration: underline; }
 
 .sheet .rtable .cmp-pop-unlink {
   border: none;

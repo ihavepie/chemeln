@@ -10,7 +10,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { compoundDict, reagentDict } from '../store.js';
 import { markPopupOpen, ignoreOutsideClick } from '../lib/popguard.js';
-import { isCasLike, nameInfo } from '../lib/lookup.js';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -76,21 +75,8 @@ function onInput(ev) {
 function onFocus() {
   /* 什么都不做 */
 }
-let casLookupSeq = 0;
-async function onBlur() {
+function onBlur() {
   open.value = false;
-  const t = String(props.modelValue || '').trim();
-  if (!isCasLike(t)) return;
-  const local = compoundDict().find((c) => norm(c.cas) === norm(t));
-  if (local && local.name) {
-    emit('update:modelValue', local.name);
-    return;
-  }
-  const seq = ++casLookupSeq;
-  const info = await nameInfo(t);
-  if (seq !== casLookupSeq) return;
-  if (String(props.modelValue || '').trim() !== t) return;
-  if (info && info.name) emit('update:modelValue', info.name);
 }
 
 function pick(it) {

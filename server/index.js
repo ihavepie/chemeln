@@ -5790,6 +5790,32 @@ function lookupCachePath(kind, value) {
   return path.join(LOOKUP_DIR, `${h}.json`);
 }
 
+/**
+ * 按 PubChem 的 IUPAC 名反查不一定通（带 `;` 的配位化合物名实测 name 路径查不回）。
+ * 之前用 CAS 已经查到的同一条 cache 里有 name / cas / smiles —— 名字对得上就拿来兜底。
+ */
+async function cachedLookupByName(value) {
+  const want = String(value || '').trim().toLowerCase();
+  if (!want) return null;
+  try {
+    for (const f of await fsp.readdir(LOOKUP_DIR)) {
+      if (!f.endsWith('.json')) continue;
+      try {
+        const raw = JSON.parse(await fsp.readFile(path.join(LOOKUP_DIR, f), 'utf8'));
+        const info = raw && raw.info;
+        if (!info || !info.found || !info.smiles) continue;
+        if (Date.now() - (raw.at || 0) > LOOKUP_TTL) continue;
+        if (String(info.name || '').trim().toLowerCase() === want) return info;
+      } catch {
+        /* 一条坏缓存不影响别的 */
+      }
+    }
+  } catch {
+    /* 没缓存目录 = 没有可兜底的 */
+  }
+  return null;
+}
+
 /* --- 名字查不到时的第二、第三个来源（都是免费公开接口，不需要 key） ---------------
    OPSIN：系统命名 / IUPAC 名 → SMILES。拿到 SMILES 就能在**本地**算出分子式和 MW
           （前端 lib/chem.js，openchemlib），所以这里只回 SMILES 不算重量。
@@ -5907,6 +5933,10 @@ async function lookupInfo(kind, value, { force = false } = {}) {
     info = await pubchemLookup(kind, alias || value);
   } catch (e) {
     netErr = e;   // PubChem 不通就先记下，后面还有别的源可以试
+  }
+  if ((!info || !info.found) && kind === 'name') {
+    const hit = await cachedLookupByName(value);
+    if (hit) info = hit;
   }
   // PubChem 没有 → 再问 OPSIN（系统命名）和 Wikidata（中文名）；都是按名字查才有意义。
   // **中文名先问 Wikidata**：OPSIN 只认系统命名（英文），拿「甲苯」去问它必然白等 7 秒。

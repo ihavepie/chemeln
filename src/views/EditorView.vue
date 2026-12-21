@@ -46,7 +46,7 @@ import { onUiMerged, uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
 import { composeChainSvg } from '../lib/scheme.js';
 import { styleSig } from '../lib/style.js';
 import { analyzeSmiles, svgToFile } from '../lib/chem.js';
-import { nameInfo } from '../lib/lookup.js';
+import { chemicalBookUrl, nameInfo, pubchemUrl } from '../lib/lookup.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -396,6 +396,12 @@ const svgDataUri = (svg) => `data:image/svg+xml;base64,${btoa(unescape(encodeURI
  * 查不到就写在卡里（不弹空卡、也不 toast），卡本身照旧能关。
  */
 const varCard = reactive({ open: false, i: -1, name: '', loading: false, url: '', code: '', sub: '', formula: '', mw: null, cas: '', src: '', error: '' });
+const varCardPubUrl = computed(() => varCard.open
+  ? pubchemUrl({ cas: varCard.cas ? [varCard.cas] : [], name: varCard.sub || varCard.name })
+  : '');
+const varCardCbUrl = computed(() => varCard.open
+  ? chemicalBookUrl({ cas: varCard.cas ? [varCard.cas] : [], name: varCard.sub || varCard.name })
+  : '');
 let varCardSeq = 0;
 function closeVarCard() {
   if (!varCard.open) return;
@@ -3523,6 +3529,10 @@ const previewMeta = computed(() => ({
                         </div>
                         <div v-if="varCard.cas" class="cmp-pop-line">
                           <span class="mono">CAS {{ varCard.cas }}</span>
+                        </div>
+                        <div v-if="varCardPubUrl || varCardCbUrl" class="cmp-pop-line cmp-pop-links">
+                          <a v-if="varCardPubUrl" :href="varCardPubUrl" target="_blank" rel="noreferrer" @click.stop>PubChem ↗</a>
+                          <a v-if="varCardCbUrl" :href="varCardCbUrl" target="_blank" rel="noreferrer" @click.stop>ChemicalBook ↗</a>
                         </div>
                       </div>
                     </div>
