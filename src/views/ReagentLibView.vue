@@ -316,6 +316,9 @@ const liveCount = computed(() => items.value.filter((it) => it.live > 0).length)
 const pendingCount = computed(() => items.value.filter((it) => !it.checkedAt && it.role !== '底物').length);
 /** 核过了、但三个库都没有的 */
 const missCount = computed(() => items.value.filter((it) => it.checkState === 'miss').length);
+/** 老条目以前没存实际名字 / CAS：补全时只挑这两格空着的，不挨个点 ✓ */
+const metaMissing = computed(() => items.value.filter((it) => !String(it.full_name || '').trim() || !String(it.cas || '').trim()));
+const metaMissingCount = computed(() => metaMissing.value.length);
 
 const describe = (r) => {
   const bits = [];
@@ -350,6 +353,9 @@ async function verify(it) {
 /** 全部核对：一批一批地喂（服务端一次查 6 个），按钮上直接显示进度 */
 const allRun = ref(false);
 const allDone = ref(0);
+const metaRun = ref(false);
+const metaDone = ref(0);
+const metaTotal = ref(0);
 async function verifyAll() {
   if (allRun.value) return;
   const todo = pendingCount.value;
@@ -386,6 +392,36 @@ async function verifyAll() {
   if (!allDone.value && err) toast('一个也没查成，像是网不通', 'warn', 3000);
   else if (left) toast(`核对了 ${allDone.value} 个，还有 ${left} 个没查`, 'warn', 3200);
   else toast(todo ? `核对了 ${allDone.value} 个，都有 MW 了` : `重查了 ${allDone.value} 个`, 'ok', 2600);
+}
+
+/** 批量补实际名字 / CAS：只补空，不强制覆盖手填值；一批 8 个，按钮上给进度。 */
+async function fillMetaMissing() {
+  if (metaRun.value || allRun.value) return;
+  const names = metaMissing.value.map((it) => it.name);
+  if (!names.length) return toast('实际名字和 CAS 都齐了', 'ok', 1800);
+  metaRun.value = true;
+  metaDone.value = 0;
+  metaTotal.value = names.length;
+  let err = 0;
+  try {
+    for (let i = 0; i < names.length; i += 8) {
+      const batch = names.slice(i, i + 8);
+      const r = await api.reagentsVerifyAll({ names: batch, limit: batch.length, force: false });
+      const list = (r && r.results) || [];
+      err += list.filter((x) => x.state === 'error').length;
+      metaDone.value += list.filter((x) => x.state !== 'error').length;
+      await load();
+      if (err >= 4 && metaDone.value === 0) break;   // 和全部核对一样：一直失败就别空转
+    }
+  } catch (e) {
+    toast(e.message || '补全失败（可能没联网）', 'err');
+  } finally {
+    metaRun.value = false;
+  }
+  const left = metaMissingCount.value;
+  if (!metaDone.value && err) toast('一个也没补成，像是网不通', 'warn', 3000);
+  else if (left) toast(`补了 ${metaDone.value} 个；还有 ${left} 个查不到 / 没名字，手填或右键改`, 'warn', 3200);
+  else toast(`补全了 ${metaDone.value} 个：实际名字 / CAS 都齐了`, 'ok', 2600);
 }
 
 async function load() {
@@ -499,10 +535,19 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
           <button
             type="button"
             class="rl-allcheck"
-            :disabled="allRun || (!pendingCount && !missCount)"
+            :disabled="allRun || metaRun || (!pendingCount && !missCount)"
             @click="verifyAll"
           >
             {{ allRun ? `核对中 ${allDone}${pendingCount ? ` / ${allDone + pendingCount}` : ''}` : pendingCount ? `全部核对（${pendingCount}）` : missCount ? `重查查不到的（${missCount}）` : '都核对过了' }}
+          </button>
+          <button
+            v-if="metaMissingCount || metaRun"
+            type="button"
+            class="rl-allcheck"
+            :disabled="metaRun || allRun"
+            @click="fillMetaMissing"
+          >
+            {{ metaRun ? `补全中 ${metaDone} / ${metaTotal}` : `补全实际名字 / CAS（${metaMissingCount}）` }}
           </button>
           <button type="button" class="rl-allcheck rl-sites-btn" @click="openSites">检索站点</button>
           <button type="button" class="rl-allcheck rl-sites-btn" title="画得出结构、记不住名字时用" @click="structOpen = true">按结构</button>
@@ -537,6 +582,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
           {{ items.length }} 个试剂（输入过的都留着）· 当前在用 {{ liveCount }} 个 · 固体 {{ solidCount }} 个
           <span v-if="pendingCount">· 待核对 {{ pendingCount }} 个</span>
           <span v-if="unknownSolid">· 固液待定 {{ unknownSolid }} 个</span>
+          <span v-if="metaMissingCount">· 缺实际名字 / CAS {{ metaMissingCount }} 个</span>
           <span v-if="q.trim()">· 筛出 {{ shown.length }} 个</span>
           <!-- 图注：名字前面那个点是什么意思 -->
           <span class="rl-legend">

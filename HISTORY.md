@@ -1,3 +1,9 @@
+## 2026-12-21 试剂库一键补全实际名字 / CAS
+
+- 顶部加 `补全实际名字 / CAS（N）` 按钮：挑 `full_name` 或 `cas` 空的条目，每批 8 个走 `/api/reagents/verify-all`（`force:false`，只补空、不覆盖手填值），按钮显示 `补全中 done / total`，摘要多加 `缺实际名字 / CAS N 个`。
+- 验证副本 34 条缺 → 跑完 26 条填上；剩 8 条：`Pd(OPiv)2`、`LDA`、`LAH`、`Dcpf`（全名有但 PubChem 没给 CAS）、`Pd()`、`Pd(OPiv)`、`Pd(OT)`、`Pd(TFA)`（查不到）。按钮会留着数字，再点一次可以重试；查不到的用右键手填。
+- `check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 「重查」= 所有信息一起重新核对
 
 - `verifyReagent` 的 `force` 现在不只是 MW / 密度：实际名字 `full_name`、`cas` 也用这次结果覆盖（非 force 仍只补空）；手填过的 MW / 密度也服从手动重查。
