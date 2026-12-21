@@ -7,6 +7,7 @@ import { api } from '../api.js';
 import { loadBoot, loadList, setProject, store } from '../store.js';
 import { STATUS_TONE } from '../lib/ui.js';
 import { round } from '../lib/reagent.js';
+import { compoundMenu, experimentMenu } from '../lib/rowmenu.js';
 import DocGrip from '../components/DocGrip.vue';
 
 const router = useRouter();
@@ -114,7 +115,7 @@ async function byProject(name) {
             <div v-if="expHits.length" class="dash-group">
               <p class="dash-sub">实验 <span class="mono">{{ expTotal }}</span></p>
               <div class="recent-list">
-                <div v-for="e in expHits" :key="e.id" class="recent-row" @click="router.push(`/e/${e.id}`)">
+                <div v-for="e in expHits" :key="e.id" class="recent-row" @click="router.push(`/e/${e.id}`)" @contextmenu="experimentMenu($event, e, router)">
                   <span class="code">{{ e.code }}</span>
                   <span class="t">{{ e.title || '（未命名实验）' }}</span>
                   <span class="tag" :class="STATUS_TONE[e.status]">{{ e.status }}</span>
@@ -129,7 +130,7 @@ async function byProject(name) {
             <div v-if="cmpHits.length" class="dash-group">
               <p class="dash-sub">化合物 <span class="mono">{{ cmpTotal }}</span></p>
               <div class="recent-list">
-                <div v-for="c in cmpHits" :key="c.id" class="recent-row" @click="router.push(`/c/${c.id}`)">
+                <div v-for="c in cmpHits" :key="c.id" class="recent-row" @click="router.push(`/c/${c.id}`)" @contextmenu="compoundMenu($event, c, router)">
                   <span class="code">{{ c.code || '—' }}</span>
                   <span class="t">{{ c.name || '（未命名化合物）' }}</span>
                   <span class="tag">{{ c.kind }}</span>

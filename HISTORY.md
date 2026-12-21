@@ -1,3 +1,11 @@
+## 2026-12-21 续：右键收尾、弹窗共用件、打印基线更新
+
+- 右键补完：`ResultBlock` 的 TLC 缩略图（看大图 / 设为结果区板图 / 换哪几张）、`TlcBoard` 的圈与小卡（设 / 取消主化合物、删掉这一圈）、`ReagentTable` 的投料行（按 PubChem 重查 / 设为变量 / 删除该行；输入框内仍原生菜单）、`EditorView` 平行书签（打开 / 按这条新建平行 / 复制编号）、工作台搜索结果、设置页分类树（改名 / 删除）。
+- 弹窗：`CategoryPickDialog`（附件 / 化合物文件的改分类弹窗）、`PathImportDialog`（从路径导入）收成共用组件；`AppModal` 加 `#footer` 插槽（自定义底栏可换掉默认按钮）。顺手补上 `CompoundDetail` 漏掉的 `FilePreview` import —— 之前点化合物文件只会静默失败（Vue 未解析组件），现在能开预览。
+- `ContextMenu`：打开后把焦点放到第一个可用项，↑↓ / Home / End 移动，Esc 关闭并把焦点还给原元素；键盘触发的 contextmenu（坐标 0,0）贴着目标元素弹出。
+- 基线：看了 #206 / #400 的第 1、2 页截图后更新 `test/print-baseline.json`：206 → 980/831，400 → 980/954；`npm run check:pages` 恢复通过（默认最新 #400）。
+- 验证：`check` 106 / `check:types` 0 / `build` 过；隔离副本 + WKWebView 实测以上新菜单、两个弹窗、化合物文件预览、键盘菜单；全路由 smoke 0 console warn / error。
+
 ## 2026-12-21 右键按元素给 + 公共件再抽一轮
 
 - 右键：实验 / 化合物表格整行直接走各自的 `experimentMenu` / `compoundMenu`；记录页附件行、化合物档案的核磁行 / TLC 图 / 附件行、记录页 TLC 缩略图共用 `lib/filemenu.js`（打开 / 改分类 / 删除；锁定=只读时禁用）。分类菜单和「新建分类」收进 `lib/catmenu.js`：中栏段头、卡片墙组头、页面菜单共用；未分类组头也有「筛选 / 在此新建」，化合物中栏卡片补上分类上下文。

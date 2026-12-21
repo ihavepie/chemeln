@@ -77,8 +77,20 @@ function onPointerDown(ev) {
   if (el.value?.contains(ev.target) || subEl.value?.contains(ev.target)) return;
   closeCtxMenu();
 }
+function moveFocus(step) {
+  const list = [...document.querySelectorAll('.ctx-menu .ctx-opt:not(:disabled)')];
+  if (!list.length) return;
+  const cur = list.indexOf(document.activeElement);
+  const i = step === 'first' ? 0 : step === 'last' ? list.length - 1 : (cur < 0 ? (step > 0 ? 0 : list.length - 1) : (cur + step + list.length) % list.length);
+  list[i]?.focus({ preventScroll: true });
+}
 function onKey(ev) {
-  if (ev.key === 'Escape') closeCtxMenu();
+  if (ev.key === 'Escape') { closeCtxMenu(); return; }
+  if (!ctxMenu.open) return;
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); moveFocus(1); }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); moveFocus(-1); }
+  else if (ev.key === 'Home') { ev.preventDefault(); moveFocus('first'); }
+  else if (ev.key === 'End') { ev.preventDefault(); moveFocus('last'); }
 }
 function onContext(ev) {
   // 卡片自己会在 contextmenu 里重新打开菜单（那一次走冒泡），这里只管「别处」
@@ -94,11 +106,20 @@ function onAnyContext(ev) {
 }
 const onAway = () => closeCtxMenu();
 
+let returnFocus = null;
 watch(
   () => ctxMenu.open,
-  (v) => {
+  async (v) => {
     sub.value = null;
-    if (v) void place();
+    if (v) {
+      returnFocus = document.activeElement;
+      await place();
+      await nextTick();
+      el.value?.querySelector('.ctx-opt:not(:disabled)')?.focus({ preventScroll: true });
+    } else {
+      if (returnFocus?.isConnected) returnFocus.focus?.({ preventScroll: true });
+      returnFocus = null;
+    }
   }
 );
 
@@ -129,6 +150,7 @@ onBeforeUnmount(() => {
       ref="el"
       class="ctx-menu"
       role="menu"
+      tabindex="-1"
       :style="pos"
       @contextmenu.prevent
       @pointerleave="laterHideSub"
@@ -160,6 +182,7 @@ onBeforeUnmount(() => {
       ref="subEl"
       class="ctx-menu is-sub"
       role="menu"
+      tabindex="-1"
       :style="subPos"
       @contextmenu.prevent
       @pointerenter="keepSub"

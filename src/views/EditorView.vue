@@ -35,6 +35,8 @@ import { KINDS } from '../lib/kind.js';
 import { useAutosave } from '../lib/autosave.js';
 import { confirm, confirmLines, prompt, toast } from '../lib/feedback.js';
 import { promptNewCategory } from '../lib/catmenu.js';
+import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
+import { copyText } from '../lib/rowmenu.js';
 import { amountText, derive, eqLabel, eqNum, mwText, normalizeEqInput, num, round, saneDensity, volText } from '../lib/reagent.js';
 import { applyNumeric } from '../lib/numinput.js';
 import { buildReportCard, reportCardCss } from '../lib/reportcard.js';
@@ -2750,6 +2752,36 @@ async function newParallel() {
   }
 }
 
+/** 书签上右键：打开这条 / 按这条新建平行实验 / 复制编号（书签是 sibling 摘要，别拿它冒充完整记录去用记录菜单） */
+async function newParallelFrom(s) {
+  try {
+    if (dirty.value) await flush();
+    const e = await api.parallel(s.id);
+    await loadList();
+    router.push(`/e/${e.id}`);
+    toast(`已按 ${s.code} 新建平行实验；结果留空`, 'ok');
+  } catch (err) {
+    toast(err.message || '建不了平行实验', 'err');
+  }
+}
+function bookmarkMenu(ev, s) {
+  const current = String(s.id) === String(exp.value?.id);
+  openCtxMenu(
+    ev,
+    [
+      { key: 'open', label: '打开这条实验', icon: 'file', disabled: current, hint: current ? '当前' : '' },
+      { key: 'parallel', label: '按这条新建平行实验', icon: 'plus' },
+      CTX_SEP,
+      { key: 'copy', label: '复制编号', icon: 'hash', hint: s.code },
+    ],
+    async (key) => {
+      if (key === 'open') router.push(`/e/${s.id}`);
+      else if (key === 'parallel') await newParallelFrom(s);
+      else if (key === 'copy') await copyText(s.code, '编号');
+    }
+  );
+}
+
 /** 悬停预览卡：跟着鼠标所在的那枚书签定位，永远放在书签**左边**（不压纸张）。
  *  形态照 DSH 的 turn 预览卡——不带箭头，跟书签留 12px。 */
 const peek = ref(null);
@@ -3704,6 +3736,7 @@ const previewMeta = computed(() => ({
               @mouseenter="showPeek(s, $event)"
               @mouseleave="hidePeek()"
               @click="String(s.id) === String(exp.id) ? null : router.push(`/e/${s.id}`)"
+              @contextmenu="bookmarkMenu($event, s)"
             >
               <!-- 编号写在纸面自己的左边距里（短杠右侧）：写在外侧那条缝里会被悬停预览卡盖住。
                    详细的条件 / 结果还是靠悬停预览卡。 -->

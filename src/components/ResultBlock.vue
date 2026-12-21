@@ -7,6 +7,7 @@ import { api } from '../api.js';
 import { num, round, yieldInfo } from '../lib/reagent.js';
 import { applyNumeric } from '../lib/numinput.js';
 import FilePreview from './FilePreview.vue';
+import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
 
 const props = defineProps({
   model: { type: Object, required: true },
@@ -66,6 +67,31 @@ function chooseShot(a) {
   props.model.tlc_shot_id = Number(a.id);
   pickShot.value = false;
   props.notify();
+}
+
+/** 结果区 TLC 缩略图的右键：看大图 / 设为结果区板图 / 换哪几张挂在结果里 */
+function tlcThumbMenu(ev, a) {
+  openCtxMenu(
+    ev,
+    [
+      { key: 'open', label: '看大图', icon: 'file' },
+      {
+        key: 'pin',
+        label: '设为结果区板图',
+        icon: 'check',
+        disabled: props.locked || Number(props.model.tlc_shot_id) === Number(a.id),
+        hint: props.locked ? '已锁定' : Number(props.model.tlc_shot_id) === Number(a.id) ? '已挂' : '',
+      },
+      ...(props.tlc.length > 1 && !props.locked
+        ? [CTX_SEP, { key: 'pick', label: '换哪几张挂在结果里…', icon: 'edit' }]
+        : []),
+    ],
+    (key) => {
+      if (key === 'open') openShot(a);
+      else if (key === 'pin') chooseShot(a);
+      else if (key === 'pick') pickShot.value = true;
+    }
+  );
 }
 const list = ref([]);
 const picked = ref(null);
@@ -401,6 +427,7 @@ function onYieldInput(ev, r) {
                   class="tlc-mini-btn"
                   :title="(s2.original_name || 'TLC') + ' · 点开看大图'"
                   @click="openShot(s2)"
+                  @contextmenu="tlcThumbMenu($event, s2)"
                 >
                   <img :src="'/api/files/' + s2.id" alt="TLC" loading="lazy" />
                 </button>
@@ -473,6 +500,7 @@ function onYieldInput(ev, r) {
                 class="tlc-mini-btn"
                 :title="(s.original_name || 'TLC') + ' · 点开看大图'"
                 @click="openShot(s)"
+                @contextmenu="tlcThumbMenu($event, s)"
               >
                 <img :src="'/api/files/' + s.id" alt="TLC" loading="lazy" />
               </button>

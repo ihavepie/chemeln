@@ -12,6 +12,9 @@ import AppModal from '../components/AppModal.vue';
 import HistoryModal from '../components/HistoryModal.vue';
 import SketcherModal from '../components/SketcherModal.vue';
 import TlcOcr from '../components/TlcOcr.vue';
+import FilePreview from '../components/FilePreview.vue';
+import CategoryPickDialog from '../components/CategoryPickDialog.vue';
+import PathImportDialog from '../components/PathImportDialog.vue';
 import { api } from '../api.js';
 import { loadBoot, loadCompounds, store, categoriesOfProject, quickList } from '../store.js';
 import { printCompoundLabel } from '../lib/label.js';
@@ -29,6 +32,8 @@ import { promptNewCategory } from '../lib/catmenu.js';
 import { openFileMenu } from '../lib/filemenu.js';
 import { round } from '../lib/reagent.js';
 
+const cmpCatOptions = computed(() => CMP_CAT_ORDER.map((k) => ({ key: k, label: CMP_CAT_LABEL[k] })));
+
 const props = defineProps({ compoundId: { type: [String, Number], required: true } });
 const router = useRouter();
 const route = useRoute();
@@ -42,7 +47,6 @@ const stdList = ref([]);
 const stdPick = ref(null);
 const recat = ref(null);
 const pathModal = ref(false);
-const pathValue = ref('');
 const cat = ref('auto');
 
 // 化合物的「来源」：可以手选（form.source_label），空着就按来源记录的 kind 自动算
@@ -791,13 +795,12 @@ function onDrop(e) {
   if (list.length) void uploadTo(cat.value === 'auto' ? guessCmpCategory(list[0].name) : cat.value, list);
 }
 
-async function importPath() {
-  const p = pathValue.value.trim();
+async function importPath(raw) {
+  const p = String(raw || '').trim();
   pathModal.value = false;
   if (!p) return;
   try {
     await api.uploadCompoundPath(c.value.id, { path: p, category: cat.value === 'auto' ? 'nmr_raw' : cat.value });
-    pathValue.value = '';
     await reload();
     toast('已从路径导入');
   } catch (e) {
@@ -1224,24 +1227,18 @@ function openSpectra() {
       </div>
     </AppModal>
 
-    <AppModal v-if="recat" title="这个文件算什么" :show-confirm="false" @close="recat = null">
-      <div class="cat-picker">
-        <button
-          v-for="k in CMP_CAT_ORDER"
-          :key="k"
-          class="cat-opt"
-          :aria-selected="k === recat.category ? 'true' : 'false'"
-          @click="setCategory(recat, k)"
-        >
-          {{ CMP_CAT_LABEL[k] }}
-        </button>
-      </div>
-    </AppModal>
+    <CategoryPickDialog
+      v-if="recat"
+      title="这个文件算什么"
+      :value="recat.category"
+      :options="cmpCatOptions"
+      @close="recat = null"
+      @pick="(k) => setCategory(recat, k)"
+    />
 
-    <AppModal v-if="pathModal" title="从路径导入" confirm-text="导入" @close="pathModal = false" @confirm="importPath">
+    <PathImportDialog :open="pathModal" placeholder="/Users/you/NMR/…/10" @close="pathModal = false" @confirm="importPath">
       粘贴本机绝对路径（文件或文件夹）。Bruker 原始数据一般是 <span class="mono">…/样品/10</span> 这种目录。
-      <input v-model="pathValue" class="input" placeholder="/Users/you/NMR/…/10" style="font-family: var(--mono); font-size: 12px; margin-top: 10px" />
-    </AppModal>
+    </PathImportDialog>
 
     <FilePreview v-if="preview" :src="preview.src" :name="preview.name" :meta="previewMeta" @close="preview = null" />
 

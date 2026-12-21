@@ -5,6 +5,7 @@ import Icon from '../components/Icon.vue';
 import SearchBox from '../components/SearchBox.vue';
 import AppModal from '../components/AppModal.vue';
 import { api } from '../api.js';
+import { openCtxMenu } from '../lib/ctxmenu.js';
 import { peekPrefs, setPeekPref, PEEK_LABELS } from '../lib/peek.js';
 import {
   sheetPrefs,
@@ -322,6 +323,21 @@ async function removeCategory(g) {
   } catch (e) {
     toast(e.message, 'err');
   }
+}
+
+/** 设置页分类树里一行的右键：重命名 / 删除（跟行里的两个小按钮做同一件事） */
+function catRowMenu(ev, g) {
+  openCtxMenu(
+    ev,
+    [
+      { key: 'rename', label: '重命名分类', icon: 'edit' },
+      { key: 'delete', label: '删除分类', icon: 'trash', danger: true },
+    ],
+    async (key) => {
+      if (key === 'rename') await renameCategory(g);
+      else if (key === 'delete') await removeCategory(g);
+    }
+  );
 }
 
 /* ---- 课题 ---- */
@@ -1117,6 +1133,7 @@ function setScrollSwitch(v) {
               :key="g.id"
               class="cat-item merged"
               :class="{ 'is-dragging': dragCat && dragCat.id === g.id }"
+              @contextmenu="catRowMenu($event, g)"
             >
               <span
                 class="cat-grip"
@@ -1187,6 +1204,7 @@ function setScrollSwitch(v) {
               :key="g.id"
               class="cat-item merged"
               :class="{ 'is-dragging': dragCat && dragCat.id === g.id }"
+              @contextmenu="catRowMenu($event, g)"
             >
               <span
                 class="cat-grip"

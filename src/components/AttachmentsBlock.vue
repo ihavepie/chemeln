@@ -4,6 +4,8 @@ import AppButton from './AppButton.vue';
 import Icon from './Icon.vue';
 import AppModal from './AppModal.vue';
 import FilePreview from './FilePreview.vue';
+import CategoryPickDialog from './CategoryPickDialog.vue';
+import PathImportDialog from './PathImportDialog.vue';
 import { api } from '../api.js';
 import { toast } from '../lib/feedback.js';
 import { CATEGORY_LABEL, CATEGORY_ORDER, fmtSize, guessCategory, isImageName } from '../lib/ui.js';
@@ -21,7 +23,6 @@ const fileInput = ref(null);
 const cat = ref('auto');
 const note = ref('');
 const pathModal = ref(false);
-const pathValue = ref('');
 const recat = ref(null);
 const dragging = ref(false);
 
@@ -34,6 +35,9 @@ const groups = computed(() => {
   }
   return CATEGORY_ORDER.filter((k) => map.has(k)).map((k) => ({ key: k, label: CATEGORY_LABEL[k], list: map.get(k) }));
 });
+
+/** 附件分类的选项（弹窗用） */
+const catOptions = computed(() => CATEGORY_ORDER.map((k) => ({ key: k, label: CATEGORY_LABEL[k] })));
 
 async function uploadFiles(files, category) {
   if (!files?.length || props.locked) return;
@@ -71,13 +75,12 @@ function onDrop(e) {
   void uploadFiles(files, cat.value);
 }
 
-async function importPath() {
-  const p = pathValue.value.trim();
+async function importPath(raw) {
+  const p = String(raw || '').trim();
   pathModal.value = false;
   if (!p) return;
   try {
     await api.uploadPath(props.expId, { path: p, category: cat.value === 'auto' ? 'nmr_raw' : cat.value, note: note.value });
-    pathValue.value = '';
     emit('refresh');
     toast('已从路径导入');
   } catch (e) {
@@ -178,24 +181,23 @@ function rowMenu(ev, a) {
       </div>
     </div>
 
-    <AppModal v-if="pathModal" title="从路径导入" confirm-text="导入" @close="pathModal = false" @confirm="importPath">
+    <PathImportDialog
+      :open="pathModal"
+      placeholder="/Users/you/NMR/2026-10-27_反应A/10"
+      @close="pathModal = false"
+      @confirm="importPath"
+    >
       请输入本机绝对路径（文件或文件夹）。Bruker 原始数据通常为 <span class="mono">…/实验名/10</span> 形式的目录。
-      <input v-model="pathValue" class="input" placeholder="/Users/you/NMR/2026-10-27_反应A/10" style="font-family: var(--mono); font-size: 12px; margin-top: 10px" />
-    </AppModal>
+    </PathImportDialog>
 
-    <AppModal v-if="recat" title="这条附件归到哪一类？" :show-confirm="false" cancel-text="取消" @close="recat = null">
-      <div class="cat-picker">
-        <button
-          v-for="k in CATEGORY_ORDER"
-          :key="k"
-          class="cat-opt"
-          :aria-selected="k === recat.category ? 'true' : 'false'"
-          @click="setCategory(recat, k)"
-        >
-          {{ CATEGORY_LABEL[k] }}
-        </button>
-      </div>
-    </AppModal>
+    <CategoryPickDialog
+      v-if="recat"
+      title="这条附件归到哪一类？"
+      :value="recat.category"
+      :options="catOptions"
+      @close="recat = null"
+      @pick="(k) => setCategory(recat, k)"
+    />
 
     <FilePreview v-if="preview" :src="preview.src" :name="preview.name" @close="preview = null" />
   </section>

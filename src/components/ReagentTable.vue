@@ -12,6 +12,8 @@ import { compoundDict, reagentDict } from '../store.js';
 import { isCasLike, nameInfo } from '../lib/lookup.js';
 import { analyzeSmiles } from '../lib/chem.js';
 import { markPopupOpen, ignoreOutsideClick } from '../lib/popguard.js';
+import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
+import { keepNativeMenu } from '../lib/pagemenu.js';
 
 const props = defineProps({
   model: { type: Object, required: true },
@@ -1159,6 +1161,27 @@ function removeRow(r) {
   props.notify();
 }
 
+/** 投料行的右键（输入框里的原生菜单不动）：重查这一行 / 设为变量 / 删除这一行 */
+function rowMenu(ev, r) {
+  if (keepNativeMenu(ev)) return;
+  closeRoleMenu();
+  const hasName = !!String(r.name || '').trim();
+  openCtxMenu(
+    ev,
+    [
+      { key: 'recheck', label: '按 PubChem 重查', icon: 'search', disabled: props.locked || !hasName, hint: !hasName ? '先填试剂名' : '' },
+      { key: 'variable', label: r.variable ? '取消变量' : '设为变量', icon: 'check', disabled: props.locked },
+      CTX_SEP,
+      { key: 'del', label: '删除该行', icon: 'trash', danger: true, disabled: props.locked, hint: props.locked ? '已锁定' : '' },
+    ],
+    (key) => {
+      if (key === 'recheck') void recheck(r);
+      else if (key === 'variable') toggleVariable(r);
+      else if (key === 'del') removeRow(r);
+    }
+  );
+}
+
 /** 再开一步：投料表按步分段，反应式会自动画成两段箭头（第一步的产物写在「第 1 步」那行的产物格） */
 function addStep() {
   // 新的一步：条件 / 中间体 / 这一步的结果格子都先摆空（结果表是一步一行，字段得先有）
@@ -1553,6 +1576,7 @@ function onDrop(ev) {
               :data-step="si + 1"
               :data-tone="roleTone(r.role)"
               @dragover="onDragOver($event, r)"
+              @contextmenu="rowMenu($event, r)"
             >
               <td class="grip-cell">
                 <span class="grip" draggable="true" title="拖动调整加料顺序" @dragstart="onDragStart($event, r)">⠿</span>

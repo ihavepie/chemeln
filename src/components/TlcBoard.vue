@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, ref } from '
 import AppButton from './AppButton.vue';
 import { store } from '../store.js';
 import AppModal from './AppModal.vue';
+import { CTX_SEP, openCtxMenu } from '../lib/ctxmenu.js';
+import { keepNativeMenu } from '../lib/pagemenu.js';
 
 /**
  * TLC 点板：**TLC 图直接当画板**（用户：「类似画板，圈定点的区域，圈定出来之后对应一个结构和产率」）。
@@ -301,11 +303,33 @@ function onEntry(shot, m, ev) {
   m.entry = ev.target.value === '' ? null : Number(ev.target.value);
   emit('change', shot);
 }
-function onMain(shot, m, ev) {
-  const on = ev.target.checked;
+function setMarkMain(shot, m, on) {
+  if (props.locked) return;
   if (on) marksOf(shot).forEach((x) => { x.main = 0; });
   m.main = on ? 1 : 0;
   emit('change', shot);
+}
+function onMain(shot, m, ev) {
+  setMarkMain(shot, m, !!ev.target.checked);
+}
+/** 点板里某一圈 / 右侧小卡的右键：设 / 取消主化合物、删掉这一圈（右键先选中这一圈再出菜单） */
+function markMenu(ev, shot, i) {
+  if (keepNativeMenu(ev)) return;
+  const m = marksOf(shot)[i];
+  if (!m) return;
+  select(shot, i);
+  openCtxMenu(
+    ev,
+    [
+      { key: 'main', label: m.main ? '取消主化合物' : '设为主化合物', icon: 'check', disabled: props.locked },
+      CTX_SEP,
+      { key: 'del', label: '删掉这一圈', icon: 'trash', danger: true, disabled: props.locked, hint: props.locked ? '已锁定' : '' },
+    ],
+    (key) => {
+      if (key === 'main') setMarkMain(shot, m, !m.main);
+      else if (key === 'del') delMark(shot);
+    }
+  );
 }
 function delMark(shot) {
   if (props.locked) return;
@@ -368,6 +392,7 @@ defineExpose({ open: openBoard });
                 :data-tlc-i="i"
                 title="拖动移动；拖角改大小"
                 @mousedown.stop="startMove(activeShot, i, $event)"
+                @contextmenu="markMenu($event, activeShot, i)"
               >
                 <span class="tlc-mark-tag">{{ tagOf(m) }}</span>
                 <template v-for="corner in RESIZE_CORNERS" :key="corner">
@@ -441,6 +466,7 @@ defineExpose({ open: openBoard });
                 :class="{ 'is-sel': sel[activeShot.id] === i, 'is-main': m.main }"
                 :data-tlc-i="i"
                 @click="select(activeShot, i)"
+                @contextmenu="markMenu($event, activeShot, i)"
               >
                 <span class="tlc-callout-struct">
                   <img v-if="structUrl(m)" :src="structUrl(m)" alt="" />

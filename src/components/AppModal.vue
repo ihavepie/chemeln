@@ -39,17 +39,19 @@ const emit = defineEmits(['close', 'confirm']);
 
     <div class="modal-body"><slot /></div>
 
-    <template v-if="showFooter" #footer>
-      <div class="modal-actions">
-        <AppButton @click="emit('close')">{{ cancelText }}</AppButton>
-        <AppButton
-          v-if="showConfirm"
-          :variant="danger ? 'danger-solid' : 'primary'"
-          @click="emit('confirm')"
-        >
-          {{ confirmText }}
-        </AppButton>
-      </div>
+    <template v-if="showFooter || $slots.footer" #footer>
+      <slot name="footer">
+        <div class="modal-actions">
+          <AppButton @click="emit('close')">{{ cancelText }}</AppButton>
+          <AppButton
+            v-if="showConfirm"
+            :variant="danger ? 'danger-solid' : 'primary'"
+            @click="emit('confirm')"
+          >
+            {{ confirmText }}
+          </AppButton>
+        </div>
+      </slot>
     </template>
   </el-dialog>
 </template>

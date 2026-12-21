@@ -11,7 +11,7 @@ import { printCompoundLabel } from './label.js';
  */
 
 /** 复制短文本（编号之类），粘到搜索框里找东西用 */
-async function copyText(text, label) {
+export async function copyText(text, label) {
   try {
     await navigator.clipboard.writeText(String(text || ''));
     toast(`${label} 已复制`);

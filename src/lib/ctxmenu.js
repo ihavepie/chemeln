@@ -17,8 +17,15 @@ export function openCtxMenu(ev, items, pick) {
   ctxMenu.seq += 1;   // 每次打开一个新序号：异步补菜单项时凭它判断还是不是同一次
   ctxMenu.items = items.filter(Boolean);
   ctxMenu.pick = pick || null;
-  ctxMenu.x = ev.clientX || 0;
-  ctxMenu.y = ev.clientY || 0;
+  // 键盘（右键菜单键 / Shift+F10）触发的 contextmenu 没有鼠标坐标：贴着被点的元素弹出
+  if (ev.clientX || ev.clientY) {
+    ctxMenu.x = ev.clientX;
+    ctxMenu.y = ev.clientY;
+  } else {
+    const r = ev.target?.getBoundingClientRect?.();
+    ctxMenu.x = r ? Math.round(r.left) : 0;
+    ctxMenu.y = r ? Math.round(r.bottom) : 0;
+  }
   ctxMenu.open = true;
 }
 
