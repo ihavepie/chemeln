@@ -682,9 +682,32 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
 </script>
 
 <template>
-  <div class="single rl-single">
-    <div class="inner">
-      <DocGrip />
+  <div class="panes rl-panes">
+    <aside class="listpane rl-cat-pane">
+      <div class="listpane-head rl-cat-head">
+        <div class="rl-cat-head-row">
+          <h2 class="rl-cat-title">分类</h2>
+          <button type="button" class="rl-cat-new" title="新建分类规则" @click="openNewCat">＋ 新建</button>
+        </div>
+      </div>
+      <div class="listpane-body rl-cat-body">
+        <button type="button" class="rl-cat-link" :class="{ on: activeCat === 'all' }" @click="activeCat = 'all'">
+          <span>全部</span><span class="rl-cat-n">{{ items.length }}</span>
+        </button>
+        <div v-for="c in cats" :key="c.id" class="rl-cat-line">
+          <button type="button" class="rl-cat-link" :class="{ on: activeCat === c.id }" @click="toggleCat(c.id)">
+            <span>{{ c.name }}</span><span class="rl-cat-n">{{ catCount(c.id) }}</span>
+          </button>
+          <button type="button" class="rl-cat-edit" title="编辑分类规则" @click="openEditCat(c)">⋯</button>
+        </div>
+        <button type="button" class="rl-cat-link" :class="{ on: activeCat === 'none' }" @click="toggleCat('none')">
+          <span>未分类</span><span class="rl-cat-n">{{ uncategorizedCount }}</span>
+        </button>
+      </div>
+    </aside>
+    <div class="single rl-single">
+      <div class="inner">
+        <DocGrip />
       <header class="page-head rl-head">
         <div>
           <h1 class="page-title">试剂库</h1>
@@ -715,17 +738,6 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
           <input v-model="q" class="rl-search" placeholder="搜试剂名 / 角色…" spellcheck="false" />
         </div>
       </header>
-
-      <div class="rl-catbar">
-        <span class="rl-cat-cap">分类</span>
-        <button type="button" class="rl-cat-chip" :class="{ on: activeCat === 'all' }" @click="activeCat = 'all'">全部 <em>{{ items.length }}</em></button>
-        <template v-for="c in cats" :key="c.id">
-          <button type="button" class="rl-cat-chip" :class="{ on: activeCat === c.id }" @click="toggleCat(c.id)">{{ c.name }} <em>{{ catCount(c.id) }}</em></button>
-          <button type="button" class="rl-cat-edit" title="编辑分类规则" @click="openEditCat(c)">⋯</button>
-        </template>
-        <button type="button" class="rl-cat-chip" :class="{ on: activeCat === 'none' }" @click="toggleCat('none')">未分类 <em>{{ uncategorizedCount }}</em></button>
-        <button type="button" class="rl-cat-add" title="新建分类规则" @click="openNewCat">＋ 分类</button>
-      </div>
 
       <AppModal v-if="catOpen" :model-value="catOpen" :title="catDraft.id ? '编辑分类规则' : '新建分类'" confirm-text="保存" width="640px" @close="catOpen = false" @confirm="saveCat">
         <div class="rl-cat-form">
@@ -977,5 +989,6 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
         <div v-if="!shown.length" class="rl-empty">没有匹配的试剂。</div>
       </div>
     </div>
+  </div>
   </div>
 </template>

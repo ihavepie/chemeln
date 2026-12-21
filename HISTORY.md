@@ -1,3 +1,8 @@
+## 2026-12-21 试剂库分类改成左侧边栏
+
+- 去掉顶部 `rl-catbar`，页面改成 `.panes.rl-panes`：左边 220px `.listpane.rl-cat-pane`（标题「分类」+＋新建 / 全部 / 各分类计数 + ⋯编辑 / 未分类），右边保留 `.single > .inner`；复用其他页面 `.panes` + `.listpane` 的骨架。
+- 验证副本：侧栏 220px，表宽 1078px；「含钯 4 / 配体 3 / 未分类 22」计数正常。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 中文输入法 Enter 不误提交；试剂库自定义分类 + 规则筛选
 
 - 试剂库就地编辑的 Enter 改走 `onInlineEnter(it, ev)`：`ev.isComposing || ev.keyCode === 229` 直接 return（让输入法自己去选字），不再 `.prevent.stop`。正常 Enter 仍保存，Esc 取消。
