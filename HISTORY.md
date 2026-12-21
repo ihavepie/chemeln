@@ -1,3 +1,9 @@
+## 2026-12-21 变量行拖动：轻微动态避让 + 抓着光标 + 落点线从中间展开
+
+- `EditorView.varAvoidStyle`：拖变量行时按落点线（before = 在目标行上方；after = 下方）算每行离线的层数 n；位移 `4px × 0.65ⁿ`、延迟 `min(72ms, 12ms × n)`，紧挨线的上下两行各让 4px（向线两侧）。`--avoid / --avoid-delay` 写在 tr 上。实测 row0 -2.6px/12ms、row1 -4px/0ms、row2 +4px/0ms、row3 +2.6px/12ms、row4 +1.7px/24ms。
+- WebKit 注意：**td 上的 transform 被忽略**（直接 inline 设也无效），所以把 transition/transform 放到 `tr.rt-var`；`body.is-var-dragging` 时全页 `cursor: grabbing`；原 `td` 的 inset box-shadow 落点线换成 `td::after` 的 2px 强调线，`varDropLine` 140ms 从 scaleX(0) 展开到 1（每格从自己中心展开）。`prefers-reduced-motion` 下不位移、落点线直接显示。
+- 验证：`#/e/400` 真 WebKit，拖动前 6 行；拖第 1 行到第 3 行上方后顺序变为 `Entry 1 | Sj-2-64b | Entry 3…`，落定后 body class / 位移清掉；规则、延迟、cursor、`varDropLine` 都测到。`check` 108 / `check:types` 0 / build 过。
+
 ## 2026-12-21 变量行拖动排序 + 右键安全三角 + 圆角 token + anime 微动效
 
 - 变量表：每行左端有拖动把手（`⠿`，锁定隐藏），HTML5 drag 松手前后半格决定插到上方/下方；只改 `conds` 数组顺序，Entry 默认序号 / 结果都跟着走，`notify()` 存盘。落点用 `.is-drop-before/after` 顶部/底部一条强调色线；拖动中行淡到 0.35。已验证把首行拖到第 3 行下方后标签变 `Entry 1 | Entry 2 | 原首行 | …`，API 里的 conds_json 已按新序存。

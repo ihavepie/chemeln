@@ -1658,8 +1658,23 @@ function removeCond(i) {
 function onVarDragStart(ev, i) {
   if (exp.value?.locked || varDrag.value !== null) return;
   varDrag.value = i;
+  document.body.classList.add('is-var-dragging');
   ev.dataTransfer.effectAllowed = 'move';
   ev.dataTransfer.setData('text/plain', String(i));
+}
+
+/** 变量行拖动时的轻微避让：离落点线越近让得越多；n=0 是紧挨着的两行，4px × 0.65^n，延迟 12ms × n（封顶 72ms） */
+function varAvoidStyle(i) {
+  const mark = varDrop.value;
+  if (varDrag.value === null || !mark) return {};
+  const boundary = mark.i + (mark.before ? 0 : 1);   // 落点线上方有几行
+  const above = i < boundary;
+  const n = above ? boundary - 1 - i : i - boundary;
+  if (n < 0) return {};
+  return {
+    '--avoid': `${(above ? -1 : 1) * Math.round(4 * Math.pow(0.65, n) * 10) / 10}px`,
+    '--avoid-delay': `${Math.min(72, 12 * n)}ms`,
+  };
 }
 function onVarDragOver(ev, i) {
   if (varDrag.value === null) return;
@@ -1671,6 +1686,7 @@ function onVarDragOver(ev, i) {
 function onVarDragEnd() {
   varDrag.value = null;
   varDrop.value = null;
+  document.body.classList.remove('is-var-dragging');
 }
 function onVarDrop(ev) {
   if (varDrag.value === null) return;
@@ -1680,6 +1696,7 @@ function onVarDrop(ev) {
   const mark = varDrop.value;
   varDrag.value = null;
   varDrop.value = null;
+  document.body.classList.remove('is-var-dragging');
   if (!mark) return;
   const [moved] = conds.value.splice(from, 1);
   let ins = mark.i;
@@ -3560,6 +3577,7 @@ const previewMeta = computed(() => ({
                     'is-drop-before': varDrop && varDrop.i === row.i && varDrop.before,
                     'is-drop-after': varDrop && varDrop.i === row.i && !varDrop.before,
                   }"
+                  :style="varAvoidStyle(row.i)"
                   @dragover="onVarDragOver($event, row.i)"
                   @drop="onVarDrop"
                 >
