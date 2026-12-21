@@ -6064,6 +6064,8 @@ function reagentLibRows(project, kw) {
               -- 不进投料表，只看 reagents 那几张行的话它们永远是「用 0 次、最近使用 —」（用户报过）
               (SELECT COUNT(DISTINCT e.id) FROM experiments e
                 WHERE ${IN_USE_SQL} ${project ? 'AND e.project = ?' : ''}) AS live,
+              -- 全局在用（不管当前课题筛没筛）：判断「是不是打到一半留下的空壳」只看这个
+              (SELECT COUNT(DISTINCT e.id) FROM experiments e WHERE ${IN_USE_SQL}) AS live_all,
               (SELECT MAX(e.date) FROM experiments e
                 WHERE ${IN_USE_SQL} ${project ? 'AND e.project = ?' : ''}) AS last_at,
               (SELECT e.code FROM experiments e
@@ -6147,7 +6149,14 @@ function reagentLibRows(project, kw) {
           mw && density && !it.solid && DENSITY_ROLES.has(str(it.role).trim())
             ? Math.round((mw / density) * 10) / 10
             : null,
+        liveAll: it.live_all,
       };
+    })
+    .filter((it) => {
+      // 打到一半的名字（Pd(OAc) → 几秒后改成 Pd(OAc)2）被 autosave 记进过 reagent_uses；
+      // 这种空壳（没有 MW / 全名 / CAS / 密度）且现在没有任何记录在用的，不要显示在试剂库里。
+      // 数据留着重查；以后真用到了或补出信息就会照常出现。
+      return it.liveAll > 0 || it.mw != null || it.full_name || it.cas || it.density != null;
     });
 }
 

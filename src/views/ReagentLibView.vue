@@ -898,7 +898,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
 
       <div v-else class="page-card rl-card">
         <div class="rl-sum">
-          {{ items.length }} 个试剂（输入过的都留着）· 当前在用 {{ liveCount }} 个 · 固体 {{ solidCount }} 个
+          {{ items.length }} 个试剂 · 当前在用 {{ liveCount }} 个 · 固体 {{ solidCount }} 个
           <span v-if="pendingCount">· 待核对 {{ pendingCount }} 个</span>
           <span v-if="unknownSolid">· 固液待定 {{ unknownSolid }} 个</span>
           <span v-if="metaMissingCount">· 缺实际名字 / CAS {{ metaMissingCount }} 个</span>
