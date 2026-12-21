@@ -315,6 +315,34 @@ html[data-card='none'] {
 /* 上面那条 scrollbar-width 只管 Firefox；Chrome / Safari 把滚动条收成 0 宽 */
 .listpane-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
+/* 二级侧边栏的共用骨架（SidePane / SidePaneItem）：和 listpane 同一套底、滚动和留白，
+   标题 / 操作 / 计数 / 可编辑行也统一在这里，别的页面要用直接复用组件即可。 */
+.side-pane-head { gap: 10px; padding: 16px 12px 12px; }
+.side-pane-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.side-pane-title { margin: 0; color: var(--ink); font-family: var(--serif); font-size: 19px; line-height: 1.2; letter-spacing: -0.02em; }
+.side-pane-actions { display: flex; align-items: center; gap: 4px; }
+.side-pane-add {
+  height: 25px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 999px;
+  background: var(--paper); color: var(--ink-2); font-size: 11px; cursor: pointer;
+}
+.side-pane-add:hover { border-color: var(--accent); color: var(--accent-ink); }
+.side-pane-body { display: flex; flex-direction: column; gap: 2px; padding: 10px 10px 16px; }
+.side-pane-row { display: flex; align-items: center; gap: 1px; }
+.side-pane-item {
+  flex: 1 1 auto; display: flex; align-items: center; gap: 8px; width: 100%;
+  min-height: 30px; padding: 7px 8px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--ink-2); font-size: 13px; text-align: left; cursor: pointer;
+}
+.side-pane-item:hover { background: #f1efeb; color: var(--ink); }
+.side-pane-item.is-on { background: var(--paper); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgba(20, 18, 14, 0.05); }
+.side-pane-label { min-width: 0; overflow-wrap: anywhere; }
+.side-pane-count { margin-left: auto; color: var(--ink-4); font-family: var(--mono); font-size: 10.5px; font-weight: 400; }
+.side-pane-edit {
+  flex: 0 0 auto; width: 24px; height: 30px; padding: 0; border: 0; background: none;
+  color: var(--ink-4); font-family: var(--mono); font-size: 12px; opacity: 0.45; cursor: pointer;
+}
+.side-pane-edit:hover { color: var(--accent-ink); opacity: 1; }
+
 /* 中栏列表的卡片：跟卡片墙一样走「亚克力」——不描边，纸白 + 柔和投影分层
    （列表底色是 --bone，卡片是纸白，靠投影浮起来；卡片之间留 6px 缝才看得出影子） */
 .exp-card {
@@ -1901,4 +1929,3 @@ kbd {
   padding: 1px 5px;
   color: var(--ink-2);
 }
-

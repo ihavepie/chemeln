@@ -1,6 +1,8 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import Icon from '../components/Icon.vue';
+import SidePane from '../components/SidePane.vue';
+import SidePaneItem from '../components/SidePaneItem.vue';
 import { api } from '../api.js';
 import { store } from '../store.js';
 import { useRoute } from 'vue-router';
@@ -31,6 +33,13 @@ const COLDEFS = [
   { key: 'when', label: '最近使用', w: 90 },
   { key: 'more', label: '', w: 26 },
 ];
+// 旧版列宽（没有 full_name / cas 两列）会把新布局按旧 key 分配歪：检测到就清掉，回新默认值
+const oldReagentColw = uiGet('colw:reagents', null);
+if (oldReagentColw && typeof oldReagentColw === 'object'
+  && (!Object.prototype.hasOwnProperty.call(oldReagentColw, 'full_name')
+    || !Object.prototype.hasOwnProperty.call(oldReagentColw, 'cas'))) {
+  uiSetIfChanged('colw:reagents', null);
+}
 const { tableEl, start: startResize, colStyle } = useColResize(
   'reagents',
   Object.fromEntries(COLDEFS.map((c) => [c.key, c.w]))
@@ -233,7 +242,7 @@ function onRowClick(it) {
 }
 const isEditing = (it, field) => edit.key === (it.key || it.name.toLowerCase()) && edit.field === field;
 const varsOpen = reactive({});
-const VAR_PREVIEW = 5;
+const VAR_PREVIEW = 4;
 const visibleVariants = (it) => {
   const all = it.variants || [];
   return varsOpen[it.key || it.name.toLowerCase()] ? all : all.slice(0, VAR_PREVIEW);
@@ -683,28 +692,23 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
 
 <template>
   <div class="panes rl-panes">
-    <aside class="listpane rl-cat-pane">
-      <div class="listpane-head rl-cat-head">
-        <div class="rl-cat-head-row">
-          <h2 class="rl-cat-title">分类</h2>
-          <button type="button" class="rl-cat-new" title="新建分类规则" @click="openNewCat">＋ 新建</button>
-        </div>
-      </div>
-      <div class="listpane-body rl-cat-body">
-        <button type="button" class="rl-cat-link" :class="{ on: activeCat === 'all' }" @click="activeCat = 'all'">
-          <span>全部</span><span class="rl-cat-n">{{ items.length }}</span>
-        </button>
-        <div v-for="c in cats" :key="c.id" class="rl-cat-line">
-          <button type="button" class="rl-cat-link" :class="{ on: activeCat === c.id }" @click="toggleCat(c.id)">
-            <span>{{ c.name }}</span><span class="rl-cat-n">{{ catCount(c.id) }}</span>
-          </button>
-          <button type="button" class="rl-cat-edit" title="编辑分类规则" @click="openEditCat(c)">⋯</button>
-        </div>
-        <button type="button" class="rl-cat-link" :class="{ on: activeCat === 'none' }" @click="toggleCat('none')">
-          <span>未分类</span><span class="rl-cat-n">{{ uncategorizedCount }}</span>
-        </button>
-      </div>
-    </aside>
+    <SidePane class="rl-cat-pane" title="分类">
+      <template #actions>
+        <button type="button" class="side-pane-add" title="新建分类规则" @click="openNewCat">＋ 新建</button>
+      </template>
+      <SidePaneItem label="全部" :count="items.length" :active="activeCat === 'all'" @select="activeCat = 'all'" />
+      <SidePaneItem
+        v-for="c in cats"
+        :key="c.id"
+        :label="c.name"
+        :count="catCount(c.id)"
+        :active="activeCat === c.id"
+        editable
+        @select="toggleCat(c.id)"
+        @edit="openEditCat(c)"
+      />
+      <SidePaneItem label="未分类" :count="uncategorizedCount" :active="activeCat === 'none'" @select="toggleCat('none')" />
+    </SidePane>
     <div class="single rl-single">
       <div class="inner">
         <DocGrip />

@@ -1,3 +1,9 @@
+## 2026-12-21 试剂库侧栏加宽到 288px；抽出 SidePane / SidePaneItem 基组件
+
+- 新增 `components/SidePane.vue`（`.listpane` 骨架 + 标题 / actions 插槽）和 `SidePaneItem.vue`（选中态、记数、可编辑行），分类侧栏改用它；侧栏宽度 288px（与设置页二级侧栏一致），标题 19px serif、行样式用 `.set-mod` 同一套 hover/选中质感；顶部 chip 条和旧 `.rl-cat-*` 样式全删。
+- 清掉以前保存的旧版 `colw:reagents`（没有 `full_name` / `cas` 的宽）→ 用回新默认列宽；否则新列会被旧宽度挤歪（实测回收后 actual 308 / alias 96 / cas 96，行高回到 53/73/95/115）。288px 侧栏时表宽 1010。
+- 验证：sidepane text `分类 | ＋ 新建 | 全部 29 | 含钯 4 | 配体 3 | 未分类 22`，点分类筛选正常；`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 试剂库分类改成左侧边栏
 
 - 去掉顶部 `rl-catbar`，页面改成 `.panes.rl-panes`：左边 220px `.listpane.rl-cat-pane`（标题「分类」+＋新建 / 全部 / 各分类计数 + ⋯编辑 / 未分类），右边保留 `.single > .inner`；复用其他页面 `.panes` + `.listpane` 的骨架。
