@@ -232,6 +232,16 @@ function onRowClick(it) {
   }, 220);
 }
 const isEditing = (it, field) => edit.key === (it.key || it.name.toLowerCase()) && edit.field === field;
+const varsOpen = reactive({});
+const VAR_PREVIEW = 5;
+const visibleVariants = (it) => {
+  const all = it.variants || [];
+  return varsOpen[it.key || it.name.toLowerCase()] ? all : all.slice(0, VAR_PREVIEW);
+};
+function toggleVars(it) {
+  const key = it.key || it.name.toLowerCase();
+  varsOpen[key] = !varsOpen[key];
+}
 function startEdit(it, field) {
   stopCopyTimer();
   const key = it.key || it.name.toLowerCase();
@@ -695,7 +705,7 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                 <!-- 同一个试剂用过的当量（一条记录填一条，这里按试剂归拢） -->
                 <span v-if="it.variants && it.variants.length" class="rl-vars">
                   <span
-                    v-for="v in it.variants"
+                    v-for="v in visibleVariants(it)"
                     :key="v.vkey || v.eq + '|' + v.role"
                     class="rl-var"
                     :class="{ 'is-on': it.defaultEq === v.eq, 'is-none': !v.eq }"
@@ -704,6 +714,13 @@ const ulPer = (it) => (it.per_mmol_ul == null ? '' : `${it.per_mmol_ul} µL`);
                     <!-- 填错的那种标签可以就地摘掉（只删标签，记录里的投料行不动） -->
                     <button type="button" class="rl-var-x" aria-label="去掉这颗用法标签" @click.stop="dropVariant(it, v)">×</button>
                   </span>
+                  <button
+                    v-if="(it.variants || []).length > VAR_PREVIEW"
+                    type="button"
+                    class="rl-var-more"
+                    :title="varsOpen[it.key || it.name.toLowerCase()] ? '收起用法' : `还有 ${it.variants.length - VAR_PREVIEW} 个用法`"
+                    @click.stop="toggleVars(it)"
+                  >{{ varsOpen[it.key || it.name.toLowerCase()] ? '收起' : `+${it.variants.length - VAR_PREVIEW}` }}</button>
                 </span>
               </td>
               <td class="rl-alias" @dblclick.stop="startEdit(it, 'name')">

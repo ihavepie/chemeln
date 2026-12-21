@@ -5579,6 +5579,8 @@ const LAB_ALIAS = {
   hfip: 'hexafluoroisopropanol',
   dibal: 'diisobutylaluminium hydride',
   'dibal-h': 'diisobutylaluminium hydride',
+  'pd(opiv)2': 'palladium pivalate',
+  dcpf: "1,1'-bis(dicyclohexylphosphino)ferrocene",
   // 中文俗名 → 英文名。PubMed/PubChem 不认中文，而 Wikidata 的模糊匹配会认错
   // （「苯甲醛」被认成 4-羟基苯甲醛），所以常用溶剂 / 试剂直接翻成英文去查，一次到位。
   '甲苯': 'toluene',
@@ -6275,6 +6277,25 @@ async function verifyReagent(name, opts = {}) {
     return { name: label, ok: false, state: 'error', reason: (netErr && netErr.message) || '网络不通' };
   }
   const found = !!info.found;
+  // 有的名字先命中了 Wikidata（只有中文名、没 CAS）；再用别名 / 原值试一次并补齐缺的字段
+  if (found && (!Array.isArray(info.cas) || !info.cas.length || !info.smiles)) {
+    for (const q of tries) {
+      try {
+        const gotMore = await lookupInfo('name', q, opts);
+        const more = gotMore.info;
+        if (!more || !more.found) continue;
+        if ((!Array.isArray(info.cas) || !info.cas.length) && Array.isArray(more.cas) && more.cas.length) info.cas = more.cas;
+        if (!info.smiles && more.smiles) info.smiles = more.smiles;
+        if (!info.name && more.name) info.name = more.name;
+        if (!info.formula && more.formula) info.formula = more.formula;
+        if (!info.cid && more.cid) info.cid = more.cid;
+        if (!info.url && more.url) info.url = more.url;
+        if (Array.isArray(info.cas) && info.cas.length && info.smiles) break;
+      } catch {
+        /* 一个补充源没答上不影响原来那条 */
+      }
+    }
+  }
   // 输入的是 CAS：用 PubChem 的常用别名当「别名（简写）」；实在没有同义词才退到 IUPAC 全名。
   // 没这层的话，CAS 会被直接写进无名字的 reagent_lib 行，成了别名。
   if (found && casValid(raw)) {

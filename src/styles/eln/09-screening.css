@@ -491,7 +491,7 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
 }
 .rl-table th.n, .rl-table td.n { text-align: right; }
 /* 列宽：表头和数据对得上，数字列不再各自漂 */
-.rl-table td { padding: 9px 6px; vertical-align: middle; white-space: normal; }
+.rl-table td { padding: 6px 6px; vertical-align: middle; white-space: normal; }
 /* 数字与状态列：上下左右都居中，跟表头对齐 */
 .rl-table th.n, .rl-table td.n { text-align: center; }
 .rl-table thead th { vertical-align: bottom; }
@@ -611,18 +611,31 @@ body.is-doc-resizing * { cursor: col-resize !important; user-select: none !impor
 .rl-nm { display: block; font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; }
 .rl-alias { font-weight: 600; overflow-wrap: anywhere; }
 .rl-cas { font-size: 11px; color: var(--ink-3); overflow-wrap: anywhere; }
-.rl-vars { display: inline-flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.rl-vars { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .rl-var,
 .lib-var {
   font-family: var(--mono);
-  font-size: 10.5px;
-  line-height: 19px;
-  padding: 0 8px;
+  font-size: 10px;
+  line-height: 17px;
+  padding: 0 7px;
   border-radius: 999px;
   background: #f4f2ee;
   color: var(--ink-2);
   white-space: nowrap;
 }
+.rl-var-more {
+  height: 17px;
+  padding: 0 6px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-3);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 15px;
+  cursor: pointer;
+}
+.rl-var-more:hover { color: var(--accent-ink); border-color: var(--accent); }
 .rl-var.is-on,
 .lib-var.is-on { background: #f8f0e9; color: var(--accent-ink); }
 .rl-var em,

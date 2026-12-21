@@ -1,3 +1,9 @@
+## 2026-12-21 试剂库行高压矮；尽量补完剩下的实际名字 / CAS
+
+- 行高：`.rl-table td` 上下 padding 9→6；`.rl-vars` margin/gap 收紧、用法签 font 10 / line-height 17；每个试剂只先显示前 5 个用法签，多出的收成 `+N` 按钮（点开显示全部 / 收起）。1600 视口实测多数行 62→53、82→73、86→73，Pd2(dba)3 125→115。
+- `verifyReagent` 首条命中但缺 CAS / SMILES 时，会再拿原别名 / 全名试一遍并补齐；`LAB_ALIAS` 补 `pd(opiv)2 → palladium pivalate`、`dcpf → 1,1'-bis(dicyclohexylphosphino)ferrocene`。
+- 副本补完：LDA → CAS 4111-54-0，LAH → 16853-85-3，Pd(OPiv)2 → 全名 + 106224-36-6；Dcpf 供应商 CAS 146960-90-9 手填。剩 `Pd()` 查不到（无来源），留空。`check` 103 / `check:types` 0 / build 过。
+
 ## 2026-12-21 试剂库双击就地改；改名同步到实验记录条件组
 
 - `ReagentLibView`：单击行延迟 220ms 复制（双击会吃掉单击计时）；双击 实际名字 / 别名（简写）/ CAS / 分子量 / 密度 直接变当前格的 `input`，Enter / blur 保存，Esc 取消。别名走 `api.reagentRename`；其他字段走 `api.reagentPatch`；MW/密度空串=null、非数字拦下。
