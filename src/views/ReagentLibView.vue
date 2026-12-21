@@ -144,7 +144,10 @@ function rowMenu(ev, it) {
       if (one) openUrl(one.href);
     }
   });
+  const seq = ctxMenu.seq;
   void idsOf(it.name).then((ids) => {
+    // 等待期间关了菜单 / 又右键了别的行：这次解析结果作废，别覆盖新菜单
+    if (!ctxMenu.open || ctxMenu.seq !== seq) return;
     links = LOOKUP_SITES.concat(customSites.value.map((s) => ({
       key: 'custom:' + s.label,
       label: s.label,
@@ -158,7 +161,7 @@ function rowMenu(ev, it) {
       ...(links.length ? [CTX_SEP] : []),
       { key: 'sites', label: '检索站点…' },
     ];
-    // 菜单是响应式的：替换掉 items 就会就地刷新（人可能已经关掉了，也没关系）
+    // 菜单是响应式的：替换掉 items 就会就地刷新
     ctxMenu.items = items;
   });
 }

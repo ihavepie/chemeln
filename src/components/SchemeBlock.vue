@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import AppButton from './AppButton.vue';
 import Icon from './Icon.vue';
 
 const props = defineProps({
@@ -56,24 +57,22 @@ const scheme = computed(() => props.attachments.find((a) => a.category === 'sche
       </button>
       <span class="spacer" />
       <!-- 懒得起 ChemDraw 时，直接在画板里把反应物 → 产物连起来 -->
-      <button
+      <AppButton
         v-if="!locked"
-        type="button"
-        class="btn btn-sm btn-ghost noprint"
+        class="noprint"
         title="打开画板画整条反应式（反应物 ＋ → 产物，条件可以写在箭头上）；⌘V 能直接粘 ChemDraw 的"
-        @click.stop="onSketch && onSketch()"
+        @click.stop="onSketch && onSketch()" variant="ghost"
       >
         <Icon name="molecule" :size="13" /> 画反应式
-      </button>
-      <button
+      </AppButton>
+      <AppButton
         v-if="!locked"
-        type="button"
-        class="btn btn-sm btn-ghost noprint"
+        class="noprint"
         title="按投料表和结果块里的产物拼一条反应式存成附件（导出 / 存档用；屏幕上那张本来就是跟着投料表画的）"
-        @click.stop="onFromTable && onFromTable()"
+        @click.stop="onFromTable && onFromTable()" variant="ghost"
       >
         按投料表生成
-      </button>
+      </AppButton>
     </div>
     <div
       class="scheme-slot"

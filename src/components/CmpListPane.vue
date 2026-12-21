@@ -216,7 +216,7 @@ const activeId = () => (route.name === 'compound' ? Number(route.params.id) : nu
             :data-drag-index="i"
             @mousedown="onCardDown($event, c)"
             @click="openCard(c)"
-            @contextmenu="compoundMenu($event, c, router)"
+            @contextmenu="compoundMenu($event, c, router, { category: sec.catId == null ? null : { id: sec.catId, name: sec.name } })"
           >
             <div class="top">
               <span class="exp-code">{{ c.code || '—' }}</span>

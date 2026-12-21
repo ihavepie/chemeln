@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import AppButton from '../components/AppButton.vue';
 import { markPopupOpen, ignoreOutsideClick } from '../lib/popguard.js';
 import { useRoute, useRouter } from 'vue-router';
 import AppModal from '../components/AppModal.vue';
@@ -3170,12 +3171,12 @@ const previewMeta = computed(() => ({
         />
         <span class="spacer" />
         <span class="save-state" :class="{ 'is-dirty': dirty }">{{ exp.locked ? '只读' : saveState }}</span>
-        <button class="btn btn-sm" :disabled="exp.locked" title="立即保存（⌘S）" @click="doSave">保存</button>
-        <button class="btn btn-sm btn-ghost" :disabled="exp.locked" title="放弃本次修改，恢复到打开时的内容" @click="doReset">重置</button>
+        <AppButton :disabled="exp.locked" title="立即保存（⌘S）" @click="doSave">保存</AppButton>
+        <AppButton :disabled="exp.locked" title="放弃本次修改，恢复到打开时的内容" @click="doReset" variant="ghost">重置</AppButton>
         <div class="menu-wrap">
-          <button class="btn btn-sm btn-ghost" title="更多" @click.stop="moreMenu = !moreMenu; if (moreMenu) markPopupOpen()">
+          <AppButton title="更多" @click.stop="moreMenu = !moreMenu; if (moreMenu) markPopupOpen()" variant="ghost">
             <Icon name="dots" :size="15" />
-          </button>
+          </AppButton>
           <div v-if="moreMenu" class="menu">
             <button @click="doPrint(); moreMenu = false"><Icon name="print" :size="13" /> 打印</button>
             <button @click="toggleLock(); moreMenu = false">
@@ -3915,7 +3916,7 @@ const previewMeta = computed(() => ({
             @refresh="refreshAttachments"
           />
           <div class="sheet-foot">
-            <button class="btn btn-sm btn-danger" :disabled="exp.locked" @click="removeExperiment"><Icon name="trash" :size="13" /> 移入回收站</button>
+            <AppButton :disabled="exp.locked" @click="removeExperiment" variant="danger"><Icon name="trash" :size="13" /> 移入回收站</AppButton>
             <span class="hint">数据目录 <span class="mono">{{ store.boot?.dataDir }}</span></span>
           </div>
         </article>
@@ -3949,7 +3950,7 @@ const previewMeta = computed(() => ({
           <span class="snap-at mono">{{ snapAt(s.at) }}</span>
           <span class="snap-title">{{ s.title || '（未命名）' }}</span>
           <span class="snap-meta mono">{{ s.reagents }} 行投料<span v-if="s.yield_pct != null"> · {{ s.yield_pct }}%</span></span>
-          <button class="btn btn-sm" :disabled="snapBusy" @click="restoreSnapshot(s)">回滚</button>
+          <AppButton :disabled="snapBusy" @click="restoreSnapshot(s)">回滚</AppButton>
         </div>
         <p v-if="!snaps.length" class="hint">还没有快照：这条记录保存过之后才会有。</p>
       </div>

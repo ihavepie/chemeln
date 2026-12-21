@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, ref } from 'vue';
+import AppButton from './AppButton.vue';
 import { store } from '../store.js';
 import AppModal from './AppModal.vue';
 
@@ -323,7 +324,7 @@ defineExpose({ open: openBoard });
     <div class="tlc-board-bar">
       <span class="lbl">TLC 点板</span>
       <span class="tlc-board-stat">{{ shots.length }} 张图 · {{ totalMarks }} 个点</span>
-      <button type="button" class="btn btn-sm tlc-board-open" @click="openBoard()">打开点板</button>
+      <AppButton class="tlc-board-open" @click="openBoard()">打开点板</AppButton>
     </div>
   </div>
 
@@ -471,7 +472,7 @@ defineExpose({ open: openBoard });
 
       <div class="tlc-dlg-foot">
         <span class="tlc-dlg-state">改动会自动保存</span>
-        <button type="button" class="btn btn-primary btn-sm" @click="boardOpen = false">完成</button>
+        <AppButton @click="boardOpen = false" variant="primary">完成</AppButton>
       </div>
     </div>
   </AppModal>

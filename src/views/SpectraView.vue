@@ -1,12 +1,13 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import AppButton from '../components/AppButton.vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppModal from '../components/AppModal.vue';
 import FilePreview from '../components/FilePreview.vue';
 import Icon from '../components/Icon.vue';
 import SearchBox from '../components/SearchBox.vue';
 import { api } from '../api.js';
-import { store } from '../store.js';
+import { setProject, store } from '../store.js';
 import { useColResize } from '../lib/colresize.js';
 import { setPageMenu } from '../lib/pagemenu.js';
 import { openCtxMenu, CTX_SEP } from '../lib/ctxmenu.js';
@@ -283,6 +284,7 @@ onMounted(() => {
       (k) => {
         if (k === 'reload') void load();
         else if (k === 'import') openImport();
+        else if (k === 'across' && store.project) void setProject('');
       }
     );
     // 已经开了自己的菜单就别再让 openPageMenu 落回通用菜单（返回 false 会被通用菜单盖掉）
@@ -320,17 +322,16 @@ const whenText = (s) => {
           </p>
         </div>
         <span class="spacer" />
-        <button class="btn btn-sm" @click="openImport"><Icon name="upload" :size="12" /> 导入谱图</button>
+        <AppButton @click="openImport"><Icon name="upload" :size="12" /> 导入谱图</AppButton>
       </header>
 
       <div class="sp-head">
-        <button
+        <AppButton
           v-for="k in KINDS"
           :key="k.key"
-          class="btn btn-sm btn-ghost"
           :class="{ 'is-on': kind === k.key }"
-          @click="setKind(k.key)"
-        >{{ k.label }}<span class="sp-n">{{ k.n }}</span></button>
+          @click="setKind(k.key)" variant="ghost"
+        >{{ k.label }}<span class="sp-n">{{ k.n }}</span></AppButton>
         <span class="spacer" />
         <SearchBox v-model="q" class="sp-search" :icon-size="12" placeholder="文件名 / 编号 / 名称" />
       </div>

@@ -78,11 +78,17 @@ export function openPageMenu(ev) {
   );
 }
 
-/** 这个右键要不要让给系统：输入框里要复制粘贴；选中了字也要复制 */
-export function keepNativeMenu(ev) {
+/**
+ * 这个右键要不要让给系统：输入框 / 下拉 / 链接 / 图片（存图、复制链接）里要原生菜单；
+ * 选中了字也要复制（复制选中内容）。`images:false` = 图片上我们有针对性的菜单
+ *（比如 TLC 缩略图的「看大图 / 删除」），此时不把它让给原生菜单。
+ */
+export function keepNativeMenu(ev, opts = {}) {
   const t = ev.target;
   const tag = (t?.tagName || '').toLowerCase();
-  if (tag === 'input' || tag === 'textarea' || t?.isContentEditable) return true;
+  if (tag === 'input' || tag === 'textarea' || tag === 'select' || t?.isContentEditable) return true;
+  if (tag === 'a' && t?.closest?.('a[href]')) return true;
+  if (opts.images !== false && tag === 'img') return true;
   const sel = String(window.getSelection?.()?.toString() || '');
   return sel.length > 0;
 }

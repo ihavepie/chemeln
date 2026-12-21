@@ -9,9 +9,9 @@ import { round } from '../lib/reagent.js';
 import { downloadBlob } from '../lib/print.js';
 import { toast } from '../lib/feedback.js';
 import { useColResize } from '../lib/colresize.js';
-import { uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
+import { useTableSort } from '../lib/tablesort.js';
 import { compoundSourceLabel } from '../lib/ui.js';
-import { csvCell, dateStamp, mdCell, toCsvText } from '../lib/csv.js';
+import { dateStamp, mdCell, toCsvText } from '../lib/csv.js';
 import { useRowPick } from '../lib/rowpick.js';
 import { compoundMenu } from '../lib/rowmenu.js';
 
@@ -52,46 +52,20 @@ const { tableEl, start: startResize, colStyle } = useColResize(
   Object.fromEntries(COLDEFS.map((c) => [c.key, c.w]))
 );
 
-/* 排序记进 uiprefs（跟实验表共用 key：`tableSort` = {exp:{key,dir}, cmp:{key,dir}}） */
-const TABLE_KEYS = new Set(COLDEFS.map((c) => c.key));
-const savedSort = (uiGet('tableSort', {}) || {}).cmp || {};
-const sortKey = ref(TABLE_KEYS.has(savedSort.key) ? savedSort.key : 'code');
-const sortDir = ref(savedSort.dir === 'desc' ? 'desc' : 'asc');
-function persistSort() {
-  const cur = uiGet('tableSort', {}) || {};
-  uiSetIfChanged('tableSort', { ...cur, cmp: { key: sortKey.value, dir: sortDir.value } });
-}
-
-const sorted = computed(() => {
-  const key = sortKey.value;
-  const dir = sortDir.value === 'asc' ? 1 : -1;
-  const val = (c) => {
+const { sortKey, sortDir, setSort, sorted } = useTableSort(rows, {
+  table: 'cmp',
+  keys: COLDEFS.map((c) => c.key),
+  defaultKey: 'code',
+  defaultDir: 'asc',
+  descKeys: ['mw', 'used_count'],
+  numeric: true,
+  valueOf: (c, key) => {
     if (key === 'mw') return c.mw === null || c.mw === undefined ? null : Number(c.mw);
     if (key === 'tlc_rf') return c.tlc_rf === null || c.tlc_rf === undefined || c.tlc_rf === '' ? null : Number(c.tlc_rf);
     if (key === 'used_count') return Number(c.used_count) || 0;
     return c[key] ?? '';
-  };
-  return [...rows.value].sort((a, b) => {
-    const x = val(a);
-    const y = val(b);
-    // 空值永远沉底；编号/分子式这类字母数字混排按自然顺序
-    if (x === null && y === null) return 0;
-    if (x === null) return 1;
-    if (y === null) return -1;
-    if (typeof x === 'number' && typeof y === 'number') return (x - y) * dir;
-    return String(x).localeCompare(String(y), 'zh', { numeric: true }) * dir;
-  });
+  },
 });
-
-function setSort(key) {
-  if (sortKey.value === key) {
-    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-  } else {
-    sortKey.value = key;
-    sortDir.value = key === 'mw' || key === 'used_count' ? 'desc' : 'asc';
-  }
-  persistSort();
-}
 
 const { picked, pickedCount, allPicked, toggleAll, toggle, exportRows } = useRowPick(sorted);
 
@@ -124,8 +98,6 @@ function exportCsv() {
       c.structure_id ? `${origin}/api/compound-files/${c.structure_id}` : '',
       `${origin}/#/c/${c.id}`,
     ]
-      .map(csvCell)
-      .join(',')
   );
   const csv = toCsvText(head, body);
   downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `化合物库-${store.project || '全部'}-${dateStamp()}.csv`);

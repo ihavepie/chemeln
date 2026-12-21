@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import AppButton from './AppButton.vue';
 import AppModal from './AppModal.vue';
 import { api } from '../api.js';
 import { downloadStamped } from '../lib/imgstamp.js';
@@ -305,19 +306,19 @@ onBeforeUnmount(() => {
 
     <div v-if="pen || saveErr" class="fp-penbar">
       <span class="fp-penhint" :class="{ warn: !!saveErr }">{{ saveErr || '画圈 / 划线，存成新图（原图不动）' }}</span>
-      <button class="btn btn-sm btn-ghost" :disabled="!strokes.length" @click="undo">撤销</button>
-      <button class="btn btn-sm btn-ghost" :disabled="!strokes.length" @click="clearAll">清空</button>
-      <button class="btn btn-sm" :disabled="!strokes.length || busy" @click="saveAnnot">{{ busy ? '保存中…' : '存成新图' }}</button>
+      <AppButton :disabled="!strokes.length" @click="undo" variant="ghost">撤销</AppButton>
+      <AppButton :disabled="!strokes.length" @click="clearAll" variant="ghost">清空</AppButton>
+      <AppButton :disabled="!strokes.length || busy" @click="saveAnnot">{{ busy ? '保存中…' : '存成新图' }}</AppButton>
     </div>
 
     <div class="fp-foot">
       <span class="hint mono" style="font-size: 10.5px">{{ name }}</span>
       <span class="spacer" style="flex: 1" />
-      <button v-if="canAnnot" class="btn btn-sm btn-ghost" @click="pen ? stopPen() : startPen()">
+      <AppButton v-if="canAnnot"  @click="pen ? stopPen() : startPen()" variant="ghost">
         {{ pen ? '结束批注' : '批注' }}
-      </button>
-      <button v-if="!pen" class="btn btn-sm btn-ghost" @click="openTab">新标签页打开</button>
-      <button v-if="!pen" class="btn btn-sm" @click="download">下载</button>
+      </AppButton>
+      <AppButton v-if="!pen"  @click="openTab" variant="ghost">新标签页打开</AppButton>
+      <AppButton v-if="!pen"  @click="download">下载</AppButton>
     </div>
   </AppModal>
 </template>

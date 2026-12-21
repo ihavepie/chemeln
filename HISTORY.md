@@ -1,3 +1,11 @@
+## 2026-12-21 右键按元素给 + 公共件再抽一轮
+
+- 右键：实验 / 化合物表格整行直接走各自的 `experimentMenu` / `compoundMenu`；记录页附件行、化合物档案的核磁行 / TLC 图 / 附件行、记录页 TLC 缩略图共用 `lib/filemenu.js`（打开 / 改分类 / 删除；锁定=只读时禁用）。分类菜单和「新建分类」收进 `lib/catmenu.js`：中栏段头、卡片墙组头、页面菜单共用；未分类组头也有「筛选 / 在此新建」，化合物中栏卡片补上分类上下文。
+- 菜单状态：`lib/ctxmenu.js` 加 `seq`，试剂库异步补全菜单项前后不是同一次就不覆盖；`lib/pagemenu.js` 的 `keepNativeMenu` 放行 `a[href]` / `select` / `img`（复制链接、下拉、存图走原生菜单），TLC 图用 `images:false` 仍接管自己的菜单（看大图 / 删除）。谱图库页菜单的「全部课题」原本没接回调，已补 `setProject('')`。
+- 公共组件：`TableHead`（两张表的勾选 / 排序 / 列宽）、`SearchBox`（8 处）、`GridGroupHead` + `GridDropLine`（两张卡片墙）、`LibraryShell`（`/list` 与 `/compounds` 的公共壳，`#tools` 插槽）、`AppButton` 铺到全站 77 处（新增 `danger-solid` 变体给 AppModal 的危险确认，Modal 底栏也用它）；`ReagentTable` 的「从试剂库选」改用 `ReagentPick`；`PrintPanel` 与 `snapshot` 共用 `cloneSheet` + `syncFields`；`ScreeningTable` 与 `sctsnapshot` 共用 `lib/sctlabels.js`。新 lib：`tablesort` / `rowpick` / `csv`（带单测），分类 / 文件菜单各一份。
+- 验证：`check` 106 绿 / `check:types` 0 / `build` 过；隔离副本（`ELN_DATA_DIR=.cache/verify-eln/data`，4790）+ WKWebView：两张表的整行右键、分类段头/组头、附件与 TLC 右键、导出 CSV/MD（无报错）、表头排序 / 勾选 / 拖列宽、搜索框、试剂库弹窗选一条插行，全 0 console error。`check:pages --id 206` 的旧基线（2026-11-14：1078/327）已对不上（现 980/831），不是本轮布局改动（只动了工具栏按钮），未 update；#400 还没有基线。
+- 没并的：ExpListPane ↔ MobileHome 的分组摘要、ExpGrid ↔ CmpGrid 的拖拽、ScreeningTable ↔ sctsnapshot 的单元格 view-model、CatPick / ProjPick 等「点外面关闭」还有多份；动这些先补对照验证再并。
+
 ## 2026-12-21 试剂分类侧栏按「化合物」侧边栏对齐：336px + 顶部搜索行
 
 - `.rl-panes` 的 `--panes-w` 从 288 → 336（和无卡片组的化合物侧栏同一个 `.panes` / `.listpane` 宽度）；侧栏 header 用和 ExpListPane / CmpListPane 同款的 `.searchrow + .searchbox`，把试剂搜索框从主区 `.rl-tools` 挪进去；`＋ 新建` 用共用的 `AppButton` 放在搜索框右边。`SidePane` 加 `head` 插槽（无 title 时只渲染槽内容）。

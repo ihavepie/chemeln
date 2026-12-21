@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import AppButton from './AppButton.vue';
 import Icon from './Icon.vue';
 import AppModal from './AppModal.vue';
 import FilePreview from './FilePreview.vue';
@@ -128,8 +129,8 @@ function rowMenu(ev, a) {
         <option v-for="k in CATEGORY_ORDER" :key="k" :value="k">{{ CATEGORY_LABEL[k] }}</option>
       </select>
       <input v-model="note" class="input" placeholder="说明（可选）" />
-      <button class="btn btn-sm" @click="fileInput.click()"><Icon name="upload" :size="13" /> 选择文件</button>
-      <button class="btn btn-sm" @click="pathModal = true"><Icon name="folder" :size="13" /> 从路径导入</button>
+      <AppButton @click="fileInput.click()"><Icon name="upload" :size="13" /> 选择文件</AppButton>
+      <AppButton @click="pathModal = true"><Icon name="folder" :size="13" /> 从路径导入</AppButton>
       <input ref="fileInput" type="file" multiple hidden @change="onPick" />
     </div>
 

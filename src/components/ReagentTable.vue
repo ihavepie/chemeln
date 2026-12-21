@@ -2,12 +2,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import Icon from './Icon.vue';
 import AppModal from './AppModal.vue';
+import ReagentPick from './ReagentPick.vue';
 import { toast, confirm as confirmDialog } from '../lib/feedback.js';
 import { api } from '../api.js';
 import { applyNumeric } from '../lib/numinput.js';
-import { ROLES, ROLE_ALIAS, ROLE_EN, amountDecimals, amountText, derive, eqLabel, eqNum, mwText as mwFmt, normalizeEqInput, num, parseMwCell, roleTone, round, rowKind, saneDensity, setAmountDecimals, setVolumeDecimals, totals, variantText, vesselHint, volText, volumeDecimals } from '../lib/reagent.js';
+import { ROLES, ROLE_ALIAS, ROLE_EN, amountDecimals, amountText, derive, eqLabel, eqNum, mwText as mwFmt, normalizeEqInput, num, parseMwCell, roleTone, round, rowKind, saneDensity, setAmountDecimals, setVolumeDecimals, totals, vesselHint, volText, volumeDecimals } from '../lib/reagent.js';
 import { uiSetIfChanged } from '../lib/uiprefs.js';
-import { compoundDict, reagentDict, store } from '../store.js';
+import { compoundDict, reagentDict } from '../store.js';
 import { isCasLike, nameInfo } from '../lib/lookup.js';
 import { analyzeSmiles } from '../lib/chem.js';
 import { markPopupOpen, ignoreOutsideClick } from '../lib/popguard.js';
@@ -1089,29 +1090,9 @@ function toRow(r) {
   return row;
 }
 
-/** 从「试剂库」挑一个：一次把名字 / 组分 / 分子量 / 浓度·密度 填好，再按当前规模算用量 */
+/** 从「试剂库」挑一个：弹窗本体用共用的 ReagentPick（跟变量槽那颗是同一份）；这里只管挑完怎么插行 */
 const libOpen = ref(false);
-const libItems = ref([]);
-const libQ = ref('');
-const libLoading = ref(false);
-
-async function openLib() {
-  libOpen.value = true;
-  libQ.value = '';
-  libLoading.value = true;
-  try {
-    libItems.value = await api.reagents(store.project);
-  } catch {
-    libItems.value = [];
-  } finally {
-    libLoading.value = false;
-  }
-}
-
-const libShown = computed(() => {
-  const k = libQ.value.trim().toLowerCase();
-  return libItems.value.filter((it) => !k || String(it.name || '').toLowerCase().includes(k) || String(it.role || '').includes(k));
-});
+const openLib = () => { libOpen.value = true; };
 
 /**
  * 从试剂库插一行。eq 默认取这个试剂**用得最多的那个当量**（10% / 0.18 / 2…），
@@ -1878,35 +1859,7 @@ function onDrop(ev) {
       </div>
     </div>
 
-    <AppModal v-if="libOpen" :model-value="libOpen" title="从试剂库选一个" :show-footer="false" width="520px" @close="libOpen = false">
-      <input v-model="libQ" class="lib-search" placeholder="搜试剂名 / 组分…" spellcheck="false" />
-      <div v-if="libLoading" class="lib-empty">读取中…</div>
-      <div v-else-if="!libShown.length" class="lib-empty">试剂库里没有匹配的条目。</div>
-      <div v-else class="lib-list">
-        <button v-for="it in libShown" :key="it.name" type="button" class="lib-row" @click="pickFromLib(it)">
-          <span class="lib-name">
-            {{ it.name }}
-            <!-- 这个试剂用过的当量；点哪颗就用哪颗（点整行 = 用得最多的那个） -->
-            <span v-if="it.variants && it.variants.length" class="lib-vars">
-              <span
-                v-for="v in it.variants"
-                :key="v.vkey || v.eq + '|' + v.role"
-                class="lib-var"
-                :class="{ 'is-on': it.defaultEq === v.eq, 'is-none': !v.eq }"
-                role="button"
-                tabindex="0"
-                @click.stop="pickFromLib(it, v)"
-                @keydown.enter.stop="pickFromLib(it, v)"
-              >
-                {{ variantText(v) }}<em v-if="v.n > 1">×{{ v.n }}</em>
-              </span>
-            </span>
-          </span>
-          <span class="lib-role">{{ it.role || '试剂' }}</span>
-          <span class="lib-meta mono"><template v-if="it.conc">= {{ Number(it.conc).toFixed(2) }} M</template><template v-else-if="it.mw != null">{{ Number(it.mw).toFixed(2) }}<template v-if="it.per_mmol_g"> · 1 mmol {{ it.per_mmol_g }} g</template><template v-if="it.per_mmol_ul"> / {{ it.per_mmol_ul }} µL</template></template></span>
-        </button>
-      </div>
-    </AppModal>
+    <ReagentPick :open="libOpen" @close="libOpen = false" @pick="({ item, variant }) => pickFromLib(item, variant)" />
 
     <AppModal
       v-if="browse.open"

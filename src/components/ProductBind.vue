@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import AppButton from './AppButton.vue';
 import Icon from './Icon.vue';
 import AppModal from './AppModal.vue';
 import { api } from '../api.js';
@@ -132,12 +133,12 @@ function createNew() {
             <span v-if="alreadySame" class="pbind-ok">
               <Icon name="check" :size="12" /> 已经绑好了
             </span>
-            <button v-else-if="same" type="button" class="btn btn-sm" @click="emit('bind', same)">
+            <AppButton v-else-if="same"  @click="emit('bind', same)">
               绑定 {{ same.code || same.name }}
-            </button>
-            <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="createNew">
+            </AppButton>
+            <AppButton v-else  :disabled="loading" @click="createNew">
               新建化合物并绑定
-            </button>
+            </AppButton>
             <span v-if="alreadySame" class="pbind-muted">反应式里的产物就是「{{ bound.code || bound.name }}」，不用再建</span>
             <span v-else-if="same" class="pbind-muted">库里已经有同样结构，直接绑它</span>
             <span v-else-if="bound" class="pbind-muted">
@@ -179,7 +180,7 @@ function createNew() {
       <section class="pbind-sec pbind-sec-draw">
         <div class="pbind-head"><span class="pbind-lbl">③ 画一个</span></div>
         <div class="pbind-acts">
-          <button type="button" class="btn btn-sm btn-ghost" @click="emit('draw')">打开画板画结构</button>
+          <AppButton @click="emit('draw')" variant="ghost">打开画板画结构</AppButton>
           <span class="pbind-muted">画完「用这个结构」→ 新建化合物并绑到这条记录</span>
         </div>
       </section>

@@ -1,12 +1,12 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
+import AppButton from './AppButton.vue';
 import AppModal from './AppModal.vue';
 import Icon from './Icon.vue';
 import { api } from '../api.js';
 import { confirm, toast } from '../lib/feedback.js';
 import { A4_CSS, SNAP_NO_ZOOM, collectCss, downloadBlob } from '../lib/print.js';
-import { flattenTextareas } from '../lib/autogrow.js';
-import { syncFields } from '../lib/snapshot.js';
+import { cloneSheet } from '../lib/snapshot.js';
 
 /**
  * 打印面板：打印前先看一眼真样子的两页 A4，并决定这次打什么。
@@ -52,14 +52,9 @@ function buildPages() {
   for (const i of pickIdx.value) {
     const sheet = sheets[i];
     if (!sheet) continue;
-    const clone = sheet.cloneNode(true);
-    clone.classList.remove('is-hidden');
-    clone.removeAttribute('style');
-    syncFields(sheet, clone);
+    const clone = cloneSheet(sheet);
     if (!opts.attachments) clone.querySelectorAll('.sec-att, .tlc-strip').forEach((el) => el.remove());
     if (!opts.header) clone.querySelectorAll('.sheet-runner').forEach((el) => el.remove());
-    // 文本域换成 div：否则长表征只印得出文本域自己那几行高
-    flattenTextareas(clone);
     out.push(`<div class="pdf-page">${clone.outerHTML}</div>`);
   }
   return out;
@@ -232,9 +227,9 @@ const print = () => emit('print', { ...opts });
     </p>
 
     <div class="row mt16">
-      <button class="btn" :disabled="making" @click="makePdf">
+      <AppButton :disabled="making" @click="makePdf" size="md">
         <Icon name="download" :size="13" /> {{ making ? '正在生成…' : overflowing ? '存成 PDF（会缺内容）' : '存成 PDF' }}
-      </button>
+      </AppButton>
       <span class="hint">在本地渲染为 A4 PDF 并直接下载，不经过系统打印对话框</span>
     </div>
 

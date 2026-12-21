@@ -1,5 +1,6 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
+import AppButton from './AppButton.vue';
 import AppModal from './AppModal.vue';
 import Icon from './Icon.vue';
 import { api } from '../api.js';
@@ -137,7 +138,7 @@ async function make() {
     <div class="lb-head">
       <span>选中 {{ chosen.length }} / {{ compounds.length }} 个</span>
       <span class="spacer" />
-      <button class="btn btn-sm btn-ghost" @click="toggleAll">{{ allPicked ? '全不选' : '全选' }}</button>
+      <AppButton @click="toggleAll" variant="ghost">{{ allPicked ? '全不选' : '全选' }}</AppButton>
     </div>
 
     <div class="lb-list">
@@ -151,9 +152,9 @@ async function make() {
     </div>
 
     <div class="row mt16">
-      <button class="btn btn-primary" :disabled="making || !chosen.length" @click="make">
+      <AppButton :disabled="making || !chosen.length" @click="make" variant="primary" size="md">
         <Icon name="download" :size="13" /> {{ making ? '正在生成…' : `生成 PDF（${pageCount} 页）` }}
-      </button>
+      </AppButton>
       <span class="hint">不弹浏览器对话框</span>
     </div>
   </AppModal>

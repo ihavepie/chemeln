@@ -1,5 +1,6 @@
 <script setup>
 import { nextTick, onMounted, ref, watch } from 'vue';
+import AppButton from './AppButton.vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from './Icon.vue';
 import ExpPick from './ExpPick.vue';
@@ -195,9 +196,9 @@ defineExpose({ load });
   <aside class="listpane sct-nav">
     <div class="listpane-head sct-nav-head">
       <h1 class="sct-nav-title">条件筛选</h1>
-      <button type="button" class="btn btn-sm btn-primary" title="挑几条实验做一张筛选表" @click="pickOpen = true">
+      <AppButton title="挑几条实验做一张筛选表" @click="pickOpen = true" variant="primary">
         <Icon name="plus" :size="12" /> 新建筛选表
-      </button>
+      </AppButton>
     </div>
     <div class="listpane-body sct-nav-body">
       <template v-if="items.length">

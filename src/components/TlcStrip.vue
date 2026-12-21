@@ -56,7 +56,7 @@ const markStyle = (m) => {
 
 /** 图的右键：看大图 / 删（跟附件文件同一套；输入框与选中文字留给系统菜单） */
 function shotMenu(ev, s) {
-  if (keepNativeMenu(ev)) return;
+  if (keepNativeMenu(ev, { images: false })) return;
   openFileMenu(ev, {
     locked: props.locked,
     openLabel: isPdf(s) ? '打开' : '看大图',

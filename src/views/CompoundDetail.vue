@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import AppButton from '../components/AppButton.vue';
 import { markPopupOpen, ignoreOutsideClick } from '../lib/popguard.js';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from '../components/Icon.vue';
@@ -915,12 +916,12 @@ function openSpectra() {
       />
       <span class="spacer" />
       <span class="save-state" :class="{ 'is-dirty': dirty }">{{ saveState }}</span>
-      <button class="btn btn-sm" title="立刻保存一次" @click="saveNow">保存</button>
-      <button class="btn btn-sm btn-ghost" title="放弃本次修改，恢复到打开时的内容" @click="resetForm">重置</button>
+      <AppButton title="立刻保存一次" @click="saveNow">保存</AppButton>
+      <AppButton title="放弃本次修改，恢复到打开时的内容" @click="resetForm" variant="ghost">重置</AppButton>
       <div class="menu-wrap">
-        <button class="btn btn-sm btn-ghost" title="更多" @click.stop="moreMenu = !moreMenu; if (moreMenu) markPopupOpen()">
+        <AppButton title="更多" @click.stop="moreMenu = !moreMenu; if (moreMenu) markPopupOpen()" variant="ghost">
           <Icon name="dots" :size="15" />
-        </button>
+        </AppButton>
         <div v-if="moreMenu" class="menu">
           <button @click="label(); moreMenu = false"><Icon name="qr" :size="13" /> 打印标签</button>
           <button @click="historyOpen = true; moreMenu = false"><Icon name="file" :size="13" /> 历史</button>
@@ -960,9 +961,9 @@ function openSpectra() {
 
           <!-- 懒得起 ChemDraw 时，直接在这儿画一个 -->
           <div class="cmp-structure-tools noprint">
-            <button class="btn btn-sm btn-ghost" title="打开画板画结构式" @click.stop="sketcherOpen = true">
+            <AppButton title="打开画板画结构式" @click.stop="sketcherOpen = true" variant="ghost">
               <Icon name="molecule" :size="13" /> 画结构式
-            </button>
+            </AppButton>
             <!-- 外部查资料：PubChem（名称 / CAS / 性质 / 谱图）、ChemicalBook（中文资料 / 供应商）、TCI（试剂规格 / MSDS / 价格） -->
             <span class="cmp-lookup-links noprint">
               <a
@@ -1088,12 +1089,12 @@ function openSpectra() {
             <template v-if="std">
               <span class="linkish" @click="router.push(`/e/${std.id}`)">{{ std.code }}</span>
               <span class="hint">{{ std.title || '（未命名实验）' }}{{ std.date ? ` · ${std.date}` : '' }}</span>
-              <button class="btn btn-sm" @click="openStandardPicker">换</button>
+              <AppButton @click="openStandardPicker">换</AppButton>
               <button class="mini" title="解除关联" @click="clearStandard"><Icon name="x" :size="10" /></button>
             </template>
             <template v-else>
               <span class="hint">未指定；可关联当初合成该化合物的实验记录</span>
-              <button class="btn btn-sm" @click="openStandardPicker"><Icon name="file" :size="13" /> 选一条实验</button>
+              <AppButton @click="openStandardPicker"><Icon name="file" :size="13" /> 选一条实验</AppButton>
             </template>
           </div>
           <div class="block-head" style="margin-top: 18px"><span class="lbl">用在哪些实验</span></div>
@@ -1178,8 +1179,8 @@ function openSpectra() {
               <option value="auto">自动识别（按文件名）</option>
               <option v-for="k in CMP_CAT_ORDER" :key="k" :value="k">{{ CMP_CAT_LABEL[k] }}</option>
             </select>
-            <button class="btn btn-sm" @click="pickFile(cat === 'auto' ? 'auto' : cat)"><Icon name="upload" :size="13" /> 选择文件</button>
-            <button class="btn btn-sm" @click="pathModal = true"><Icon name="folder" :size="13" /> 从路径导入</button>
+            <AppButton @click="pickFile(cat === 'auto' ? 'auto' : cat)"><Icon name="upload" :size="13" /> 选择文件</AppButton>
+            <AppButton @click="pathModal = true"><Icon name="folder" :size="13" /> 从路径导入</AppButton>
           </div>
           <div class="dropzone noprint" @click="pickFile(cat === 'auto' ? 'auto' : cat)" @dragover.prevent @drop.prevent="onDrop">
             <div class="big">拖文件到这里，或者直接 ⌘V 粘贴</div>

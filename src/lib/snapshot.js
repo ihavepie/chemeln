@@ -27,17 +27,26 @@ export function syncFields(from, to) {
   });
 }
 
+/**
+ * 克隆一页纸面成离屏副本：去掉屏幕态 class/style，同步输入框的当前值，文本域换成 div。
+ * 打印面板（PrintPanel）和整页导出（snapshot）共用；克隆完各自再按需要删块。
+ */
+export function cloneSheet(sheet) {
+  const clone = /** @type {HTMLElement} */ (sheet.cloneNode(true));
+  clone.classList.remove('is-hidden');
+  clone.removeAttribute('style');
+  syncFields(sheet, clone);
+  flattenTextareas(clone);
+  return clone;
+}
+
 /** 屏幕上的每一「页」纸面 → 一张接着一张、不限高的连续文档 */
 function buildSheets() {
   const sheets = [...document.querySelectorAll('.editor .sheet')];
   const out = [];
   for (const sheet of sheets) {
-    const clone = /** @type {HTMLElement} */ (sheet.cloneNode(true));
-    clone.classList.remove('is-hidden');
-    clone.removeAttribute('style');
-    syncFields(sheet, clone);
+    const clone = cloneSheet(sheet);
     clone.querySelectorAll('.noprint').forEach((el) => el.remove());
-    flattenTextareas(clone);
     out.push(clone.outerHTML);
   }
   return out;

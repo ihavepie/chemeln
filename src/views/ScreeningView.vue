@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import AppButton from '../components/AppButton.vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from '../components/Icon.vue';
 import AppModal from '../components/AppModal.vue';
@@ -751,14 +752,14 @@ function onNavChanged(p) {
             @blur="commitScreenRename"
           />
           <h1 v-else class="page-title" title="双击改名" @dblclick="renameScreen">{{ s.title }}</h1>
-          <button class="btn btn-sm btn-ghost" @click="renameScreen"><Icon name="edit" :size="12" /> 改名</button>
+          <AppButton @click="renameScreen" variant="ghost"><Icon name="edit" :size="12" /> 改名</AppButton>
           <span class="spacer" />
           <span class="scr-save">{{ saving ? '保存中…' : '已保存' }}</span>
-          <button class="btn btn-sm btn-ghost" @click="openField"><Icon name="plus" :size="12" /> 加字段</button>
-          <button class="btn btn-sm btn-ghost" @click="pickOpen = true"><Icon name="plus" :size="12" /> 加实验</button>
-          <button class="btn btn-sm btn-ghost" :disabled="mergeBusy" @click="openMerge"><Icon name="compare" :size="12" /> 合并表</button>
-          <button class="btn btn-sm btn-ghost" @click="openFootnotes"><Icon name="edit" :size="12" /> 脚注</button>
-          <button class="btn btn-sm btn-ghost scr-del" @click="removeScreen"><Icon name="trash" :size="12" /> 删表</button>
+          <AppButton @click="openField" variant="ghost"><Icon name="plus" :size="12" /> 加字段</AppButton>
+          <AppButton @click="pickOpen = true" variant="ghost"><Icon name="plus" :size="12" /> 加实验</AppButton>
+          <AppButton :disabled="mergeBusy" @click="openMerge" variant="ghost"><Icon name="compare" :size="12" /> 合并表</AppButton>
+          <AppButton @click="openFootnotes" variant="ghost"><Icon name="edit" :size="12" /> 脚注</AppButton>
+          <AppButton class="scr-del" @click="removeScreen" variant="ghost"><Icon name="trash" :size="12" /> 删表</AppButton>
         </div>
         <div v-if="!rows.length" class="empty-note">空表。点「加实验」添加行。</div>
 
@@ -872,7 +873,7 @@ function onNavChanged(p) {
           <button type="button" class="sct-fn-del" @click="removeFnExtra(ef.id)">删除</button>
         </div>
         <div class="sct-fn-addrow">
-          <button type="button" class="btn btn-sm btn-ghost" @click="addFnExtra()">＋ 添加脚注</button>
+          <AppButton @click="addFnExtra()" variant="ghost">＋ 添加脚注</AppButton>
         </div>
         <p class="sct-fn-hint">在单元格文字里写 ^{[c]} 可在文字右上角标出该角标。</p>
       </div>

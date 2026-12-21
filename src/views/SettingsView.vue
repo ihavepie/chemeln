@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import AppButton from '../components/AppButton.vue';
 import Icon from '../components/Icon.vue';
 import SearchBox from '../components/SearchBox.vue';
 import AppModal from '../components/AppModal.vue';
@@ -979,7 +980,7 @@ function setScrollSwitch(v) {
           </div>
         </div>
         <div class="row mt16">
-          <button class="btn btn-primary" :disabled="saving" @click="save">保存</button>
+          <AppButton :disabled="saving" @click="save" variant="primary" size="md">保存</AppButton>
           <span class="hint">编号前缀仅作用于此后新建的实验，已有编号不变。</span>
         </div>
       </section>
@@ -1015,7 +1016,7 @@ function setScrollSwitch(v) {
             <div v-for="(r, i) in attNaming.items" :key="i" class="att-rule">
               <div class="att-rule-line">
                 <input class="input mono" v-model="r.template" spellcheck="false" @change="queueAttSave" />
-                <button class="btn btn-sm btn-ghost" title="删掉这条" @click="delAttRule(i)"><Icon name="x" :size="11" /></button>
+                <AppButton title="删掉这条" @click="delAttRule(i)" variant="ghost"><Icon name="x" :size="11" /></AppButton>
               </div>
               <div class="att-rule-cats">
                 <span class="att-rule-lbl">范围</span>
@@ -1038,8 +1039,8 @@ function setScrollSwitch(v) {
             </div>
           </div>
           <div class="row mt8">
-            <button class="btn btn-sm" @click="addAttRule"><Icon name="plus" :size="11" /> 加一条规则</button>
-            <button class="btn btn-sm btn-ghost" @click="resetAttNaming">恢复默认</button>
+            <AppButton @click="addAttRule"><Icon name="plus" :size="11" /> 加一条规则</AppButton>
+            <AppButton @click="resetAttNaming" variant="ghost">恢复默认</AppButton>
           </div>
           <p class="hint mt8">
             占位符：<span class="mono">{code}</span> 编号 · <span class="mono">{title}</span> 标题 ·
@@ -1059,19 +1060,19 @@ function setScrollSwitch(v) {
               <span class="snap-at mono">{{ snapWhen(s.at) }}</span>
               <span class="snap-title mono">{{ s.dir }}</span>
               <span class="snap-meta mono">{{ s.experiments }} 实验 · {{ s.compounds }} 化合物 · {{ snapSize(s.size) }}</span>
-              <button class="btn btn-sm btn-ghost" :disabled="dataSnapBusy" @click="restoreData(s)">恢复</button>
+              <AppButton :disabled="dataSnapBusy" @click="restoreData(s)" variant="ghost">恢复</AppButton>
             </div>
             <p v-if="!dataSnaps.length" class="hint">还没有整库快照。</p>
           </div>
           <div class="row mt8">
-            <button class="btn btn-sm" :disabled="dataSnapBusy" @click="backupNow">
+            <AppButton :disabled="dataSnapBusy" @click="backupNow">
               <Icon name="backup" :size="11" /> 现在备份一份
-            </button>
+            </AppButton>
           </div>
         </div>
         <div id="set-backup" class="row mt16">
-          <button class="btn" @click="openLink('/api/backup')"><Icon name="download" :size="13" /> 下载完整备份 .zip</button>
-          <button class="btn" @click="openLink(exportLink)"><Icon name="download" :size="13" /> {{ store.project ? `导出「${store.project}」` : '全部导出为 Markdown' }}</button>
+          <AppButton @click="openLink('/api/backup')" size="md"><Icon name="download" :size="13" /> 下载完整备份 .zip</AppButton>
+          <AppButton @click="openLink(exportLink)" size="md"><Icon name="download" :size="13" /> {{ store.project ? `导出「${store.project}」` : '全部导出为 Markdown' }}</AppButton>
         </div>
       </section>
 
@@ -1080,9 +1081,9 @@ function setScrollSwitch(v) {
           <h2 class="card-title">课题与分类</h2>
           <span class="spacer" />
           <span class="newcat-target">新建到 {{ targetLabel }}</span>
-          <button class="btn btn-sm btn-ghost" @click="newProject"><Icon name="plus" :size="11" /> 课题</button>
-          <button class="btn btn-sm btn-ghost" @click="newCategory('experiment')"><Icon name="plus" :size="11" /> 实验分类</button>
-          <button class="btn btn-sm btn-ghost" @click="newCategory('compound')"><Icon name="plus" :size="11" /> 化合物分类</button>
+          <AppButton @click="newProject" variant="ghost"><Icon name="plus" :size="11" /> 课题</AppButton>
+          <AppButton @click="newCategory('experiment')" variant="ghost"><Icon name="plus" :size="11" /> 实验分类</AppButton>
+          <AppButton @click="newCategory('compound')" variant="ghost"><Icon name="plus" :size="11" /> 化合物分类</AppButton>
         </div>
         <p class="hint mt12">
           分类和化合物都归属一个课题；换课题时里面的记录跟着走。
@@ -1302,7 +1303,7 @@ function setScrollSwitch(v) {
             >{{ r.label }}</button>
           </span>
           <span class="spacer" />
-          <button class="btn btn-sm btn-ghost" @click="cardReset">恢复默认</button>
+          <AppButton @click="cardReset" variant="ghost">恢复默认</AppButton>
         </div>
       </section>
 
@@ -1329,7 +1330,7 @@ function setScrollSwitch(v) {
           </label>
         </div>
         <div class="row" style="gap: 8px; align-items: center; margin-top: 12px">
-          <button class="btn btn-sm btn-ghost" @click="resetStamp">恢复默认</button>
+          <AppButton @click="resetStamp" variant="ghost">恢复默认</AppButton>
           <span style="font-size: 11.5px; color: var(--ink-4)">例：SJ-2-14 · TLC 板 · PE:EA = 3:1 · Rf 0.45 · 2026-11-20</span>
         </div>
       </section>
@@ -1338,7 +1339,7 @@ function setScrollSwitch(v) {
         <div class="card-head"><h2 class="card-title">教程</h2></div>
         <p class="card-note">每页第一次进来自动放一遍，右下角 <b>?</b> 随时重看。</p>
         <div class="row" style="gap: 8px; align-items: center">
-          <button class="btn btn-sm btn-ghost" @click="resetTour">重新看一遍全部教程</button>
+          <AppButton @click="resetTour" variant="ghost">重新看一遍全部教程</AppButton>
           <span style="font-size: 11.5px; color: var(--ink-4)">会把「已看过」的标记清掉</span>
         </div>
       </section>
@@ -1400,7 +1401,7 @@ function setScrollSwitch(v) {
         <div class="card-head">
           <h2 class="card-title">记录页显示</h2>
           <span class="spacer" />
-          <button class="btn btn-sm btn-ghost" @click="showAllSheetBlocks()">全部显示</button>
+          <AppButton @click="showAllSheetBlocks()" variant="ghost">全部显示</AppButton>
         </div>
         <p class="card-note">这一类记录的 A4 上出现哪几块，页面和打印一起变。</p>
         <div class="sheet-kind-row">

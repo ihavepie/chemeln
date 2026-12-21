@@ -8,8 +8,8 @@ import { store } from '../store.js';
 import { downloadBlob } from '../lib/print.js';
 import { toast } from '../lib/feedback.js';
 import { useColResize } from '../lib/colresize.js';
-import { uiGet, uiSetIfChanged } from '../lib/uiprefs.js';
-import { csvCell, dateStamp, mdCell, toCsvText } from '../lib/csv.js';
+import { useTableSort } from '../lib/tablesort.js';
+import { dateStamp, mdCell, toCsvText } from '../lib/csv.js';
 import { useRowPick } from '../lib/rowpick.js';
 import { experimentMenu, renameExperimentGroup } from '../lib/rowmenu.js';
 
@@ -49,16 +49,6 @@ const { tableEl, start: startResize, colStyle } = useColResize(
   Object.fromEntries(COLDEFS.map((c) => [c.key, c.w]))
 );
 
-/* 排序记进 uiprefs：刷新 / 下次打开还是同一列同一方向（列 key 认不出来就回默认） */
-const TABLE_KEYS = new Set(COLDEFS.map((c) => c.key));
-const savedSort = (uiGet('tableSort', {}) || {}).exp || {};
-const sortKey = ref(TABLE_KEYS.has(savedSort.key) ? savedSort.key : 'date');
-const sortDir = ref(savedSort.dir === 'asc' ? 'asc' : 'desc');
-function persistSort() {
-  const cur = uiGet('tableSort', {}) || {};
-  uiSetIfChanged('tableSort', { ...cur, exp: { key: sortKey.value, dir: sortDir.value } });
-}
-
 const numOf = (v) => {
   const m = String(v ?? '').match(/-?\d+(?:\.\d+)?/);
   return m ? Number(m[0]) : null;
@@ -74,38 +64,20 @@ const conditionText = (r) => {
   return parts.join(' · ');
 };
 
-const sorted = computed(() => {
-  const key = sortKey.value;
-  const dir = sortDir.value === 'asc' ? 1 : -1;
-  const val = (r) => {
+const { sortKey, sortDir, setSort, sorted } = useTableSort(rows, {
+  table: 'exp',
+  keys: COLDEFS.map((c) => c.key),
+  defaultKey: 'date',
+  defaultDir: 'desc',
+  descKeys: ['yield_pct', 'ee'],
+  valueOf: (r, key) => {
     if (key === 'yield_pct') return r.yield_pct === null || r.yield_pct === undefined ? null : Number(r.yield_pct);
     if (key === 'ee') return r.ee_pct === null || r.ee_pct === undefined ? numOf(r.dr_ee) : Number(r.ee_pct);
     if (key === 'subject') return `${r.substrates || ''} ${r.product_name || ''}`.trim();
     if (key === 'code') return r.code || '';
     return r[key] ?? '';
-  };
-  return [...rows.value].sort((a, b) => {
-    const x = val(a);
-    const y = val(b);
-    // 空值永远沉底，不管升序降序
-    if (x === null && y === null) return 0;
-    if (x === null) return 1;
-    if (y === null) return -1;
-    if (typeof x === 'number' && typeof y === 'number') return (x - y) * dir;
-    return String(x).localeCompare(String(y), 'zh') * dir;
-  });
+  },
 });
-
-function setSort(key) {
-  if (sortKey.value === key) {
-    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-  } else {
-    sortKey.value = key;
-    // 产率 / 选择性默认先看大的
-    sortDir.value = key === 'yield_pct' || key === 'ee' ? 'desc' : 'asc';
-  }
-  persistSort();
-}
 
 const { picked, pickedCount, allPicked, toggleAll, toggle, exportRows } = useRowPick(sorted);
 
@@ -154,8 +126,6 @@ function exportCsv() {
       `${origin}/#/e/${r.id}`,
       r.title,
     ]
-      .map(csvCell)
-      .join(',')
   );
   const csv = toCsvText(head, body);
   downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `底物拓展-${store.project || '全部'}-${dateStamp()}.csv`);

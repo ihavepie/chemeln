@@ -1,5 +1,6 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
+import AppButton from './AppButton.vue';
 import AppModal from './AppModal.vue';
 import Icon from './Icon.vue';
 
@@ -97,10 +98,10 @@ const short = (v) => {
       <div class="scf-foot">
         <span class="scf-cap">{{ takeCount ? `用记录里的覆盖 ${takeCount} 格` : '全部保留档案里的值' }}</span>
         <span class="scf-spacer" />
-        <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="emit('close')">取消</button>
-        <button type="button" class="btn btn-sm" :disabled="busy" @click="apply">
+        <AppButton :disabled="busy" @click="emit('close')" variant="ghost">取消</AppButton>
+        <AppButton :disabled="busy" @click="apply">
           {{ busy ? '处理中…' : takeCount ? '按上面的选' : '只补空着的' }}
-        </button>
+        </AppButton>
       </div>
     </div>
   </AppModal>

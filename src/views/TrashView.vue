@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import AppButton from '../components/AppButton.vue';
 import Icon from '../components/Icon.vue';
 import { api } from '../api.js';
 import { loadBoot, loadList } from '../store.js';
@@ -143,7 +144,7 @@ async function clearAll() {
           </p>
         </div>
         <span class="spacer" />
-        <button v-if="items.length" class="btn btn-sm btn-ghost" @click="clearAll">清空回收站</button>
+        <AppButton v-if="items.length"  @click="clearAll" variant="ghost">清空回收站</AppButton>
       </header>
 
       <div v-if="loading" class="trash-empty">读取中…</div>
@@ -159,8 +160,8 @@ async function clearAll() {
             <span class="trash-label">{{ t.label }}</span>
             <span class="spacer" />
             <span class="trash-when mono">{{ when(t.at) }}</span>
-            <button class="btn btn-sm" @click="restore(t)">恢复</button>
-            <button class="btn btn-sm btn-ghost" @click="purge(t)">彻底删除</button>
+            <AppButton @click="restore(t)">恢复</AppButton>
+            <AppButton @click="purge(t)" variant="ghost">彻底删除</AppButton>
           </div>
         </div>
       </div>

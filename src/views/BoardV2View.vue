@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import AppButton from '../components/AppButton.vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from '../components/Icon.vue';
 import SearchBox from '../components/SearchBox.vue';
@@ -1629,9 +1630,9 @@ load();
         </template>
 
         <div class="bd-rec-chips" style="margin-top: 10px">
-          <button class="btn btn-sm btn-ghost" @click="addText">
+          <AppButton @click="addText" variant="ghost">
             <Icon name="plus" :size="12" /> 文字
-          </button>
+          </AppButton>
         </div>
       </div>
     </aside>
@@ -1712,11 +1713,11 @@ load();
             </template>
           </div>
           <span class="bv2-saved">{{ saving ? '保存中…' : '已保存' }}</span>
-          <button v-if="deletedBox" class="btn btn-sm btn-ghost" @click="restoreDeleted">恢复上次内容</button>
-          <button class="btn btn-sm btn-ghost" :disabled="!!downloading" @click="exportPng">存图</button>
-          <button class="btn btn-sm" :disabled="!!downloading" @click="exportPdf">
+          <AppButton v-if="deletedBox"  @click="restoreDeleted" variant="ghost">恢复上次内容</AppButton>
+          <AppButton :disabled="!!downloading" @click="exportPng" variant="ghost">存图</AppButton>
+          <AppButton :disabled="!!downloading" @click="exportPdf">
             <Icon name="download" :size="12" /> 导出 PDF
-          </button>
+          </AppButton>
           <button
             class="bv2-menu"
             :class="{ 'is-on': panelOpen }"

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import AppButton from './AppButton.vue';
 import { markPopupOpen, ignoreOutsideClick } from '../lib/popguard.js';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from './Icon.vue';
@@ -184,9 +185,9 @@ async function newCompound() {
     </div>
 
     <div class="rail-actions">
-      <button class="btn btn-primary" style="width: 100%" @click="onCompounds ? newCompound() : newExperiment()">
+      <AppButton style="width: 100%" @click="onCompounds ? newCompound() : newExperiment()" variant="primary" size="md">
         <Icon name="plus" :size="14" /> {{ onCompounds ? '新建化合物' : '新建实验' }}
-      </button>
+      </AppButton>
     </div>
 
     <nav class="nav">
