@@ -9,7 +9,7 @@
 #   ELN_SYNC_KEY=~/.ssh/<私钥>             # 可选，不填就用 ssh 默认
 #   ELN_SYNC_KNOWN=<known_hosts 文件>       # 可选
 #   ELN_SYNC_AUTH=<用户>:<密码>             # 可选，同步完用它核对条数（开了 Basic Auth 才需要）
-# 本机的真实值写在 CLOUD-DEPLOY.local.md（已 gitignore），从这里 export 即可。
+# 本机的真实值写在 ../../AGENTS/代码软件/ELN/CLOUD-DEPLOY.local.md（不在源码树里），从这里 export 即可。
 set -euo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
